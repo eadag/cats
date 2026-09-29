@@ -1,0 +1,9 @@
+**/node_modules/
+**/dist/
+**/.angular/
+**/target/
+**/.env
+**/.env.local
+.DS_Store
+.idea/
+*.log
