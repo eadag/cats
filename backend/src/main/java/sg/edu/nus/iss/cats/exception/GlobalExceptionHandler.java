@@ -63,8 +63,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(HttpStatus.NOT_FOUND, error.getMessage(), request);
     }
 
-    // 保留现有 Service 的权限控制；认证尚未接入时也不会放行请求。
-    // Preserve service authorization and reject requests when identity integration is still unavailable.
+    // 没有有效登录会话时返回 401，供 Angular 提示用户重新登录。
+    // Return 401 when there is no valid login session so Angular can request sign-in.
+    @ExceptionHandler(AuthenticationRequiredException.class)
+    public ResponseEntity<Object> handleAuthenticationRequired(AuthenticationRequiredException error, WebRequest request) {
+        return respond(HttpStatus.UNAUTHORIZED, error.getMessage(), request);
+    }
+
+    // 员工已登录但没有操作权限时返回 403，保留现有业务权限检查。
+    // Return 403 when a signed-in employee lacks permission, preserving existing business authorization.
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<Object> handleAccessDenied(SecurityException error, WebRequest request) {
         return respond(HttpStatus.FORBIDDEN, "Access denied", request);

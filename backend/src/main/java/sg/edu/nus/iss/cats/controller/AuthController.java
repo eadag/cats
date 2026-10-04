@@ -1,0 +1,78 @@
+package sg.edu.nus.iss.cats.controller;
+
+import java.util.Optional;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import sg.edu.nus.iss.cats.dto.request.LoginRequest;
+import sg.edu.nus.iss.cats.dto.response.LoginResponse;
+import sg.edu.nus.iss.cats.service.AuthService;
+import sg.edu.nus.iss.cats.service.security.SessionCurrentEmployeeProvider;
+
+// 提供基础账号密码登录和退出接口，使用 Servlet Session 保存登录状态。
+// Provide basic credential login and logout using a servlet session to retain signed-in state.
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+    private static final int SESSION_TIMEOUT_SECONDS = 30 * 60;
+    private final AuthService authService;
+
+    // 注入账号密码校验服务，Controller 不直接查询数据库或比较密码哈希。
+    // Inject credential verification; the controller does not query the database or compare password hashes.
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    // 接收 JSON 登录资料；失败返回 401 且不新建会话，成功后用新的会话保存员工 ID。
+    // Accept JSON credentials; return 401 without creating a session on failure, or store the employee ID in a fresh session on success.
+    @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest loginRequest,
+            HttpServletRequest request) {
+        Optional<Long> employeeId = authService.verifyCredentials(loginRequest.username(), loginRequest.password());
+        if (employeeId.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .cacheControl(CacheControl.noStore())
+                    .body(new LoginResponse(false, "Invalid username or password"));
+        }
+
+        // 登录成功后废弃原会话并创建新会话，不沿用登录前或其他账号的会话标识。
+        // Replace the old session after successful login instead of reusing a pre-login or another account's session ID.
+        invalidateExistingSession(request);
+        HttpSession session = request.getSession(true);
+        session.setMaxInactiveInterval(SESSION_TIMEOUT_SECONDS);
+        session.setAttribute(SessionCurrentEmployeeProvider.EMPLOYEE_ID_ATTRIBUTE, employeeId.get());
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(new LoginResponse(true, "Login successful"));
+    }
+
+    // 退出时使服务器会话失效；没有登录或重复退出也返回 204，不创建新会话。
+    // Invalidate the server session on logout; return 204 even for anonymous or repeated logout without creating a session.
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(HttpServletRequest request) {
+        invalidateExistingSession(request);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
+    // 清理已有会话；若另一请求已经使它失效，则视为已完成清理。
+    // Clear an existing session; if another request has already invalidated it, cleanup is complete.
+    private void invalidateExistingSession(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            try {
+                session.invalidate();
+            } catch (IllegalStateException error) {
+                // 会话已失效，无需再次处理。
+                // The session is already invalid and needs no further action.
+            }
+        }
+    }
+}

@@ -7,14 +7,16 @@ import org.junit.jupiter.api.function.Executable;
 import org.springframework.test.util.ReflectionTestUtils;
 import sg.edu.nus.iss.cats.entity.*;
 import sg.edu.nus.iss.cats.service.support.ServiceAccess;
-import sg.edu.nus.iss.cats.service.security.UnconfiguredCurrentEmployeeProvider;
+import sg.edu.nus.iss.cats.service.security.SessionCurrentEmployeeProvider;
 
 class ServiceAccessTests {
+    // 没有 HTTP 会话上下文时，当前员工提供器拒绝访问。
+    // Reject access when no HTTP session context is available.
     @Test
-    void unconfiguredAuthenticationRejectsAccess() {
+    void missingSessionAuthenticationRejectsAccess() {
         assertThrows(SecurityException.class, new Executable() {
             @Override public void execute() {
-                new UnconfiguredCurrentEmployeeProvider().currentEmployeeProvider().getCurrentEmployeeId();
+                new SessionCurrentEmployeeProvider().getCurrentEmployeeId();
             }
         });
     }

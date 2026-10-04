@@ -8,8 +8,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-// 提供 Web 接口需要的密码编码和上传限制；此配置不选择登录认证方案。
-// Supply password encoding and upload limits without choosing a login authentication scheme.
+// 提供 Web 接口需要的密码编码和上传限制；基础登录的会话由 AuthController 管理。
+// Supply password encoding and upload limits; AuthController manages basic login sessions.
 @Configuration
 public class WebConfiguration {
     // 只注册 BCrypt 编码器，不启用 Spring Security 的默认登录页面或过滤器。
