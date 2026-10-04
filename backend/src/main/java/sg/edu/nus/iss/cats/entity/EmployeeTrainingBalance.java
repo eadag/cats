@@ -12,20 +12,21 @@ import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
-@Entity 
+@Entity
 @Table (name = "employee_training_balance")
 public class EmployeeTrainingBalance {
-    @Id 
+    @Id
     @Column (name = "employee_id", nullable = false, unique = true)
     private Long employeeId;
 
-    @MapsId 
+    @MapsId
     @OneToOne (fetch = jakarta.persistence.FetchType.LAZY, optional = false)
     @JoinColumn(name = "employee_id", referencedColumnName = "employee_id", nullable = false)
     private Employee employee;
     @ManyToOne (fetch = jakarta.persistence.FetchType.LAZY, optional = false)
-    @JoinColumn(name = "superior_level", referencedColumnName = "superior_level", nullable = false)
-    private SuperiorLevel superiorLevel;
+    @JoinColumn(name = "budget_designation_id", referencedColumnName = "designation_id", nullable = false)
+    // 分配当前额度时依据的职位分类，可与员工当前 designation 不同。
+    private Designation budgetDesignation;
     @Column (name = "remaining_balance", nullable = false, precision = 10, scale = 2)
     private BigDecimal remainingBalance;
     @Column (name = "remaining_days", nullable = false, precision = 10, scale = 2)
@@ -38,7 +39,7 @@ public class EmployeeTrainingBalance {
     public EmployeeTrainingBalance() {
         // Default constructor for JPA
     }
-    public EmployeeTrainingBalance(Employee employee, BigDecimal remainingBalance, BigDecimal remainingDays, SuperiorLevel superiorLevel) 
+    public EmployeeTrainingBalance(Employee employee, BigDecimal remainingBalance, BigDecimal remainingDays, Designation budgetDesignation)
     {
         BigDecimal checkedBalance = DomainChecks.nonNegativeDecimal(remainingBalance, "Remaining balance");
         BigDecimal checkedDays = DomainChecks.nonNegativeDecimal(remainingDays, "Remaining days");
@@ -47,9 +48,9 @@ public class EmployeeTrainingBalance {
             throw new IllegalArgumentException("Employee cannot be null");
 
         }
-        if(superiorLevel == null )
+        if(budgetDesignation == null )
         {
-            throw new IllegalArgumentException("Superior level cannot be null");
+            throw new IllegalArgumentException("Designation cannot be null");
         }
         this.employee = employee;
         this.remainingBalance = checkedBalance;
@@ -57,7 +58,7 @@ public class EmployeeTrainingBalance {
         LocalDateTime now = LocalDateTime.now();
         this.createDate = now;
         this.updateDate = now;
-        this.superiorLevel = superiorLevel;
+        this.budgetDesignation = budgetDesignation;
     }
 
     public Employee getEmployee() {
@@ -66,15 +67,15 @@ public class EmployeeTrainingBalance {
     public Long getEmployeeId() {
         return employeeId;
     }
-    public SuperiorLevel getSuperiorLevel() {
-        return superiorLevel;
+    public Designation getBudgetDesignation() {
+        return budgetDesignation;
     }
-    public void setSuperiorLevel(SuperiorLevel superiorLevel) {
-        if(superiorLevel == null)
+    public void setBudgetDesignation(Designation budgetDesignation) {
+        if(budgetDesignation == null)
         {
-            throw new IllegalArgumentException("Superior level cannot be null");
+            throw new IllegalArgumentException("Designation cannot be null");
         }
-        this.superiorLevel = superiorLevel;
+        this.budgetDesignation = budgetDesignation;
         this.updateDate = LocalDateTime.now();
     }
     public BigDecimal getRemainingBalance() {
@@ -87,7 +88,7 @@ public class EmployeeTrainingBalance {
         return createDate;
     }
     public LocalDateTime getUpdateDate() {
-        return updateDate; 
+        return updateDate;
     }
     public void updateBalance(BigDecimal newBalance, BigDecimal newDays) {
         BigDecimal checkedBalance = DomainChecks.nonNegativeDecimal(newBalance, "Remaining balance");

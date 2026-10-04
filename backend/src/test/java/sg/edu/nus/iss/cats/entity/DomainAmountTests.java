@@ -38,10 +38,10 @@ class DomainAmountTests {
     @MethodSource("invalidAmounts")
     void decimalColumnsShareExactPrecisionRules(BigDecimal invalid) {
         Employee employee = DomainFixtures.employee();
-        assertThrows(IllegalArgumentException.class, () -> new EmployeeTrainingBalance(employee, invalid, BigDecimal.ONE, employee.getSuperiorLevel()));
-        assertThrows(IllegalArgumentException.class, () -> new EmployeeTrainingBalance(employee, BigDecimal.ONE, invalid, employee.getSuperiorLevel()));
-        assertThrows(IllegalArgumentException.class, () -> new SuperiorLevel("Level", invalid, BigDecimal.ONE));
-        assertThrows(IllegalArgumentException.class, () -> new SuperiorLevel("Level", BigDecimal.ONE, invalid));
+        assertThrows(IllegalArgumentException.class, () -> new EmployeeTrainingBalance(employee, invalid, BigDecimal.ONE, employee.getDesignation()));
+        assertThrows(IllegalArgumentException.class, () -> new EmployeeTrainingBalance(employee, BigDecimal.ONE, invalid, employee.getDesignation()));
+        assertThrows(IllegalArgumentException.class, () -> new Designation("Designation", invalid, BigDecimal.ONE));
+        assertThrows(IllegalArgumentException.class, () -> new Designation("Designation", BigDecimal.ONE, invalid));
         assertThrows(IllegalArgumentException.class, () -> new CourseFeeClaim(invalid, DomainFixtures.application()));
         CourseBatch batch = DomainFixtures.batch();
         assertThrows(IllegalArgumentException.class, () -> batch.setCourseFee(invalid));
@@ -50,11 +50,11 @@ class DomainAmountTests {
                 batch.getStartDate(), invalid, batch.getCourseFee(), batch.getStartTime()));
         assertThrows(IllegalArgumentException.class, () -> new CourseBatch(batch.getCourse(), batch.getBatchStatus(),
                 batch.getStartDate(), batch.getDuration(), invalid, batch.getStartTime()));
-        SuperiorLevel level = DomainFixtures.level();
-        assertThrows(IllegalArgumentException.class, () -> level.setAnnualEntitledBudget(invalid));
-        assertThrows(IllegalArgumentException.class, () -> level.setAnnualEntitledDays(invalid));
-        assertEquals(new BigDecimal("1000.00"), level.getAnnualEntitledBudget());
-        assertEquals(new BigDecimal("10.00"), level.getAnnualEntitledDays());
+        Designation designation = DomainFixtures.designation();
+        assertThrows(IllegalArgumentException.class, () -> designation.setAnnualEntitledBudget(invalid));
+        assertThrows(IllegalArgumentException.class, () -> designation.setAnnualEntitledDays(invalid));
+        assertEquals(new BigDecimal("1000.00"), designation.getAnnualEntitledBudget());
+        assertEquals(new BigDecimal("10.00"), designation.getAnnualEntitledDays());
         assertEquals(new BigDecimal("100.00"), batch.getCourseFee());
         assertEquals(new BigDecimal("1.50"), batch.getDuration());
     }
@@ -98,8 +98,8 @@ class DomainAmountTests {
 
     @Test
     void zeroIsAllowedForEntitlementsAndFeesButNotDurationOrClaims() {
-        SuperiorLevel level = new SuperiorLevel("No entitlement", BigDecimal.ZERO, BigDecimal.ZERO);
-        assertEquals(new BigDecimal("0.00"), level.getAnnualEntitledBudget());
+        Designation designation = new Designation("No entitlement", BigDecimal.ZERO, BigDecimal.ZERO);
+        assertEquals(new BigDecimal("0.00"), designation.getAnnualEntitledBudget());
         EmployeeTrainingBalance balance = DomainFixtures.balance("0", "0");
         balance.deductBudget(BigDecimal.ZERO);
         balance.deductDays(BigDecimal.ZERO);

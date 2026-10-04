@@ -1,0 +1,84 @@
+package sg.edu.nus.iss.cats.controller;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.net.URI;
+import java.time.*;
+import java.util.*;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import sg.edu.nus.iss.cats.service.*;
+import sg.edu.nus.iss.cats.dto.request.*;
+import sg.edu.nus.iss.cats.dto.response.*;
+import sg.edu.nus.iss.cats.enums.*;
+
+// 接收 HTTP 请求，调用 Service，并返回 DTO；业务权限和事务由 Service 负责。
+// Accept HTTP requests, delegate to the service and return DTOs; the service owns permissions and transactions.
+@RestController
+@RequestMapping("/api")
+public class CourseBatchController {
+    private final CourseBatchService service;
+
+    // 通过构造器注入业务服务及所需的 Web 辅助组件。
+    // Inject the business service and required web helpers through the constructor.
+    public CourseBatchController(CourseBatchService service) {
+        this.service = service;
+    }
+
+    // 查询批次详情。
+    // Read batch details.
+    @GetMapping("/course-batches/{batchId}")
+    public CourseBatchResponse getBatch(@PathVariable @Positive Long batchId) {
+        return CourseBatchResponse.from(service.getCourseBatchById(batchId));
+    }
+
+    // 默认列出课程开放批次；管理员可查询全部状态。
+    // List open course batches by default; admins may include every status.
+    @GetMapping("/courses/{courseId}/batches")
+    public List<CourseBatchResponse> getBatches(@PathVariable @Positive Long courseId, @RequestParam(defaultValue = "false") boolean includeClosed) {
+        if (includeClosed) {
+            return CourseBatchResponse.fromList(service.getBatchByCourse(courseId));
+        }
+        return CourseBatchResponse.fromList(service.getOpenBatchesByCourse(courseId));
+    }
+
+    // 管理员为课程创建批次，初始状态由业务层设为 OPEN。
+    // Let an admin create a course batch; the business layer sets its initial status to OPEN.
+    @PostMapping("/courses/{courseId}/batches")
+    public ResponseEntity<CourseBatchResponse> createBatch(@PathVariable @Positive Long courseId, @Valid @RequestBody CourseBatchRequest request) {
+        CourseBatchResponse response = CourseBatchResponse.from(service.createBatch(courseId, request.startDate(), request.startTime(), request.duration(), request.courseFee()));
+        return ResponseEntity.created(URI.create("/api/course-batches/" + response.batchId())).body(response);
+    }
+
+    // 管理员修改批次安排；已有申请后的限制由 Service 检查。
+    // Let an admin change a batch schedule subject to application-history checks.
+    @PutMapping("/course-batches/{batchId}")
+    public CourseBatchResponse updateBatch(@PathVariable @Positive Long batchId, @Valid @RequestBody CourseBatchRequest request) {
+        return CourseBatchResponse.from(service.updateBatch(batchId, request.startDate(), request.startTime(), request.duration(), request.courseFee()));
+    }
+
+    // 管理员开放批次申请。
+    // Let an admin open registration.
+    @PostMapping("/course-batches/{batchId}/open")
+    public ResponseEntity<Void> openRegistration(@PathVariable @Positive Long batchId) {
+        service.openRegistration(batchId);
+        return ResponseEntity.noContent().build();
+    }
+
+    // 管理员关闭批次申请。
+    // Let an admin close registration.
+    @PostMapping("/course-batches/{batchId}/close")
+    public ResponseEntity<Void> closeRegistration(@PathVariable @Positive Long batchId) {
+        service.closeRegistration(batchId);
+        return ResponseEntity.noContent().build();
+    }
+
+    // 管理员取消批次，关联申请及退款由 Service 协调。
+    // Let an admin cancel a batch; the service coordinates applications and refunds.
+    @PostMapping("/course-batches/{batchId}/cancel")
+    public ResponseEntity<Void> cancelBatch(@PathVariable @Positive Long batchId) {
+        service.cancelBatch(batchId);
+        return ResponseEntity.noContent().build();
+    }
+
+}

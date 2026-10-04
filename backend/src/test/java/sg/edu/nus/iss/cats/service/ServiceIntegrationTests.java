@@ -1,0 +1,405 @@
+package sg.edu.nus.iss.cats.service;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.math.BigDecimal;
+import java.nio.file.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import jakarta.persistence.OptimisticLockException;
+import sg.edu.nus.iss.cats.service.support.TrainingTime;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.function.Executable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.*;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import sg.edu.nus.iss.cats.entity.*;
+import sg.edu.nus.iss.cats.enums.*;
+import sg.edu.nus.iss.cats.service.security.CurrentEmployeeProvider;
+import sg.edu.nus.iss.cats.service.calculation.TrainingDayCalculator;
+import sg.edu.nus.iss.cats.service.storage.AttachmentStorage;
+import sg.edu.nus.iss.cats.service.model.AttachmentUpload;
+
+@SpringBootTest(properties = {
+    "spring.datasource.url=jdbc:h2:mem:service-tests;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+    "cats.storage.location=${java.io.tmpdir}/cats-service-test-attachments"
+})
+@ActiveProfiles("test")
+@Import(ServiceIntegrationTests.IdentityConfiguration.class)
+class ServiceIntegrationTests {
+    @TestConfiguration
+    static class IdentityConfiguration {
+        @Bean @Primary
+        TestIdentity testIdentity() { return new TestIdentity(); }
+        @Bean @Primary
+        TestTime testTime() { return new TestTime(); }
+    }
+    static class TestIdentity implements CurrentEmployeeProvider {
+        private final ThreadLocal<Long> current = new ThreadLocal<>();
+        public Long getCurrentEmployeeId() { return current.get(); }
+        void use(Long id) { current.set(id); }
+    }
+    static class TestTime extends TrainingTime {
+        private LocalDateTime value = LocalDateTime.of(2030, 1, 3, 10, 0);
+        @Override public LocalDate today() { return value.toLocalDate(); }
+        @Override public LocalDateTime now() { return value; }
+        void use(LocalDate date) { value = date.atTime(10, 0); }
+    }
+    @Autowired TestTime time;
+    @Autowired CourseBatchService batches;
+    @Autowired CourseApplicationService applications;
+    @Autowired CourseFeeClaimService claims;
+    @Autowired ClaimAttachmentService attachmentService;
+    @Autowired EmployeeService employees;
+    @Autowired TestIdentity identity;
+    @Autowired PlatformTransactionManager transactions;
+    @PersistenceContext EntityManager em;
+    @Autowired CourseService courses;
+    @Autowired TrainingProviderService providers;
+    @Autowired EmployeeTrainingBalanceService balances;
+    @Autowired DesignationService designations;
+    @Autowired PublicHolidayService holidays;
+    @Autowired TrainingDayCalculator calculator;
+    @Autowired AttachmentStorage storage;
+    Long adminId, staffId, categoryId, domainId, providerId;
+
+    @BeforeEach
+    void setup() {
+        time.use(LocalDate.of(2030, 1, 3));
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            @Override public Void doInTransaction(TransactionStatus status) {
+                for (String table : List.of("ClaimAttachment", "CourseFeeClaim", "CourseApplication", "CourseBatch", "Course", "EmployeeTrainingBalance"))
+                    em.createQuery("delete from " + table).executeUpdate();
+                em.createNativeQuery("delete from employee_role").executeUpdate();
+                em.createNativeQuery("update employee set reporting_manager_id = null").executeUpdate();
+                for (String table : List.of("Employee", "Role", "Designation", "CourseCategory", "CourseDomain", "TrainingProvider", "PublicHoliday"))
+                    em.createQuery("delete from " + table).executeUpdate();
+                Designation designation = new Designation("Professional", new BigDecimal("1000"), new BigDecimal("10"));
+                em.persist(designation);
+                Role adminRole = new Role("admin", "Admin"), staffRole = new Role("staff", "Staff"), managerRole = new Role("manager", "Manager");
+                em.persist(adminRole); em.persist(staffRole); em.persist(managerRole);
+                Employee admin = new Employee("admin", "test-hash", "Admin", "admin@example.com", "Admin", null, designation);
+                admin.addRole(adminRole); admin.addRole(managerRole); em.persist(admin); adminId = admin.getEmployeeId();
+                Employee staff = new Employee("staff", "test-hash", "Staff", "staff@example.com", "Developer", admin, designation);
+                staff.addRole(staffRole); em.persist(staff); staffId = staff.getEmployeeId();
+                CourseCategory category = new CourseCategory(CourseCategoryName.EXTERNAL, "EXT"); em.persist(category); categoryId = category.getCategoryId();
+                CourseDomain domain = new CourseDomain("TECH", CourseDomainName.TECHNOLOGY, true); em.persist(domain); domainId = domain.getDomainId();
+                TrainingProvider provider = new TrainingProvider("Provider", "test@example.com", "123", "https://example.com");
+                em.persist(provider); providerId = provider.getProviderId();
+                return null;
+            }
+        });
+        identity.use(adminId);
+    }
+
+    @Test
+    void courseWritesCommitAndStaffCannotMaintainCatalogue() {
+        Course course = courses.createCourse("Java", categoryId, domainId, providerId);
+        courses.deactivateCourse(course.getCourseId());
+        assertFalse(courses.getCourseById(course.getCourseId()).getIsActive());
+        courses.activateCourse(course.getCourseId());
+        assertTrue(courses.getCourseById(course.getCourseId()).getIsActive());
+        identity.use(staffId);
+        assertEquals(1, courses.searchActiveCourses("   ").size());
+        assertThrows(SecurityException.class, new Executable() {
+            @Override public void execute() { courses.deactivateCourse(course.getCourseId()); }
+        });
+    }
+
+    @Test
+    void failedUpdateRollsBackPreviousFieldChanges() {
+        Course course = courses.createCourse("Java", categoryId, domainId, providerId);
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { providers.updateProvider(providerId, "Changed", "", "123", "https://example.com"); }
+        });
+        assertEquals("Provider", providers.getProviderById(providerId).getProviderName());
+        assertEquals("Java", courses.getCourseById(course.getCourseId()).getCourseName());
+    }
+
+    @Test
+    void balanceInitializationDoesNotAllowASecondAllocation() {
+        balances.initializeBalance(staffId);
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { balances.initializeBalance(staffId); }
+        });
+        identity.use(staffId);
+        assertEquals(0, new BigDecimal("1000").compareTo(balances.getMyBalance().getRemainingBalance()));
+    }
+
+    @Test
+    void overlappingHolidaysAndWeekendAreCountedOnce() {
+        holidays.createHoliday("First", LocalDate.of(2030, 1, 7), 2);
+        holidays.createHoliday("Second", LocalDate.of(2030, 1, 8), 1);
+        assertEquals(3, calculator.countWorkingDays(LocalDate.of(2030, 1, 4), LocalDate.of(2030, 1, 10)));
+    }
+
+    @Test
+    void fileIsRemovedWhenDatabaseTransactionRollsBack() {
+        String key = new TransactionTemplate(transactions).execute(new TransactionCallback<String>() {
+            @Override public String doInTransaction(TransactionStatus status) {
+                String stored = storage.store(new AttachmentUpload(AttachmentType.RECEIPT, "receipt.pdf", "application/pdf", "%PDF-test".getBytes()));
+                status.setRollbackOnly(); return stored;
+            }
+        });
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { storage.read(key); }
+        });
+    }
+
+    @Test
+    void submissionApprovalAndCancellationReserveAndRestoreExactlyOnce() {
+        CourseBatch batch = newBatch("500", LocalDate.of(2030, 1, 7), "3");
+        CourseApplication application = submit(batch);
+        assertMoney("500", balances.getMyBalance().getRemainingBalance());
+        assertMoney("7", balances.getMyBalance().getRemainingDays());
+        identity.use(adminId);
+        application = applications.approveApplication(application.getApplicationId(), "Relevant training", application.getVersion());
+        identity.use(staffId);
+        assertMoney("500", balances.getMyBalance().getRemainingBalance());
+        final Long id = application.getApplicationId();
+        final Integer stale = application.getVersion() - 1;
+        assertThrows(OptimisticLockException.class, new Executable() {
+            @Override public void execute() { applications.cancelApplication(id, stale); }
+        });
+        CourseApplication cancelled = applications.cancelApplication(id, application.getVersion());
+        assertEquals(ApplicationStatus.CANCELLED, cancelled.getApplicationStatus());
+        assertMoney("1000", balances.getMyBalance().getRemainingBalance());
+        assertMoney("10", balances.getMyBalance().getRemainingDays());
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { applications.cancelApplication(id, cancelled.getVersion()); }
+        });
+        assertMoney("1000", balances.getMyBalance().getRemainingBalance());
+    }
+
+    @Test
+    void pendingWithdrawalAndRejectionReleaseTheirReservations() {
+        CourseBatch batch = newBatch("200", LocalDate.of(2030, 1, 7), "1");
+        CourseApplication application = submit(batch);
+        CourseApplication withdrawn = applications.withdrawApplication(application.getApplicationId(), application.getVersion());
+        assertEquals(ApplicationStatus.DELETED, withdrawn.getApplicationStatus());
+        assertMoney("1000", balances.getMyBalance().getRemainingBalance());
+        application = applications.submitApplication(batch.getBatchId(), "Try another justification");
+        identity.use(adminId);
+        CourseApplication rejected = applications.rejectApplication(application.getApplicationId(), "Not required this year", application.getVersion());
+        assertEquals(ApplicationStatus.REJECTED, rejected.getApplicationStatus());
+        identity.use(staffId);
+        assertMoney("1000", balances.getMyBalance().getRemainingBalance());
+    }
+
+    @Test
+    void noSnapshotDesignProtectsFeesAndCalendarButAllowsUnrelatedHolidays() {
+        CourseBatch batch = newBatch("500", LocalDate.of(2030, 1, 7), "3");
+        CourseApplication application = submit(batch);
+        identity.use(adminId);
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() {
+                batches.updateBatch(batch.getBatchId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), new BigDecimal("3"), new BigDecimal("600"));
+            }
+        });
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { holidays.createHoliday("Changed calendar", LocalDate.of(2030, 1, 8), 1); }
+        });
+        assertTrue(holidays.getAllHolidays().isEmpty());
+        holidays.createHoliday("Unrelated holiday", LocalDate.of(2030, 2, 4), 1);
+        identity.use(staffId);
+        applications.cancelApplication(application.getApplicationId(), application.getVersion());
+        assertMoney("1000", balances.getMyBalance().getRemainingBalance());
+        assertMoney("10", balances.getMyBalance().getRemainingDays());
+    }
+
+    @Test
+    void halfDayIsInternalOnlyAndNewBatchesStartOpen() {
+        CourseBatch external = newBatch("100", LocalDate.of(2030, 1, 7), "1");
+        assertEquals(CourseBatchStatus.OPEN, external.getBatchStatus());
+        final Long internalCategory = new TransactionTemplate(transactions).execute(new TransactionCallback<Long>() {
+            @Override public Long doInTransaction(TransactionStatus status) {
+                CourseCategory category = new CourseCategory(CourseCategoryName.INTERNAL, "INT");
+                em.persist(category); return category.getCategoryId();
+            }
+        });
+        Course internalCourse = courses.createCourse("Internal", internalCategory, domainId, providerId);
+        CourseBatch internal = batches.createBatch(internalCourse.getCourseId(), LocalDate.of(2030, 1, 8), LocalTime.of(9, 0), new BigDecimal("0.5"), BigDecimal.ZERO);
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() {
+                batches.createBatch(external.getCourse().getCourseId(), LocalDate.of(2030, 1, 9), LocalTime.of(9, 0), new BigDecimal("0.5"), BigDecimal.TEN);
+            }
+        });
+        submit(internal);
+        assertMoney("1000", balances.getMyBalance().getRemainingBalance());
+        assertMoney("9.5", balances.getMyBalance().getRemainingDays());
+    }
+
+    @Test
+    void managersCanSubmitButCannotApproveThemselvesOrMaintainWithoutAdminRole() {
+        CourseBatch batch = newBatch("100", LocalDate.of(2030, 1, 7), "1");
+        balances.initializeBalance(adminId);
+        CourseApplication own = applications.submitApplication(batch.getBatchId(), "Manager personal training");
+        assertThrows(SecurityException.class, new Executable() {
+            @Override public void execute() { applications.approveApplication(own.getApplicationId(), "Self approval", own.getVersion()); }
+        });
+        final Long managerId = new TransactionTemplate(transactions).execute(new TransactionCallback<Long>() {
+            @Override public Long doInTransaction(TransactionStatus status) {
+                Employee manager = new Employee("other-manager", "test-hash", "Manager", "m@example.com", "Manager", null, em.find(Employee.class, adminId).getDesignation());
+                manager.addRole(em.find(sg.edu.nus.iss.cats.entity.Role.class, "manager"));
+                em.persist(manager); return manager.getEmployeeId();
+            }
+        });
+        balances.initializeBalance(managerId);
+        identity.use(managerId);
+        CourseApplication managerRequest = applications.submitApplication(batch.getBatchId(), "Manager learning");
+        assertEquals(ApplicationStatus.APPLIED, managerRequest.getApplicationStatus());
+        assertThrows(SecurityException.class, new Executable() {
+            @Override public void execute() { batches.closeRegistration(batch.getBatchId()); }
+        });
+        assertThrows(SecurityException.class, new Executable() {
+            @Override public void execute() { applications.getApplicationById(own.getApplicationId()); }
+        });
+    }
+
+    @Test
+    void invalidDatesOverlapsAndClosedBatchesCannotReserveAnything() {
+        CourseBatch first = newBatch("100", LocalDate.of(2030, 1, 7), "3");
+        CourseBatch overlap = newBatch("100", LocalDate.of(2030, 1, 8), "1");
+        CourseBatch closed = newBatch("100", LocalDate.of(2030, 1, 14), "1");
+        batches.closeRegistration(closed.getBatchId());
+        final Long courseId = first.getCourse().getCourseId();
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { batches.createBatch(courseId, LocalDate.of(2030, 12, 31), LocalTime.of(9, 0), new BigDecimal("2"), BigDecimal.TEN); }
+        });
+        submit(first);
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { applications.submitApplication(overlap.getBatchId(), "Overlap"); }
+        });
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { applications.submitApplication(closed.getBatchId(), "Closed"); }
+        });
+        assertMoney("900", balances.getMyBalance().getRemainingBalance());
+        assertEquals(1, applications.getMyApplications().size());
+    }
+
+    @Test
+    void batchCancellationReleasesEveryActiveReservation() {
+        CourseBatch batch = newBatch("100", LocalDate.of(2030, 1, 7), "1");
+        CourseApplication application = submit(batch);
+        identity.use(adminId);
+        batches.cancelBatch(batch.getBatchId());
+        identity.use(staffId);
+        assertEquals(ApplicationStatus.CANCELLED, applications.getApplicationById(application.getApplicationId()).getApplicationStatus());
+        assertMoney("1000", balances.getMyBalance().getRemainingBalance());
+        assertMoney("10", balances.getMyBalance().getRemainingDays());
+    }
+
+    @Test
+    void reimbursementReturnsOnlyTheDifferenceAndOnlyOnce() {
+        CourseApplication application = completedApplication();
+        CourseFeeClaim claim = claims.submitClaim(application.getApplicationId(), new BigDecimal("450"), true, evidence());
+        assertEquals(2, attachmentService.getAttachments(claim.getClaimId()).size());
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { claims.submitClaim(application.getApplicationId(), new BigDecimal("450"), true, evidence()); }
+        });
+        identity.use(adminId);
+        claims.approveClaim(claim.getClaimId(), "Evidence checked");
+        claims.markReimbursed(claim.getClaimId(), time.now());
+        identity.use(staffId);
+        assertMoney("550", balances.getMyBalance().getRemainingBalance());
+        assertMoney("9", balances.getMyBalance().getRemainingDays());
+        identity.use(adminId);
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { claims.markReimbursed(claim.getClaimId(), time.now()); }
+        });
+        identity.use(staffId);
+        assertMoney("550", balances.getMyBalance().getRemainingBalance());
+    }
+
+    @Test
+    void failedClaimSubmissionRollsBackBothMetadataAndAlreadyWrittenFiles() throws Exception {
+        CourseApplication application = completedApplication();
+        long before = storedFileCount();
+        List<AttachmentUpload> invalid = List.of(evidence().get(0),
+                new AttachmentUpload(AttachmentType.COMPLETION_CERTIFICATE, "bad.pdf", "application/pdf", "not-a-pdf".getBytes()));
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { claims.submitClaim(application.getApplicationId(), new BigDecimal("450"), true, invalid); }
+        });
+        assertTrue(claims.getMyClaims().isEmpty());
+        assertEquals(before, storedFileCount());
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { claims.submitClaim(application.getApplicationId(), new BigDecimal("450"), true, List.of(evidence().get(0))); }
+        });
+    }
+
+    @Test
+    void concurrentSubmissionsCannotSpendTheSameBudgetTwice() throws Exception {
+        final CourseBatch first = newBatch("600", LocalDate.of(2030, 1, 7), "1");
+        final CourseBatch second = newBatch("600", LocalDate.of(2030, 1, 8), "1");
+        balances.initializeBalance(staffId);
+        final CountDownLatch ready = new CountDownLatch(2);
+        final CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (final Long batchId : List.of(first.getBatchId(), second.getBatchId())) {
+                results.add(executor.submit(new Callable<Boolean>() {
+                    @Override public Boolean call() throws Exception {
+                        identity.use(staffId); ready.countDown();
+                        if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Test timed out");
+                        try { applications.submitApplication(batchId, "Concurrent request"); return true; }
+                        catch (IllegalStateException | org.springframework.dao.DataAccessException error) { return false; }
+                    }
+                }));
+            }
+            assertTrue(ready.await(10, TimeUnit.SECONDS)); start.countDown();
+            int succeeded = 0;
+            for (Future<Boolean> result : results) if (result.get(20, TimeUnit.SECONDS)) succeeded++;
+            assertEquals(1, succeeded);
+        } finally { start.countDown(); executor.shutdownNow(); }
+        identity.use(staffId);
+        assertMoney("400", balances.getMyBalance().getRemainingBalance());
+        assertMoney("9", balances.getMyBalance().getRemainingDays());
+        assertEquals(1, applications.getMyApplications().size());
+    }
+
+    private CourseBatch newBatch(String fee, LocalDate date, String duration) {
+        identity.use(adminId);
+        Course course = courses.createCourse("Course " + date, categoryId, domainId, providerId);
+        return batches.createBatch(course.getCourseId(), date, LocalTime.of(9, 0), new BigDecimal(duration), new BigDecimal(fee));
+    }
+
+    private CourseApplication submit(CourseBatch batch) {
+        identity.use(adminId); balances.initializeBalance(staffId); identity.use(staffId);
+        return applications.submitApplication(batch.getBatchId(), "Relevant to my job");
+    }
+
+    private CourseApplication completedApplication() {
+        CourseBatch batch = newBatch("500", LocalDate.of(2030, 1, 7), "1");
+        CourseApplication application = submit(batch);
+        identity.use(adminId);
+        application = applications.approveApplication(application.getApplicationId(), "Approved for development", application.getVersion());
+        identity.use(staffId); time.use(LocalDate.of(2030, 1, 8));
+        return applications.completeApplication(application.getApplicationId(), "I learned useful skills", application.getVersion());
+    }
+
+    private List<AttachmentUpload> evidence() {
+        return List.of(new AttachmentUpload(AttachmentType.RECEIPT, "receipt.pdf", "application/pdf", "%PDF-receipt".getBytes()),
+                new AttachmentUpload(AttachmentType.COMPLETION_CERTIFICATE, "certificate.pdf", "application/pdf", "%PDF-certificate".getBytes()));
+    }
+
+    private long storedFileCount() throws Exception {
+        Path location = Path.of(System.getProperty("java.io.tmpdir"), "cats-service-test-attachments");
+        if (!Files.exists(location)) return 0;
+        try (java.util.stream.Stream<Path> paths = Files.list(location)) { return paths.count(); }
+    }
+
+    private void assertMoney(String expected, BigDecimal actual) {
+        assertEquals(0, new BigDecimal(expected).compareTo(actual));
+    }
+
+}

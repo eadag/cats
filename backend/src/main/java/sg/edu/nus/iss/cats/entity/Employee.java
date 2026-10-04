@@ -17,7 +17,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
-@Entity 
+@Entity
 @Table(name = "employee")
 public class Employee {
     @Id
@@ -37,8 +37,9 @@ public class Employee {
     @Column(name = "email", nullable = false)
     private String email;
 
-    @Column(name = "designation_name", nullable = false)    
-    private String designationName;
+    @Column(name = "job_title", nullable = false)
+    // 具体岗位名称，例如 Software Engineer；培训额度由 designation 关联决定。
+    private String jobTitle;
 
     @Column(name = "create_time", nullable = false, updatable = false)
     private LocalDateTime createAt;
@@ -56,15 +57,15 @@ public class Employee {
     private void preUpdate() {
         this.updateAt = LocalDateTime.now();
     }
-    
-    
+
+
     @ManyToOne (fetch = FetchType.LAZY)//many employees can have one reporting manager
     @JoinColumn(name = "reporting_manager_id", referencedColumnName = "employee_id")
     private Employee reportingManager;
 
-    @ManyToOne (fetch = FetchType.LAZY, optional = false)//many employees can have one superior level,and superior level is mandatory for each employee
-    @JoinColumn(name = "superior_level", referencedColumnName = "superior_level", nullable = false)
-    private SuperiorLevel superiorLevel;
+    @ManyToOne (fetch = FetchType.LAZY, optional = false)//many employees can have one designation,and designation is mandatory for each employee
+    @JoinColumn(name = "designation_id", referencedColumnName = "designation_id", nullable = false)
+    private Designation designation;
 
     @ManyToMany (fetch = FetchType.LAZY)// many employees can have many roles
     @JoinTable (//specifying the join table for the many-to-many relationship
@@ -95,21 +96,21 @@ public class Employee {
     }
     public String getFullName() {
         return fullName;
-    }  
+    }
     public void setFullName(String fullName) {
         this.fullName = DomainChecks.requiredText(fullName, "Full name", 255);
     }
     public String getEmail() {
-        return email; 
+        return email;
     }
     public void setEmail(String email) {
         this.email = DomainChecks.requiredText(email, "Email", 255);
     }
-    public String getDesignationName() {
-        return designationName;
+    public String getJobTitle() {
+        return jobTitle;
     }
-    public void setDesignationName(String designationName) {
-        this.designationName = DomainChecks.requiredText(designationName, "Designation name", 255);
+    public void setJobTitle(String jobTitle) {
+        this.jobTitle = DomainChecks.requiredText(jobTitle, "Job title", 255);
     }
     public LocalDateTime getCreateAt() {
         return createAt;
@@ -131,11 +132,11 @@ public class Employee {
             throw new IllegalArgumentException("An employee cannot be their own reporting manager");
         }
     }
-    public SuperiorLevel getSuperiorLevel() {
-        return superiorLevel;
+    public Designation getDesignation() {
+        return designation;
     }
-    public void setSuperiorLevel(SuperiorLevel superiorLevel) {
-        this.superiorLevel = DomainChecks.required(superiorLevel, "Superior level");
+    public void setDesignation(Designation designation) {
+        this.designation = DomainChecks.required(designation, "Designation");
     }
     public java.util.Set<Role> getRoles() {
         return Collections.unmodifiableSet(roles);
@@ -148,27 +149,27 @@ public class Employee {
         }
     }
 
-    
+
     public void removeRole(Role role) {
         DomainChecks.required(role, "Role");
         String roleId = DomainChecks.requiredText(role.getRoleId(), "Role ID", 255);
         roles.removeIf(existing -> roleId.equals(existing.getRoleId()));
     }
-    public Employee(String username, String passwordHash, String fullName, String email, String designationName, Employee reportingManager, SuperiorLevel superiorLevel) {
+    public Employee(String username, String passwordHash, String fullName, String email, String jobTitle, Employee reportingManager, Designation designation) {
         DomainChecks.requiredText(username, "Username", 255);
         DomainChecks.requiredText(passwordHash, "Password hash", 255);
         DomainChecks.requiredText(fullName, "Full name", 255);
         DomainChecks.requiredText(email, "Email", 255);
-        DomainChecks.requiredText(designationName, "Designation name", 255);
-        DomainChecks.required(superiorLevel, "Superior level");
+        DomainChecks.requiredText(jobTitle, "Job title", 255);
+        DomainChecks.required(designation, "Designation");
         validateReportingManager(reportingManager);
         this.username = username;
         this.passwordHash = passwordHash;
         this.fullName = fullName;
         this.email = email;
-        this.designationName = designationName;
+        this.jobTitle = jobTitle;
         this.reportingManager = reportingManager;
-        this.superiorLevel = superiorLevel;
+        this.designation = designation;
     }
 
 }

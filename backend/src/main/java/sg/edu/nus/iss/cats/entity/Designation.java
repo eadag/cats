@@ -10,16 +10,17 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 
-@Entity 
-@Table (name = "superior_level")
-public class SuperiorLevel {
+/** 职位分类及其年度培训额度标准；审批上下级由 Employee.reportingManager 表达。 */
+@Entity
+@Table (name = "designation")
+public class Designation {
     @Id
-    @Column (name = "superior_level", nullable = false, unique = true)
+    @Column (name = "designation_id", nullable = false, unique = true)
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long superiorLevel;
+    private Long designationId;
 
-    @Column (name = "superior_level_name", nullable = false, unique = true)
-    private String superiorLevelName; 
+    @Column (name = "designation_name", nullable = false, unique = true)
+    private String designationName;
 
     @Column (name = "annual_entitled_budget", nullable = false, precision = 10, scale = 2)
     private BigDecimal annualEntitledBudget;
@@ -27,25 +28,25 @@ public class SuperiorLevel {
     @Column (name = "annual_entitled_days", nullable = false, precision = 10, scale = 2)
     private BigDecimal annualEntitledDays;
 
-    public SuperiorLevel() {
+    public Designation() {
         // Default constructor for JPA
     }
-    public SuperiorLevel( String superiorLevelName, BigDecimal annualEntitledBudget, BigDecimal annualEntitledDays) {
-        DomainChecks.requiredText(superiorLevelName, "Superior level name", 255);
+    public Designation( String designationName, BigDecimal annualEntitledBudget, BigDecimal annualEntitledDays) {
+        DomainChecks.requiredText(designationName, "Designation name", 255);
         BigDecimal checkedBudget = DomainChecks.nonNegativeDecimal(annualEntitledBudget, "Annual entitled budget");
         BigDecimal checkedDays = DomainChecks.nonNegativeDecimal(annualEntitledDays, "Annual entitled days");
-        this.superiorLevelName = superiorLevelName;
+        this.designationName = designationName;
         this.annualEntitledBudget = checkedBudget;
         this.annualEntitledDays = checkedDays;
     }
-    public Long getSuperiorLevel() {
-        return superiorLevel;
+    public Long getDesignationId() {
+        return designationId;
     }
-    public String getSuperiorLevelName() {
-        return superiorLevelName;
+    public String getDesignationName() {
+        return designationName;
     }
-    public void setSuperiorLevelName(String superiorLevelName) {
-        this.superiorLevelName = DomainChecks.requiredText(superiorLevelName, "Superior level name", 255);
+    public void setDesignationName(String designationName) {
+        this.designationName = DomainChecks.requiredText(designationName, "Designation name", 255);
     }
     public BigDecimal getAnnualEntitledBudget() {
         return annualEntitledBudget;
@@ -54,11 +55,11 @@ public class SuperiorLevel {
         this.annualEntitledBudget = DomainChecks.nonNegativeDecimal(annualEntitledBudget, "Annual entitled budget");
     }
     public BigDecimal getAnnualEntitledDays() {
-        return annualEntitledDays; 
+        return annualEntitledDays;
     }
     public void setAnnualEntitledDays(BigDecimal annualEntitledDays) {
         this.annualEntitledDays = DomainChecks.nonNegativeDecimal(annualEntitledDays, "Annual entitled days");
-    }  
-    
+    }
+
 
 }

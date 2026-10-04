@@ -13,19 +13,19 @@ final class DomainFixtures {
     private DomainFixtures() {
     }
 
-    static SuperiorLevel level() {
-        return new SuperiorLevel("Test level", new BigDecimal("1000"), new BigDecimal("10"));
+    static Designation designation() {
+        return new Designation("Test designation", new BigDecimal("1000"), new BigDecimal("10"));
     }
 
     static Employee employee() {
         return new Employee("staff", "test-password-hash", "Test Employee", "staff@example.com",
-                "Developer", null, level());
+                "Developer", null, designation());
     }
 
     static EmployeeTrainingBalance balance(String amount, String days) {
         Employee employee = employee();
         return new EmployeeTrainingBalance(employee, new BigDecimal(amount), new BigDecimal(days),
-                employee.getSuperiorLevel());
+                employee.getDesignation());
     }
 
     static TrainingProvider provider() {

@@ -54,6 +54,11 @@ class DomainPersistenceTests {
         }
 
         CourseApplication application = persistApplication();
+        // 员工当前分类改变后，余额仍保留分配额度时依据的分类。
+        Long budgetDesignationId = application.getTrainingBalance().getBudgetDesignation().getDesignationId();
+        Designation currentDesignation = new Designation("Current designation", new BigDecimal("2000"), new BigDecimal("15"));
+        entityManager.persist(currentDesignation);
+        application.getTrainingBalance().getEmployee().setDesignation(currentDesignation);
         Employee reviewer = application.getTrainingBalance().getEmployee().getReportingManager();
         application.approve(reviewer, "Approved");
         application.complete("Training completed");
@@ -84,6 +89,12 @@ class DomainPersistenceTests {
         EmployeeTrainingBalance loadedBalance = entityManager.find(EmployeeTrainingBalance.class, employeeId);
         assertEquals(employeeId, loadedBalance.getEmployee().getEmployeeId());
         assertEquals(new BigDecimal("1000.00"), loadedBalance.getRemainingBalance());
+        assertEquals("Developer", loadedEmployee.getJobTitle());
+        assertEquals(currentDesignation.getDesignationId(), loadedEmployee.getDesignation().getDesignationId());
+        assertEquals(budgetDesignationId, loadedBalance.getBudgetDesignation().getDesignationId());
+        assertNotEquals(loadedEmployee.getDesignation().getDesignationId(), loadedBalance.getBudgetDesignation().getDesignationId());
+        assertEquals("Developer", entityManager.createNativeQuery("select job_title from employee where employee_id = :id", String.class)
+                .setParameter("id", employeeId).getSingleResult());
         assertEquals(CourseCategoryName.INTERNAL, entityManager.find(CourseCategory.class, categoryId).getCategoryName());
         assertEquals(CourseDomainName.TECHNOLOGY, entityManager.find(CourseDomain.class, domainId).getDomainName());
         assertEquals("INTERNAL", entityManager.createNativeQuery("select category_name from course_category where category_id = :id", String.class)
@@ -124,16 +135,16 @@ class DomainPersistenceTests {
     }
 
     private CourseApplication persistApplication() {
-        SuperiorLevel level = DomainFixtures.level();
-        entityManager.persist(level);
-        Role role = new Role("staff-role", "STAFF", "Staff");
+        Designation designation = DomainFixtures.designation();
+        entityManager.persist(designation);
+        Role role = new Role("staff-role", "Staff");
         entityManager.persist(role);
-        Employee manager = new Employee("manager", "manager-test-hash", "Manager", "manager@example.com", "Manager", null, level);
+        Employee manager = new Employee("manager", "manager-test-hash", "Manager", "manager@example.com", "Manager", null, designation);
         entityManager.persist(manager);
-        Employee employee = new Employee("staff", "staff-test-hash", "Staff", "staff@example.com", "Developer", manager, level);
+        Employee employee = new Employee("staff", "staff-test-hash", "Staff", "staff@example.com", "Developer", manager, designation);
         employee.addRole(role);
         entityManager.persist(employee);
-        EmployeeTrainingBalance balance = new EmployeeTrainingBalance(employee, new BigDecimal("1000"), new BigDecimal("10"), level);
+        EmployeeTrainingBalance balance = new EmployeeTrainingBalance(employee, new BigDecimal("1000"), new BigDecimal("10"), designation);
         entityManager.persist(balance);
         CourseCategory category = new CourseCategory(CourseCategoryName.INTERNAL, "INTERNAL");
         CourseDomain domain = new CourseDomain("TECH", CourseDomainName.TECHNOLOGY, true);

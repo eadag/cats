@@ -24,9 +24,9 @@ class DomainValidationTests {
     @MethodSource("invalidText")
     void constructorsRejectMissingOrOversizedRequiredText(String value) {
         assertThrows(IllegalArgumentException.class, () -> new Employee(value, "hash", "Name",
-                "a@example.com", "Developer", null, DomainFixtures.level()));
-        assertThrows(IllegalArgumentException.class, () -> new SuperiorLevel(value, BigDecimal.ZERO, BigDecimal.ZERO));
-        assertThrows(IllegalArgumentException.class, () -> new Role("role-1", value, "Staff"));
+                "a@example.com", "Developer", null, DomainFixtures.designation()));
+        assertThrows(IllegalArgumentException.class, () -> new Designation(value, BigDecimal.ZERO, BigDecimal.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> new Role("role-1", value));
         assertThrows(IllegalArgumentException.class, () -> new TrainingProvider("Provider", "a@example.com", "1234", value));
         assertThrows(IllegalArgumentException.class, () -> new PublicHoliday(value, LocalDate.of(2020, 1, 1), 1));
         assertThrows(IllegalArgumentException.class, () -> new CourseCategory(CourseCategoryName.INTERNAL, value));
@@ -49,12 +49,12 @@ class DomainValidationTests {
         assertThrows(IllegalArgumentException.class, () -> employee.setPasswordHash(value));
         assertThrows(IllegalArgumentException.class, () -> employee.setFullName(value));
         assertThrows(IllegalArgumentException.class, () -> employee.setEmail(value));
-        assertThrows(IllegalArgumentException.class, () -> employee.setDesignationName(value));
+        assertThrows(IllegalArgumentException.class, () -> employee.setJobTitle(value));
         assertAll(() -> assertEquals("staff", employee.getUsername()),
                 () -> assertEquals("test-password-hash", employee.getPasswordHash()),
                 () -> assertEquals("Test Employee", employee.getFullName()),
                 () -> assertEquals("staff@example.com", employee.getEmail()),
-                () -> assertEquals("Developer", employee.getDesignationName()));
+                () -> assertEquals("Developer", employee.getJobTitle()));
 
         TrainingProvider provider = DomainFixtures.provider();
         assertThrows(IllegalArgumentException.class, () -> provider.setProviderName(value));
@@ -66,10 +66,8 @@ class DomainValidationTests {
                 () -> assertEquals("12345678", provider.getContactPhone()),
                 () -> assertEquals("https://example.com", provider.getWebsite()));
 
-        Role role = new Role("role-1", "STAFF", "Staff");
-        assertThrows(IllegalArgumentException.class, () -> role.setRoleCode(value));
+        Role role = new Role("role-1", "Staff");
         assertThrows(IllegalArgumentException.class, () -> role.setRoleName(value));
-        assertEquals("STAFF", role.getRoleCode());
         assertEquals("Staff", role.getRoleName());
     }
 
@@ -88,15 +86,15 @@ class DomainValidationTests {
         assertSame(manager, employee.getReportingManager());
         employee.setReportingManager(null);
         assertNull(employee.getReportingManager());
-        assertThrows(IllegalArgumentException.class, () -> employee.setSuperiorLevel(null));
-        assertNotNull(employee.getSuperiorLevel());
+        assertThrows(IllegalArgumentException.class, () -> employee.setDesignation(null));
+        assertNotNull(employee.getDesignation());
     }
 
     @Test
     void rolesUsePersistentIdentityAndCollectionCannotBeMutatedExternally() {
         Employee employee = DomainFixtures.employee();
-        Role first = new Role("staff-role", "STAFF", "Staff");
-        Role anotherInstance = new Role("staff-role", "STAFF", "Staff");
+        Role first = new Role("staff-role", "Staff");
+        Role anotherInstance = new Role("staff-role", "Staff");
         employee.addRole(first);
         employee.addRole(anotherInstance);
         assertEquals(1, employee.getRoles().size());

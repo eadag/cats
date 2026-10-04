@@ -193,7 +193,13 @@ public class CourseApplication {
         this.reviewAt = LocalDateTime.now();
     }
 
-    public void cancel(){// 取消待审批或已批准的申请，保留原有审批记录；额度退还由 Service 处理。
+    // Withdrawal is a logical deletion of a pending application; the service releases its reservation.
+    public void withdraw() {
+        if (!isPendingReview()) throw new IllegalStateException("Only pending applications can be withdrawn");
+        this.applicationStatus = ApplicationStatus.DELETED;
+    }
+
+    public void cancel(){// Cancel pending or approved training; the service releases its reservation.
         boolean canCancel = isPendingReview() || applicationStatus == ApplicationStatus.APPROVED;
         if(!canCancel){
             throw new IllegalStateException("Only pending or approved application can be cancelled");
@@ -202,7 +208,7 @@ public class CourseApplication {
         this.applicationStatus = ApplicationStatus.CANCELLED;
     }
 
-    public void complete(String comment){// 记录培训反馈和完成时间，不覆盖审批人、审批意见及审批时间。
+    public void complete(String comment){// Record completion without overwriting the approval record.
         if(applicationStatus != ApplicationStatus.APPROVED){
             throw new IllegalStateException("Only approved application can be completed");
         }
