@@ -44,10 +44,10 @@ public class CourseBatchServiceImpl implements CourseBatchService {
     // Return batch details to an authenticated user; only admins may use this method for an inactive parent course.
     @Override
     public CourseBatch getCourseBatchById(Long batchId) {
-        Employee actor = access.current();
+        access.current();
         ServiceChecks.id(batchId, "Batch ID");
         CourseBatch batch = ServiceChecks.found(batches.findById(batchId), "Course batch");
-        if (!Boolean.TRUE.equals(batch.getCourse().getIsActive()) && !access.hasRole(actor, "ADMIN"))
+        if (!Boolean.TRUE.equals(batch.getCourse().getIsActive()) && !access.isAdminSession())
             throw new SecurityException("Inactive course batches are only available to admins");
         return batch;
     }

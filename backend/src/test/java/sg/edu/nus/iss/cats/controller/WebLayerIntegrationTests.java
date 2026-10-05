@@ -74,7 +74,17 @@ class WebLayerIntegrationTests {
 
         // 为当前测试线程切换员工身份。
         // Switch the employee identity for the current test thread.
-        void use(Long employeeId) { employee.set(employeeId); }
+        void use(Long employeeId) { use(employeeId, LoginMode.STAFF); }
+
+        private final ThreadLocal<LoginMode> mode = new ThreadLocal<>();
+
+        // 返回本次测试调用明确选择的入口。
+        // Return the entrance explicitly selected for this test call.
+        @Override public LoginMode getCurrentLoginMode() { return mode.get(); }
+
+        // 显式设置员工和入口；此测试替身不改变生产会话逻辑。
+        // Set employee and entrance explicitly without changing production session behavior.
+        void use(Long employeeId, LoginMode loginMode) { employee.set(employeeId); mode.set(loginMode); }
     }
 
     static class TestTime extends TrainingTime {
@@ -152,7 +162,7 @@ class WebLayerIntegrationTests {
                 for (Path file : files) Files.delete(file);
             }
         }
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.ADMIN);
     }
 
     // 员工详情和列表应在事务外正常序列化角色，同时隐藏密码。
@@ -164,7 +174,9 @@ class WebLayerIntegrationTests {
             .andExpect(jsonPath("$.roles.length()").value(2))
             .andExpect(content().string(not(containsString("password"))));
         mvc.perform(get("/api/employees")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
+        identity.use(adminId, LoginMode.STAFF);
         mvc.perform(get("/api/employees/my-team")).andExpect(status().isOk()).andExpect(jsonPath("$[0].roles[0].roleId").value("staff"));
+        identity.use(adminId, LoginMode.ADMIN);
         mvc.perform(put("/api/employees/{id}", staffId).contentType(MediaType.APPLICATION_JSON)
             .content("{\"fullName\":\"Updated\",\"email\":\"updated@example.com\",\"jobTitle\":\"Developer\",\"designationId\":" + designationId + "}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.roles[0].roleId").value("staff"));
@@ -267,7 +279,7 @@ class WebLayerIntegrationTests {
         mvc.perform(post("/api/course-applications/{id}/cancel", id).contentType(MediaType.APPLICATION_JSON)
             .content("{\"expectedVersion\":" + version + "}"))
             .andExpect(status().isConflict());
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.STAFF);
         mvc.perform(get("/api/course-applications/team")).andExpect(status().isOk());
         MvcResult approved = mvc.perform(post("/api/course-applications/{id}/approve", id).contentType(MediaType.APPLICATION_JSON)
             .content("{\"reviewComment\":\"Relevant\",\"expectedVersion\":" + number(updated, "$.version") + "}"))
@@ -305,10 +317,11 @@ class WebLayerIntegrationTests {
             .andExpect(status().isCreated());
         identity.use(outsiderId);
         mvc.perform(get("/api/claim-attachments/{id}/download", attachmentId)).andExpect(status().isForbidden());
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.STAFF);
         mvc.perform(get("/api/course-fee-claims/team")).andExpect(status().isOk());
         mvc.perform(post("/api/course-fee-claims/{id}/approve", claimId).contentType(MediaType.APPLICATION_JSON).content("{\"reviewComment\":\"Verified\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
+        identity.use(adminId, LoginMode.ADMIN);
         mvc.perform(post("/api/course-fee-claims/{id}/reimburse", claimId).contentType(MediaType.APPLICATION_JSON).content("{\"paymentTime\":\"2030-01-08T09:00:00\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REIMBURSED"));
         identity.use(staffId);
@@ -344,7 +357,7 @@ class WebLayerIntegrationTests {
     // 使用真实业务服务准备一个将来开课的外部批次。
     // Prepare an external batch scheduled in the future using real services.
     private CourseBatch newBatch() {
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.ADMIN);
         Course course = courses.createCourse("Java", categoryId, domainId, providerId);
         return batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("500"));
     }
@@ -355,7 +368,7 @@ class WebLayerIntegrationTests {
         CourseBatch batch = newBatch();
         balances.initializeBalance(staffId); identity.use(staffId);
         CourseApplication application = applications.submitApplication(batch.getBatchId(), "Learn Java");
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.STAFF);
         application = applications.approveApplication(application.getApplicationId(), "Relevant", application.getVersion());
         time.use(LocalDate.of(2030, 1, 8)); identity.use(staffId);
         return applications.completeApplication(application.getApplicationId(), "Useful training", application.getVersion());

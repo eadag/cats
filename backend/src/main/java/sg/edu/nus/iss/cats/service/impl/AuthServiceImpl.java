@@ -6,28 +6,33 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sg.edu.nus.iss.cats.entity.Employee;
+import sg.edu.nus.iss.cats.enums.LoginMode;
+import sg.edu.nus.iss.cats.service.support.ServiceAccess;
 import sg.edu.nus.iss.cats.repository.EmployeeRepository;
 import sg.edu.nus.iss.cats.service.AuthService;
 
-// 只负责读取员工和校验密码；HTTP 请求及登录会话由 Web 层处理。
-// Read employee records and verify passwords; the web layer handles HTTP requests and login sessions.
+// 验证凭证、入口资格并查询当前身份；HTTP 和 Session 的创建、销毁由 Web 层处理。
+// Verify credentials and entrance eligibility and query identity; the web layer creates and invalidates HTTP sessions.
 @Service
 @Transactional(readOnly = true)
 public class AuthServiceImpl implements AuthService {
     private final EmployeeRepository employeeRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ServiceAccess access;
 
-    // 注入员工 Repository 和已有的 BCrypt 编码器，不另建密码存储方式。
-    // Inject the employee repository and existing BCrypt encoder without adding another password format.
-    public AuthServiceImpl(EmployeeRepository employeeRepository, PasswordEncoder passwordEncoder) {
+    // 注入员工查询、BCrypt 编码器和统一权限检查，复用现有密码及角色数据。
+    // Inject employee lookup, the BCrypt encoder and shared access checks to reuse existing credentials and roles.
+    public AuthServiceImpl(EmployeeRepository employeeRepository, PasswordEncoder passwordEncoder, ServiceAccess access) {
         this.employeeRepository = employeeRepository;
         this.passwordEncoder = passwordEncoder;
+        this.access = access;
     }
 
     // 先检查输入，再按用户名查询并调用 matches；不存在账号和密码错误都返回相同的失败结果。
     // Validate input, look up the username and call matches; missing accounts and incorrect passwords share the same failure result.
     @Override
-    public Optional<Long> verifyCredentials(String username, String password) {
+    public Optional<Long> verifyCredentials(String username, String password, LoginMode loginMode) {
+        if (loginMode == null) throw new IllegalArgumentException("Login mode is required");
         if (username == null || username.isBlank() || username.length() > 255
                 || password == null || password.isBlank()) {
             return Optional.empty();
@@ -48,8 +53,25 @@ public class AuthServiceImpl implements AuthService {
             return Optional.empty();
         }
 
-        // 只返回服务器查询到的 ID，后续权限仍从员工的实际角色和关联记录判断。
-        // Return only the ID loaded by the server; subsequent permissions use actual employee roles and related records.
+        // 密码验证成功后才检查入口资格；Manager 可使用 Staff 入口，无需额外拥有 Staff 角色。
+        // Check entrance eligibility only after verifying the password; managers can use Staff without a separate Staff role.
+        if (!access.isModeAllowed(employee.get(), loginMode)) {
+            throw new SecurityException("This account cannot use the selected login entrance");
+        }
         return Optional.of(employee.get().getEmployeeId());
+    }
+    // 返回当前员工；权限检查会重新读取数据库角色，已撤销的入口资格不能继续使用。
+    // Return the current employee; access checks reload database roles so revoked entrance eligibility cannot be reused.
+    @Override
+    public Employee getCurrentEmployee() {
+        return access.current();
+    }
+
+    // 先确认当前会话仍有效，再返回服务端记录的入口。
+    // Confirm that the session remains valid before returning its server-side entrance.
+    @Override
+    public LoginMode getCurrentLoginMode() {
+        access.current();
+        return access.getCurrentLoginMode();
     }
 }

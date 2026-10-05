@@ -37,8 +37,8 @@ public class TrainingProviderServiceImpl implements TrainingProviderService {
     // Return provider details after authentication; inactive providers are visible only to admins.
     @Override
     public TrainingProvider getProviderById(Long providerId) {
-        Employee actor = access.current(); TrainingProvider item = find(providerId);
-        if (!Boolean.TRUE.equals(item.getIsActive()) && !access.hasRole(actor, "ADMIN"))
+        access.current(); TrainingProvider item = find(providerId);
+        if (!Boolean.TRUE.equals(item.getIsActive()) && !access.isAdminSession())
             throw new SecurityException("Inactive provider is only available to admins");
         return item;
     }

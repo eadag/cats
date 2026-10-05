@@ -45,8 +45,22 @@ class ServiceIntegrationTests {
     }
     static class TestIdentity implements CurrentEmployeeProvider {
         private final ThreadLocal<Long> current = new ThreadLocal<>();
+        // 返回当前测试线程的员工 ID。
+        // Return the employee ID for the current test thread.
         public Long getCurrentEmployeeId() { return current.get(); }
-        void use(Long id) { current.set(id); }
+        private final ThreadLocal<LoginMode> mode = new ThreadLocal<>();
+
+        // 返回测试明确指定的入口，不根据员工拥有的全部角色推断。
+        // Return the explicitly chosen test entrance without inferring it from all assigned roles.
+        @Override public LoginMode getCurrentLoginMode() { return mode.get(); }
+
+        // 普通员工及经理默认使用 Staff 入口。
+        // Staff and managers use the Staff entrance by default.
+        void use(Long id) { use(id, LoginMode.STAFF); }
+
+        // 显式设置测试身份及入口；真实 HTTP 的退出要求由认证集成测试验证。
+        // Set test identity and entrance explicitly; authentication integration tests verify real HTTP logout requirements.
+        void use(Long id, LoginMode loginMode) { current.set(id); mode.set(loginMode); }
     }
     static class TestTime extends TrainingTime {
         private LocalDateTime value = LocalDateTime.of(2030, 1, 3, 10, 0);
@@ -98,7 +112,7 @@ class ServiceIntegrationTests {
                 return null;
             }
         });
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.ADMIN);
     }
 
     @Test
@@ -161,7 +175,7 @@ class ServiceIntegrationTests {
         CourseApplication application = submit(batch);
         assertMoney("500", balances.getMyBalance().getRemainingBalance());
         assertMoney("7", balances.getMyBalance().getRemainingDays());
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.STAFF);
         application = applications.approveApplication(application.getApplicationId(), "Relevant training", application.getVersion());
         identity.use(staffId);
         assertMoney("500", balances.getMyBalance().getRemainingBalance());
@@ -188,7 +202,7 @@ class ServiceIntegrationTests {
         assertEquals(ApplicationStatus.DELETED, withdrawn.getApplicationStatus());
         assertMoney("1000", balances.getMyBalance().getRemainingBalance());
         application = applications.submitApplication(batch.getBatchId(), "Try another justification");
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.STAFF);
         CourseApplication rejected = applications.rejectApplication(application.getApplicationId(), "Not required this year", application.getVersion());
         assertEquals(ApplicationStatus.REJECTED, rejected.getApplicationStatus());
         identity.use(staffId);
@@ -199,7 +213,7 @@ class ServiceIntegrationTests {
     void noSnapshotDesignProtectsFeesAndCalendarButAllowsUnrelatedHolidays() {
         CourseBatch batch = newBatch("500", LocalDate.of(2030, 1, 7), "3");
         CourseApplication application = submit(batch);
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.ADMIN);
         assertThrows(IllegalStateException.class, new Executable() {
             @Override public void execute() {
                 batches.updateBatch(batch.getBatchId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), new BigDecimal("3"), new BigDecimal("600"));
@@ -242,6 +256,7 @@ class ServiceIntegrationTests {
     void managersCanSubmitButCannotApproveThemselvesOrMaintainWithoutAdminRole() {
         CourseBatch batch = newBatch("100", LocalDate.of(2030, 1, 7), "1");
         balances.initializeBalance(adminId);
+        identity.use(adminId, LoginMode.STAFF);
         CourseApplication own = applications.submitApplication(batch.getBatchId(), "Manager personal training");
         assertThrows(SecurityException.class, new Executable() {
             @Override public void execute() { applications.approveApplication(own.getApplicationId(), "Self approval", own.getVersion()); }
@@ -253,6 +268,7 @@ class ServiceIntegrationTests {
                 em.persist(manager); return manager.getEmployeeId();
             }
         });
+        identity.use(adminId, LoginMode.ADMIN);
         balances.initializeBalance(managerId);
         identity.use(managerId);
         CourseApplication managerRequest = applications.submitApplication(batch.getBatchId(), "Manager learning");
@@ -290,7 +306,7 @@ class ServiceIntegrationTests {
     void batchCancellationReleasesEveryActiveReservation() {
         CourseBatch batch = newBatch("100", LocalDate.of(2030, 1, 7), "1");
         CourseApplication application = submit(batch);
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.ADMIN);
         batches.cancelBatch(batch.getBatchId());
         identity.use(staffId);
         assertEquals(ApplicationStatus.CANCELLED, applications.getApplicationById(application.getApplicationId()).getApplicationStatus());
@@ -306,13 +322,14 @@ class ServiceIntegrationTests {
         assertThrows(IllegalStateException.class, new Executable() {
             @Override public void execute() { claims.submitClaim(application.getApplicationId(), new BigDecimal("450"), true, evidence()); }
         });
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.STAFF);
         claims.approveClaim(claim.getClaimId(), "Evidence checked");
+        identity.use(adminId, LoginMode.ADMIN);
         claims.markReimbursed(claim.getClaimId(), time.now());
         identity.use(staffId);
         assertMoney("550", balances.getMyBalance().getRemainingBalance());
         assertMoney("9", balances.getMyBalance().getRemainingDays());
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.ADMIN);
         assertThrows(IllegalStateException.class, new Executable() {
             @Override public void execute() { claims.markReimbursed(claim.getClaimId(), time.now()); }
         });
@@ -368,20 +385,20 @@ class ServiceIntegrationTests {
     }
 
     private CourseBatch newBatch(String fee, LocalDate date, String duration) {
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.ADMIN);
         Course course = courses.createCourse("Course " + date, categoryId, domainId, providerId);
         return batches.createBatch(course.getCourseId(), date, LocalTime.of(9, 0), new BigDecimal(duration), new BigDecimal(fee));
     }
 
     private CourseApplication submit(CourseBatch batch) {
-        identity.use(adminId); balances.initializeBalance(staffId); identity.use(staffId);
+        identity.use(adminId, LoginMode.ADMIN); balances.initializeBalance(staffId); identity.use(staffId);
         return applications.submitApplication(batch.getBatchId(), "Relevant to my job");
     }
 
     private CourseApplication completedApplication() {
         CourseBatch batch = newBatch("500", LocalDate.of(2030, 1, 7), "1");
         CourseApplication application = submit(batch);
-        identity.use(adminId);
+        identity.use(adminId, LoginMode.STAFF);
         application = applications.approveApplication(application.getApplicationId(), "Approved for development", application.getVersion());
         identity.use(staffId); time.use(LocalDate.of(2030, 1, 8));
         return applications.completeApplication(application.getApplicationId(), "I learned useful skills", application.getVersion());

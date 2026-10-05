@@ -100,7 +100,7 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
     public Course getCourseById(Long courseId) {
         requirePositiveId(courseId, "Course ID");
         Course course = findCourse(courseId);
-        if (!Boolean.TRUE.equals(course.getIsActive()) && !access.hasRole(access.current(), "ADMIN"))
+        if (!Boolean.TRUE.equals(course.getIsActive()) && !access.isAdminSession())
             throw new SecurityException("Inactive courses are only available to admins");
         access.current();
         return course;

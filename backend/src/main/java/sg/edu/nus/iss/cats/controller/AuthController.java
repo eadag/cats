@@ -9,6 +9,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import sg.edu.nus.iss.cats.dto.response.AuthSessionResponse;
+import sg.edu.nus.iss.cats.enums.LoginMode;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,27 +34,60 @@ public class AuthController {
         this.authService = authService;
     }
 
-    // 接收 JSON 登录资料；失败返回 401 且不新建会话，成功后用新的会话保存员工 ID。
-    // Accept JSON credentials; return 401 without creating a session on failure, or store the employee ID in a fresh session on success.
+    // 验证凭证与入口后创建会话；有效登录必须先退出，不能直接重新登录切换入口或账号。
+    // Create a session after verifying credentials and entrance; an active login must log out before changing entrance or account.
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest loginRequest,
             HttpServletRequest request) {
-        Optional<Long> employeeId = authService.verifyCredentials(loginRequest.username(), loginRequest.password());
+        if (hasAuthenticatedSession(request)) {
+            throw new IllegalStateException("Log out before signing in again or changing the login entrance");
+        }
+        Optional<Long> employeeId = authService.verifyCredentials(
+                loginRequest.username(), loginRequest.password(), loginRequest.loginMode());
         if (employeeId.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .cacheControl(CacheControl.noStore())
-                    .body(new LoginResponse(false, "Invalid username or password"));
+                    .body(new LoginResponse(false, "Invalid username or password", null, false));
         }
 
-        // 登录成功后废弃原会话并创建新会话，不沿用登录前或其他账号的会话标识。
-        // Replace the old session after successful login instead of reusing a pre-login or another account's session ID.
+        // 清理登录前的匿名或不完整会话；验证通过后同时保存员工 ID 和入口。
+        // Replace anonymous or incomplete pre-login sessions and store both the verified employee ID and entrance.
         invalidateExistingSession(request);
         HttpSession session = request.getSession(true);
         session.setMaxInactiveInterval(SESSION_TIMEOUT_SECONDS);
         session.setAttribute(SessionCurrentEmployeeProvider.EMPLOYEE_ID_ATTRIBUTE, employeeId.get());
+        session.setAttribute(SessionCurrentEmployeeProvider.LOGIN_MODE_ATTRIBUTE, loginRequest.loginMode());
+        AuthSessionResponse identity = currentSession();
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(new LoginResponse(true, "Login successful"));
+                .body(new LoginResponse(true, "Login successful", identity.loginMode(), identity.canApprove()));
+    }
+
+    // 刷新页面时返回服务端确认的当前身份和审批菜单标记，响应不缓存。
+    // Restore server-confirmed identity and approval-menu visibility after refresh without caching the response.
+    @GetMapping("/me")
+    public ResponseEntity<AuthSessionResponse> getCurrentSession() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(currentSession());
+    }
+
+    // 经 Service 校验后转换会话响应，不直接在 Controller 查询数据库。
+    // Map session data after service validation without querying the database in the controller.
+    private AuthSessionResponse currentSession() {
+        return AuthSessionResponse.from(authService.getCurrentEmployee(), authService.getCurrentLoginMode());
+    }
+
+    // 已存在完整登录会话时要求先退出；没有登录属性的匿名会话仍允许登录。
+    // Require logout for a complete authenticated session while allowing sign-in from an anonymous session.
+    private boolean hasAuthenticatedSession(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session == null) return false;
+        try {
+            Object employeeId = session.getAttribute(SessionCurrentEmployeeProvider.EMPLOYEE_ID_ATTRIBUTE);
+            return employeeId instanceof Long id && id > 0
+                    && session.getAttribute(SessionCurrentEmployeeProvider.LOGIN_MODE_ATTRIBUTE) instanceof LoginMode;
+        } catch (IllegalStateException error) {
+            return false;
+        }
     }
 
     // 退出时使服务器会话失效；没有登录或重复退出也返回 204，不创建新会话。

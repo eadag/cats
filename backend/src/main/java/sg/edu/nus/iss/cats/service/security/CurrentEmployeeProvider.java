@@ -1,7 +1,13 @@
 package sg.edu.nus.iss.cats.service.security;
 
+import sg.edu.nus.iss.cats.enums.LoginMode;
+
 public interface CurrentEmployeeProvider {
-    // 定义取得当前登录员工 ID 的契约；实现必须从已验证的会话或身份信息读取，不能信任前端自报身份。
-    // Define how to obtain the current employee ID from a verified session or principal, never from an untrusted client identity claim.
+    // 从已验证的服务端会话取得员工 ID，不接收业务请求自行声明的身份。
+    // Obtain the employee ID from a verified server session, never from an identity claimed in a business request.
     Long getCurrentEmployeeId();
+
+    // 从同一会话取得 Staff 或 Admin 入口；Manager 通过 Staff 入口使用个人和审批功能。
+    // Read the Staff or Admin entrance from the same session; managers use Staff for personal and approval features.
+    LoginMode getCurrentLoginMode();
 }

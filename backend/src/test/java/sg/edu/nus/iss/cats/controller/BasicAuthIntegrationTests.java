@@ -13,6 +13,17 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import com.jayway.jsonpath.JsonPath;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Import;
+import sg.edu.nus.iss.cats.entity.*;
+import sg.edu.nus.iss.cats.enums.*;
+import sg.edu.nus.iss.cats.service.support.TrainingTime;
 import java.util.List;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -52,7 +63,25 @@ import sg.edu.nus.iss.cats.service.security.SessionCurrentEmployeeProvider;
 })
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
+@Import(BasicAuthIntegrationTests.ClockConfiguration.class)
 class BasicAuthIntegrationTests {
+    @TestConfiguration
+    static class ClockConfiguration {
+        // 固定业务日期，使真实登录后的课程申请测试不受运行日期影响。
+        // Fix business dates so applications after real login do not depend on the execution date.
+        @Bean @Primary
+        TrainingTime fixedTime() {
+            return new TrainingTime() {
+                // 返回固定的业务日期。
+                // Return the fixed business date.
+                @Override public LocalDate today() { return LocalDate.of(2030, 1, 3); }
+
+                // 返回固定的业务时间。
+                // Return the fixed business timestamp.
+                @Override public LocalDateTime now() { return today().atTime(10, 0); }
+            };
+        }
+    }
     private static final String TEST_PASSWORD = "CatsExample123!";
     @Autowired MockMvc mvc;
     @Autowired PasswordEncoder passwordEncoder;
@@ -61,7 +90,7 @@ class BasicAuthIntegrationTests {
     @Autowired PlatformTransactionManager transactions;
     @PersistenceContext EntityManager em;
     @LocalServerPort int port;
-    Long staffId, adminId;
+    Long staffId, adminId, managerId, dualId, outsiderId, batchId, courseId, providerId;
     String passwordHash;
 
     // 提交真实 BCrypt 密码的测试员工，保证登录接口读取的是数据库记录。
@@ -82,21 +111,42 @@ class BasicAuthIntegrationTests {
                 em.createQuery("delete from Employee").executeUpdate();
                 em.createQuery("delete from Role").executeUpdate();
                 em.createQuery("delete from Designation").executeUpdate();
+                for (String entity : List.of("CourseCategory", "CourseDomain", "TrainingProvider", "PublicHoliday")) {
+                    em.createQuery("delete from " + entity).executeUpdate();
+                }
                 Role staffRole = new Role("staff", "Staff"), adminRole = new Role("admin", "Admin");
-                em.persist(staffRole); em.persist(adminRole);
+                Role managerRole = new Role("manager", "Manager");
+                em.persist(staffRole); em.persist(adminRole); em.persist(managerRole);
                 Designation designation = new Designation("Professional", new BigDecimal("1000"), new BigDecimal("10"));
                 em.persist(designation);
                 Employee staff = new Employee("staff", passwordHash, "Staff Example", "staff@example.com", "Developer", null, designation);
                 staff.addRole(staffRole); em.persist(staff); staffId = staff.getEmployeeId();
                 Employee admin = new Employee("admin", passwordHash, "Admin Example", "admin@example.com", "Administrator", null, designation);
                 admin.addRole(adminRole); em.persist(admin); adminId = admin.getEmployeeId();
+                Employee manager = new Employee("manager", passwordHash, "Manager Example", "manager@example.com", "Manager", null, designation);
+                manager.addRole(managerRole); em.persist(manager); managerId = manager.getEmployeeId();
+                staff.setReportingManager(manager);
+                Employee dual = new Employee("dual", passwordHash, "Dual Example", "dual@example.com", "Administrator", manager, designation);
+                dual.addRole(staffRole); dual.addRole(adminRole); em.persist(dual); dualId = dual.getEmployeeId();
+                Employee outsider = new Employee("outsider", passwordHash, "Outsider", "outsider@example.com", "Developer", null, designation);
+                outsider.addRole(staffRole); em.persist(outsider); outsiderId = outsider.getEmployeeId();
+                for (Employee employee : List.of(staff, manager, dual)) {
+                    em.persist(new EmployeeTrainingBalance(employee, new BigDecimal("1000"), BigDecimal.TEN, designation));
+                }
+                CourseCategory category = new CourseCategory(CourseCategoryName.EXTERNAL, "EXT"); em.persist(category);
+                CourseDomain domain = new CourseDomain("TECH", CourseDomainName.TECHNOLOGY, true); em.persist(domain);
+                TrainingProvider provider = new TrainingProvider("Provider", "p@example.com", "123", "https://example.com");
+                em.persist(provider); providerId = provider.getProviderId();
+                Course course = new Course("Java", category, domain, provider); em.persist(course); courseId = course.getCourseId();
+                CourseBatch batch = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 7), BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(9, 0));
+                em.persist(batch); batchId = batch.getBatchId();
                 return null;
             }
         });
     }
 
-    // 正确凭证建立新会话；新会话只保存员工 ID，并能查询当前员工资料。
-    // Valid credentials establish a fresh session containing only an employee ID and allow current-profile reads.
+    // 正确凭证建立新会话并保存员工 ID 和入口；匿名会话被替换，资料查询不暴露密码。
+    // Valid credentials replace an anonymous session with employee ID and entrance, and profile reads expose no password.
     @Test
     void successfulLoginCreatesFreshSessionAndIdentifiesEmployee() throws Exception {
         assertInstanceOf(SessionCurrentEmployeeProvider.class, currentEmployee);
@@ -115,7 +165,8 @@ class BasicAuthIntegrationTests {
         assertNotEquals(oldSession.getId(), session.getId());
         assertEquals(staffId, session.getAttribute(SessionCurrentEmployeeProvider.EMPLOYEE_ID_ATTRIBUTE));
         assertEquals(1800, session.getMaxInactiveInterval());
-        assertEquals(1, java.util.Collections.list(session.getAttributeNames()).size());
+        assertEquals(LoginMode.STAFF, session.getAttribute(SessionCurrentEmployeeProvider.LOGIN_MODE_ATTRIBUTE));
+        assertEquals(2, java.util.Collections.list(session.getAttributeNames()).size());
         mvc.perform(get("/api/employees/me").session(session))
             .andExpect(status().isOk()).andExpect(jsonPath("$.employeeId").value(staffId.intValue()))
             .andExpect(jsonPath("$.roles[0].roleName").value("Staff"))
@@ -150,20 +201,20 @@ class BasicAuthIntegrationTests {
             .andExpect(status().isBadRequest()).andExpect(content().string(not(containsString("unfinished-private-value"))));
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_FORM_URLENCODED).content("username=staff&password=secret"))
             .andExpect(status().isUnsupportedMediaType());
-        assertEquals("LoginRequest[password=REDACTED]", new LoginRequest("staff", TEST_PASSWORD).toString());
+        assertEquals("LoginRequest[password=REDACTED]", new LoginRequest("staff", TEST_PASSWORD, LoginMode.STAFF).toString());
     }
 
     // 密码空格具有意义；超过 BCrypt 字节上限的输入失败，不会被截断后接受。
     // Password whitespace matters, and input beyond BCrypt's byte limit is rejected rather than truncated.
     @Test
     void verificationPreservesPasswordAndRejectsOversizedInput() throws Exception {
-        assertTrue(authService.verifyCredentials(null, TEST_PASSWORD).isEmpty());
-        assertTrue(authService.verifyCredentials("staff", null).isEmpty());
-        assertTrue(authService.verifyCredentials("staff", " " + TEST_PASSWORD + " ").isEmpty());
-        assertTrue(authService.verifyCredentials("staff", "x".repeat(73)).isEmpty());
+        assertTrue(authService.verifyCredentials(null, TEST_PASSWORD, LoginMode.STAFF).isEmpty());
+        assertTrue(authService.verifyCredentials("staff", null, LoginMode.STAFF).isEmpty());
+        assertTrue(authService.verifyCredentials("staff", " " + TEST_PASSWORD + " ", LoginMode.STAFF).isEmpty());
+        assertTrue(authService.verifyCredentials("staff", "x".repeat(73), LoginMode.STAFF).isEmpty());
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(credentials("staff", "密".repeat(25))))
             .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.valid").value(false));
-        assertEquals(staffId, authService.verifyCredentials("staff", TEST_PASSWORD).orElseThrow());
+        assertEquals(staffId, authService.verifyCredentials("staff", TEST_PASSWORD, LoginMode.STAFF).orElseThrow());
     }
 
     // 无会话访问返回 401；请求头和请求参数不能冒充登录身份，也不会生成空会话。
@@ -179,11 +230,11 @@ class BasicAuthIntegrationTests {
         mvc.perform(get("/api/employees/me").session(malformed)).andExpect(status().isUnauthorized());
     }
 
-    // 登录仅确定员工身份，现有的管理员权限判断仍使用数据库中的真实角色。
-    // Login identifies the employee while existing admin checks still use actual database roles.
+    // 伪造员工 ID 或角色不能获得管理权限，真正的 Admin 入口仍可执行管理查询。
+    // Forged employee IDs or roles cannot grant administration, while a real Admin entrance permits management queries.
     @Test
     void staffCannotGainAdminPermissionsThroughLoginInput() throws Exception {
-        String json = "{\"username\":\"staff\",\"password\":\"" + TEST_PASSWORD + "\",\"employeeId\":" + adminId + ",\"roles\":[\"ADMIN\"]}";
+        String json = "{\"username\":\"staff\",\"password\":\"" + TEST_PASSWORD + "\",\"employeeId\":" + adminId + ",\"roles\":[\"ADMIN\"],\"loginMode\":\"STAFF\"}";
         MvcResult result = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(json))
             .andExpect(status().isOk()).andReturn();
         MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
@@ -210,17 +261,30 @@ class BasicAuthIntegrationTests {
         assertNull(again.getRequest().getSession(false));
     }
 
-    // 切换账号成功后废弃旧会话，并把新会话绑定到新账号。
-    // A successful account switch invalidates the old session and binds the new session to the new account.
+    // 有效会话必须先退出才能重新登录；被拒绝的切换不得改变原会话。
+    // An active session must log out before another login; a rejected switch must preserve the original session.
     @Test
-    void successfulAccountSwitchReplacesPreviousIdentity() throws Exception {
-        MockHttpSession staff = loginSession("staff");
-        MvcResult switched = mvc.perform(post("/api/auth/login").session(staff).contentType(MediaType.APPLICATION_JSON)
-            .content(credentials("admin", TEST_PASSWORD))).andExpect(status().isOk()).andReturn();
-        MockHttpSession admin = (MockHttpSession) switched.getRequest().getSession(false);
+    void accountOrEntranceSwitchRequiresLogout() throws Exception {
+        MockHttpSession staff = loginSession("dual", LoginMode.STAFF);
+        String oldId = staff.getId();
+        mvc.perform(post("/api/auth/login").session(staff).contentType(MediaType.APPLICATION_JSON)
+            .content(credentials("dual", TEST_PASSWORD, LoginMode.ADMIN)))
+            .andExpect(status().isConflict());
+        mvc.perform(post("/api/auth/login").session(staff).contentType(MediaType.APPLICATION_JSON)
+            .content(credentials("admin", TEST_PASSWORD, LoginMode.ADMIN)))
+            .andExpect(status().isConflict());
+        assertFalse(staff.isInvalid());
+        assertEquals(oldId, staff.getId());
+        mvc.perform(get("/api/auth/me").session(staff))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.loginMode").value("STAFF"));
+        mvc.perform(post("/api/auth/logout").session(staff)).andExpect(status().isNoContent());
         assertTrue(staff.isInvalid());
-        mvc.perform(get("/api/employees/me").session(admin))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.employeeId").value(adminId.intValue()));
+        MockHttpSession admin = loginSession("dual", LoginMode.ADMIN);
+        assertNotEquals(oldId, admin.getId());
+        mvc.perform(get("/api/auth/me").session(admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.employeeId").value(dualId.intValue()))
+            .andExpect(jsonPath("$.loginMode").value("ADMIN")).andExpect(jsonPath("$.canApprove").value(false));
+        mvc.perform(get("/api/roles").session(admin)).andExpect(status().isOk());
     }
 
     // 用真实 HTTP 客户端自动保存 Cookie，验证登录、后续请求、退出及退出后的拒绝访问。
@@ -242,18 +306,227 @@ class BasicAuthIntegrationTests {
         }
     }
 
-    // 通过登录接口取得 MockMvc 后续请求所用的会话。
-    // Obtain a session from the login endpoint for subsequent MockMvc requests.
+    // 入口必填且只有两个值；正确密码也不能赋予账号未拥有的入口资格。
+    // The entrance is required and has only two values; a correct password cannot grant an unassigned entrance.
+    @Test
+    void loginModesAreValidatedAgainstAssignedRoles() throws Exception {
+        String missingMode = "{\"username\":\"staff\",\"password\":\"" + TEST_PASSWORD + "\"}";
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(missingMode))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.loginMode").exists());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+            .content(credentials("manager", TEST_PASSWORD).replace("STAFF", "MANAGER")))
+            .andExpect(status().isBadRequest());
+        for (String username : List.of("staff", "manager")) {
+            MvcResult denied = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(credentials(username, TEST_PASSWORD, LoginMode.ADMIN)))
+                .andExpect(status().isForbidden()).andReturn();
+            assertNull(denied.getRequest().getSession(false));
+        }
+        MvcResult denied = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+            .content(credentials("admin", TEST_PASSWORD, LoginMode.STAFF)))
+            .andExpect(status().isForbidden()).andReturn();
+        assertNull(denied.getRequest().getSession(false));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+            .content(credentials("staff", "wrong", LoginMode.ADMIN)))
+            .andExpect(status().isUnauthorized());
+    }
+
+    // 只有 Manager 角色的账号从 Staff 登录一次，既能申请课程也能审批直属下属，且不能自审。
+    // A Manager-only account logs in once through Staff, submits personal training and reviews direct reports without self-approval.
+    @Test
+    void managerUsesPersonalAndApprovalFunctionsInTheSameStaffSession() throws Exception {
+        MockHttpSession staff = loginSession("staff");
+        MvcResult subordinate = submitApplication(staff);
+        MockHttpSession manager = loginSession("manager");
+        String sessionId = manager.getId();
+        mvc.perform(get("/api/auth/me").session(manager))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.loginMode").value("STAFF"))
+            .andExpect(jsonPath("$.canApprove").value(true));
+        mvc.perform(get("/api/employees/me").session(manager))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.roles.length()").value(1))
+            .andExpect(jsonPath("$.roles[0].roleName").value("Manager"));
+        MvcResult own = submitApplication(manager);
+        mvc.perform(get("/api/course-applications/me").session(manager))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/course-applications/team").session(manager)).andExpect(status().isOk());
+        mvc.perform(get("/api/course-fee-claims/me").session(manager)).andExpect(status().isOk());
+        mvc.perform(get("/api/course-fee-claims/team").session(manager)).andExpect(status().isOk());
+        mvc.perform(get("/api/training-balances/me").session(manager))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.remainingBalance").value(900));
+        mvc.perform(post("/api/course-applications/{id}/approve", number(own, "$.applicationId"))
+            .session(manager).contentType(MediaType.APPLICATION_JSON).content(reviewBody(own)))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/api/course-applications/{id}/approve", number(subordinate, "$.applicationId"))
+            .session(staff).contentType(MediaType.APPLICATION_JSON).content(reviewBody(subordinate)))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/api/course-applications/{id}/approve", number(subordinate, "$.applicationId"))
+            .session(manager).contentType(MediaType.APPLICATION_JSON).content(reviewBody(subordinate)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.applicationStatus").value("APPROVED"));
+        mvc.perform(get("/api/employees/{id}", outsiderId).session(manager)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/roles").session(manager)).andExpect(status().isForbidden());
+        assertEquals(sessionId, manager.getId());
+        assertEquals(LoginMode.STAFF, manager.getAttribute(SessionCurrentEmployeeProvider.LOGIN_MODE_ATTRIBUTE));
+    }
+
+    // 普通 Staff 看不到审批能力，修改请求头或参数也不能把当前入口变为 Admin。
+    // Ordinary Staff has no approval capability, and headers or parameters cannot turn the current entrance into Admin.
+    @Test
+    void ordinaryStaffCannotApproveOrChangeEntranceInBusinessRequests() throws Exception {
+        MockHttpSession staff = loginSession("staff");
+        mvc.perform(get("/api/auth/me").session(staff))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.canApprove").value(false));
+        mvc.perform(get("/api/course-applications/team").session(staff)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/course-fee-claims/team").session(staff)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/roles").session(staff).param("loginMode", "ADMIN").header("X-Role", "ADMIN"))
+            .andExpect(status().isForbidden());
+        assertEquals(LoginMode.STAFF, staff.getAttribute(SessionCurrentEmployeeProvider.LOGIN_MODE_ATTRIBUTE));
+    }
+
+    // 同一账号的 Staff 会话不继承 Admin 特权；Admin 会话维护系统但不能使用个人申请和报销入口。
+    // A dual-role account's Staff session inherits no Admin privileges; its Admin session maintains the system but cannot use personal application or claim entrances.
+    @Test
+    void dualRoleAccountUsesOnlyTheSelectedEntrance() throws Exception {
+        MockHttpSession staff = loginSession("dual", LoginMode.STAFF);
+        mvc.perform(get("/api/roles").session(staff)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/employees/{id}", outsiderId).session(staff)).andExpect(status().isForbidden());
+        submitApplication(staff);
+        mvc.perform(post("/api/auth/logout").session(staff)).andExpect(status().isNoContent());
+        MockHttpSession admin = loginSession("dual", LoginMode.ADMIN);
+        mvc.perform(get("/api/roles").session(admin)).andExpect(status().isOk());
+        mvc.perform(get("/api/employees/{id}", outsiderId).session(admin)).andExpect(status().isOk());
+        mvc.perform(get("/api/course-applications/me").session(admin)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/course-fee-claims/me").session(admin)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/training-balances/me").session(admin)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/course-applications/team").session(admin)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/course-applications").session(admin).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"batchId\":" + batchId + ",\"justification\":\"Personal training\"}"))
+            .andExpect(status().isForbidden());
+    }
+
+    // 停用课程、批次和培训机构的读取特权也必须来自当前 Admin 入口。
+    // Privileged reads of inactive courses, their batches and providers must also come from the current Admin entrance.
+    @Test
+    void inactiveRecordPrivilegesDoNotLeakIntoStaffSessions() throws Exception {
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 为查看权限测试停用现有参考记录。
+            // Deactivate fixture records for read-permission tests.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                em.find(Course.class, courseId).deactivate();
+                em.find(TrainingProvider.class, providerId).deactivate();
+                return null;
+            }
+        });
+        MockHttpSession staff = loginSession("dual", LoginMode.STAFF);
+        for (String path : List.of("/api/courses/" + courseId, "/api/course-batches/" + batchId, "/api/training-providers/" + providerId)) {
+            mvc.perform(get(path).session(staff)).andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/auth/logout").session(staff)).andExpect(status().isNoContent());
+        MockHttpSession admin = loginSession("dual", LoginMode.ADMIN);
+        for (String path : List.of("/api/courses/" + courseId, "/api/course-batches/" + batchId, "/api/training-providers/" + providerId)) {
+            mvc.perform(get(path).session(admin)).andExpect(status().isOk());
+        }
+    }
+
+    // 移除 Manager 角色但保留 Staff 后，会话仍能使用个人功能，审批权限立即消失。
+    // Removing Manager while retaining Staff preserves personal features but immediately removes approval access.
+    @Test
+    void removingManagerRoleUpdatesTheExistingStaffSession() throws Exception {
+        MockHttpSession manager = loginSession("manager");
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 撤销经理资格，同时保留普通员工资格。
+            // Revoke manager eligibility while retaining ordinary staff eligibility.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                Employee employee = em.find(Employee.class, managerId);
+                employee.addRole(em.find(Role.class, "staff"));
+                employee.removeRole(em.find(Role.class, "manager"));
+                return null;
+            }
+        });
+        mvc.perform(get("/api/auth/me").session(manager))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.canApprove").value(false));
+        mvc.perform(get("/api/course-applications/me").session(manager)).andExpect(status().isOk());
+        mvc.perform(get("/api/course-applications/team").session(manager)).andExpect(status().isForbidden());
+    }
+
+    // Admin 角色被撤销后旧会话不能继续管理，仍可以退出并从 Staff 入口重新登录。
+    // A revoked Admin role disables the old management session while still allowing logout and a new Staff login.
+    @Test
+    void revokedEntranceCannotKeepUsingAnExistingSession() throws Exception {
+        MockHttpSession admin = loginSession("dual", LoginMode.ADMIN);
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 删除该员工的 Admin 角色，保留其 Staff 角色。
+            // Remove the employee's Admin role while retaining Staff.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                em.find(Employee.class, dualId).removeRole(em.find(Role.class, "admin"));
+                return null;
+            }
+        });
+        mvc.perform(get("/api/roles").session(admin)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/auth/me").session(admin)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/auth/logout").session(admin)).andExpect(status().isNoContent());
+        MockHttpSession staff = loginSession("dual", LoginMode.STAFF);
+        mvc.perform(get("/api/auth/me").session(staff))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.loginMode").value("STAFF"));
+    }
+
+    // 旧版缺少入口的会话及非法入口属性不能访问受保护接口。
+    // Legacy sessions missing an entrance and malformed entrance attributes cannot access protected endpoints.
+    @Test
+    void incompleteOrInvalidSessionModesRequireLogin() throws Exception {
+        MockHttpSession legacy = new MockHttpSession();
+        legacy.setAttribute(SessionCurrentEmployeeProvider.EMPLOYEE_ID_ATTRIBUTE, staffId);
+        mvc.perform(get("/api/auth/me").session(legacy)).andExpect(status().isUnauthorized());
+        legacy.setAttribute(SessionCurrentEmployeeProvider.LOGIN_MODE_ATTRIBUTE, "ADMIN");
+        mvc.perform(get("/api/auth/me").session(legacy)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    // 从指定真实登录会话提交课程申请。
+    // Submit a course application using the specified real login session.
+    private MvcResult submitApplication(MockHttpSession session) throws Exception {
+        return mvc.perform(post("/api/course-applications").session(session).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"batchId\":" + batchId + ",\"justification\":\"Relevant training\"}"))
+            .andExpect(status().isCreated()).andReturn();
+    }
+
+    // 从响应中读取数值 ID 或版本。
+    // Read a numeric ID or version from a response.
+    private long number(MvcResult result, String path) throws Exception {
+        Number value = JsonPath.read(result.getResponse().getContentAsString(), path);
+        return value.longValue();
+    }
+
+    // 使用当前版本构造审批请求，避免把并发冲突误认为权限拒绝。
+    // Build a review request with the current version so concurrency conflicts cannot masquerade as authorization failures.
+    private String reviewBody(MvcResult application) throws Exception {
+        return "{\"reviewComment\":\"Relevant training\",\"expectedVersion\":" + number(application, "$.version") + "}";
+    }
+
+    // 为已有基础测试选择账号对应的入口；经理与普通员工都选择 Staff。
+    // Select an entrance for existing fixtures; managers and ordinary staff both use Staff.
     private MockHttpSession loginSession(String username) throws Exception {
+        LoginMode mode = "admin".equals(username) ? LoginMode.ADMIN : LoginMode.STAFF;
+        return loginSession(username, mode);
+    }
+
+    // 通过真实登录接口取得指定入口的会话。
+    // Obtain a session for the requested entrance through the real login endpoint.
+    private MockHttpSession loginSession(String username, LoginMode mode) throws Exception {
         MvcResult result = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-            .content(credentials(username, TEST_PASSWORD))).andExpect(status().isOk()).andReturn();
+            .content(credentials(username, TEST_PASSWORD, mode))).andExpect(status().isOk()).andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }
 
-    // 仅为受控测试字符串生成请求 JSON，不用于生产输入序列化。
-    // Build JSON only for controlled test strings, not production input serialization.
+    // 基础测试默认使用 Staff 入口。
+    // Use the Staff entrance by default in basic tests.
     private String credentials(String username, String password) {
-        return "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}";
+        return credentials(username, password, LoginMode.STAFF);
+    }
+
+    // 仅为受控测试字符串生成 JSON，不用于生产输入序列化。
+    // Build JSON only for controlled test strings, not production input serialization.
+    private String credentials(String username, String password, LoginMode mode) {
+        return "{\"username\":\"" + username + "\",\"password\":\"" + password + "\",\"loginMode\":\"" + mode + "\"}";
     }
 
     // 向随机端口上的测试应用发送带超时限制的 HTTP 请求。

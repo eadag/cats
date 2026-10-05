@@ -27,10 +27,10 @@ public class EmployeeTrainingBalanceServiceImpl implements EmployeeTrainingBalan
         this.access = access;
     }
 
-    // 查询当前登录员工自己的剩余培训资金和天数；没有余额记录时抛出异常。
-    // Return the authenticated employee's remaining training money and days, failing if no balance record exists.
+    // Staff 入口的员工或经理查询个人剩余额度；Admin 入口通过员工余额维护接口查询。
+    // Staff-session employees and managers read their own balance; the Admin entrance uses employee balance maintenance endpoints.
     @Override
-    public EmployeeTrainingBalance getMyBalance() { return getBalanceByEmployee(access.current().getEmployeeId()); }
+    public EmployeeTrainingBalance getMyBalance() { return getBalanceByEmployee(access.staff().getEmployeeId()); }
     // 查询指定员工的培训余额；仅本人、直属经理或管理员可查看。
     // Return an employee's training balance only to its owner, their direct manager or an admin.
     @Override

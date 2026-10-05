@@ -7,6 +7,8 @@ import org.junit.jupiter.api.function.Executable;
 import org.springframework.test.util.ReflectionTestUtils;
 import sg.edu.nus.iss.cats.entity.*;
 import sg.edu.nus.iss.cats.service.support.ServiceAccess;
+import sg.edu.nus.iss.cats.enums.LoginMode;
+import sg.edu.nus.iss.cats.service.security.CurrentEmployeeProvider;
 import sg.edu.nus.iss.cats.service.security.SessionCurrentEmployeeProvider;
 
 class ServiceAccessTests {
@@ -23,7 +25,15 @@ class ServiceAccessTests {
 
     @Test
     void directManagerMustHaveRoleAndCannotBeOwner() {
-        ServiceAccess access = new ServiceAccess(null, null);
+        ServiceAccess access = new ServiceAccess(null, new CurrentEmployeeProvider() {
+            // 固定当前测试调用者为经理本人。
+            // Fix the test caller to the manager's own identity.
+            @Override public Long getCurrentEmployeeId() { return 1L; }
+
+            // 经理与普通员工使用同一个 Staff 入口。
+            // Managers and ordinary staff use the same Staff entrance.
+            @Override public LoginMode getCurrentLoginMode() { return LoginMode.STAFF; }
+        });
         Employee manager = employee(1L); Employee owner = employee(2L);
         owner.setReportingManager(manager);
         assertFalse(access.directManager(manager, owner));
