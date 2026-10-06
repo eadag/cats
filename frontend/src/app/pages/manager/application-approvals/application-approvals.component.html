@@ -1,0 +1,88 @@
+<main class="approvals-page" aria-labelledby="page-title">
+  <header class="page-heading"><h1 id="page-title">Application Approvals</h1><p>Review course applications from your direct reports.</p></header>
+  @if (success()) { <p class="message success" role="status">{{ success() }}</p> }
+  @if (error()) { <p class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></p> }
+  @for (section of sections; track section.id) {
+    <section class="list-card" [attr.aria-labelledby]="section.id + '-title'" [attr.aria-busy]="loading()">
+      <header class="list-heading"><div><h2 [id]="section.id + '-title'">{{ section.title }}
+        @if (!loading() && !error()) { <span class="count">{{ filtered(section.id).length }}</span> }</h2><p>{{ section.description }}</p></div>
+        <div class="filters"><label><span class="sr-only">Search {{ section.title }}</span>
+          <input type="search" placeholder="Search employee or course…" [ngModel]="search[section.id]()"
+            (ngModelChange)="search[section.id].set($event); resetPage(section.id)" [disabled]="loading() || !!error()"></label>
+          @if (section.id === 'history') { <label><span class="sr-only">Filter by decision</span>
+            <select [ngModel]="decisionFilter()" (ngModelChange)="decisionFilter.set($event); resetPage('history')" [disabled]="loading() || !!error()">
+              <option value="">All Decisions</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option>
+            </select></label> }
+        </div>
+      </header>
+      <table [class.history-table]="section.id === 'history'" [attr.aria-label]="section.title">
+        <thead><tr><th>Employee</th><th>Course</th>
+          @if (section.id === 'pending') { <th>Start Date</th><th>Training Days</th><th>Fee (SGD)</th> }
+          @else { <th>Decision</th><th>Reviewed On</th> }
+          <th>Action</th></tr></thead>
+        <tbody>
+          @if (loading()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 5">Loading {{ section.title.toLowerCase() }}…</td></tr> }
+          @else if (error()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 5">Records could not be loaded. Use Try Again above.</td></tr> }
+          @else {
+            @for (item of visible(section.id); track item.applicationId) {
+              <tr><td [title]="item.employeeName">{{ item.employeeName }}</td><td class="course-name" [title]="item.courseName">{{ item.courseName }}</td>
+                @if (section.id === 'pending') {
+                  <td [title]="item.startDate">{{ item.startDate | date:'dd MMM yyyy' }}</td><td>{{ item.trainingDays }}</td>
+                  <td [title]="(item.courseFee | currency:'SGD':'symbol-narrow') ?? ''">{{ item.courseFee | currency:'SGD':'symbol-narrow' }}</td>
+                } @else {
+                  <td><span class="badge" [class.approved]="item.decision === 'APPROVED'" [class.rejected]="item.decision === 'REJECTED'">{{ label(item.decision!) }}</span></td>
+                  <td [title]="(item.reviewedAt | date:'dd MMM yyyy, HH:mm') ?? ''">{{ item.reviewedAt | date:'dd MMM yyyy' }}</td>
+                }
+                <td><button type="button" class="view" (click)="open(item)" [attr.aria-label]="(section.id === 'pending' ? 'Review ' : 'View details for ') + item.employeeName + ', ' + item.courseName">{{ section.id === 'pending' ? 'Review' : 'Details' }}</button></td>
+              </tr>
+            } @empty {
+              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 5">
+                @if (search[section.id]() || (section.id === 'history' && decisionFilter())) { No applications match your filters. }
+                @else { {{ section.id === 'pending' ? 'No applications are awaiting your review.' : 'No approval history yet.' }} }
+              </td></tr>
+            }
+          }
+        </tbody>
+      </table>
+      <app-pagination [label]="section.title" [totalItems]="filtered(section.id).length" [pageSize]="pageSize" [page]="currentPage(section.id)"
+        [disabled]="loading() || !!error()" (pageChange)="pages[section.id].set($event)" />
+    </section>
+  }
+</main>
+
+<dialog #details (cancel)="onCancel($event)" aria-labelledby="dialog-title" [attr.aria-busy]="busy()">
+  @if (selected(); as item) {
+    <header class="dialog-heading"><div><p>APPLICATION #{{ item.applicationId }}</p><h2 id="dialog-title">{{ isPending(item) ? 'Review Application' : 'Application Details' }}</h2></div>
+      <button type="button" class="close" aria-label="Close application details" [disabled]="busy()" (click)="close()">×</button></header>
+    <dl class="details-grid">
+      <div><dt>Employee</dt><dd>{{ item.employeeName }}</dd></div><div><dt>Course</dt><dd>{{ item.courseName }}</dd></div>
+      <div><dt>Domain</dt><dd>{{ label(item.domainName) }}</dd></div><div><dt>Category</dt><dd>{{ label(item.categoryName) }}</dd></div>
+      <div class="wide"><dt>Training Provider</dt><dd>{{ item.providerName }}</dd></div>
+      <div><dt>Start Date</dt><dd>{{ item.startDate | date:'dd MMM yyyy' }}</dd></div><div><dt>End Date</dt><dd>{{ item.endDate | date:'dd MMM yyyy' }}</dd></div>
+      <div><dt>Start Time</dt><dd>{{ item.startTime.slice(0, 5) }}</dd></div><div><dt>Training Days</dt><dd>{{ item.trainingDays }}</dd></div>
+      <div><dt>Course Fee</dt><dd>{{ item.courseFee | currency:'SGD':'code' }}</dd></div><div><dt>Submitted On</dt><dd>{{ item.submittedAt | date:'dd MMM yyyy, HH:mm' }}</dd></div>
+      <div class="wide"><dt>Justification</dt><dd>{{ item.justification }}</dd></div>
+      <div class="wide"><dt>Work Dissemination</dt><dd>{{ item.dissemination || 'Not provided' }}</dd></div>
+      @if (!isPending(item)) {
+        <div><dt>Decision</dt><dd>{{ item.decision ? label(item.decision) : 'Not reviewed' }}</dd></div><div><dt>Current Application Status</dt><dd>{{ label(item.status) }}</dd></div>
+        <div><dt>Reviewed By</dt><dd>{{ item.reviewerName || 'Not available' }}</dd></div><div><dt>Reviewed On</dt><dd>{{ item.reviewedAt | date:'dd MMM yyyy, HH:mm' }}</dd></div>
+        <div class="wide"><dt>Review Comment</dt><dd>{{ item.reviewComment || 'Not provided' }}</dd></div>
+      }
+    </dl>
+    @if (isPending(item)) {
+      @if (!item.canApprove) { <p class="message">This course has already started. Approval is unavailable; you can still reject this pending application.</p> }
+      <label class="comment-label" for="review-comment">Review Comment <span aria-hidden="true">*</span></label>
+      <textarea id="review-comment" rows="3" maxlength="255" required [(ngModel)]="comment" [disabled]="busy() || needsReload()"
+        placeholder="Enter your reason for approval or rejection…" aria-describedby="comment-help"></textarea>
+      <p id="comment-help">Required for approval and rejection. {{ comment.length }}/255 characters.</p>
+    }
+    @if (actionError()) { <p class="message error" role="alert">{{ actionError() }}</p> }
+    <footer><button type="button" class="secondary" [disabled]="busy()" (click)="close()">Close</button>
+      @if (needsReload()) { <button type="button" class="primary" (click)="reloadLatest()">Reload Latest</button> }
+      @else if (isPending(item)) {
+        <button type="button" class="danger" [disabled]="busy()" (click)="review('reject')">{{ submitting() === 'reject' ? 'Rejecting…' : 'Reject' }}</button>
+        <button type="button" class="primary" [disabled]="busy() || !item.canApprove" (click)="review('approve')">{{ submitting() === 'approve' ? 'Approving…' : 'Approve' }}</button>
+      }
+    </footer>
+  }
+</dialog>

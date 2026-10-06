@@ -59,6 +59,27 @@ public class LocalAttachmentStorage implements AttachmentStorage {
         return file.getFileName().toString();
     }
 
+    // 推迟旧文件删除到事务提交之后，回滚时仍能读取原附件。
+    // Defer old-file deletion until commit so the original evidence remains readable after rollback.
+    @Override
+    public void deleteAfterCommit(String storageKey) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("File deletion requires a transaction");
+        if (storageKey == null || !storageKey.matches("[0-9a-fA-F-]{36}")) throw new IllegalArgumentException("Invalid storage key");
+        final Path file = root.resolve(storageKey).normalize();
+        if (!file.getParent().equals(root) || Files.isSymbolicLink(file)) throw new IllegalArgumentException("Invalid attachment path");
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            // 删除失败只记录日志，已经成功保存的报销不会被误报为失败。
+            // Log cleanup failures without reporting a successfully saved claim as failed.
+            @Override
+            public void afterCommit() {
+                try { Files.deleteIfExists(file); }
+                catch (IOException error) {
+                    System.getLogger(LocalAttachmentStorage.class.getName()).log(System.Logger.Level.ERROR, "Could not remove replaced attachment " + file.getFileName(), error);
+                }
+            }
+        });
+    }
+
     // 校验存储标识及路径，拒绝符号链接和过大文件，再读取字节内容；文件不可用时抛出异常。
     // Validate the key and path, reject symbolic links and oversized files, then read the bytes or fail if the file is unavailable.
     @Override

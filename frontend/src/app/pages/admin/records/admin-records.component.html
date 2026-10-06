@@ -1,0 +1,322 @@
+<section class="admin-page">
+  <header>
+    <div>
+      <h1>{{ claimsMode ? 'Claims & Reimbursement' : 'All Applications' }}</h1>
+      <p>
+        {{
+          claimsMode
+            ? 'Manager-approved fee claims and payment records'
+            : 'Read-only view of every course application'
+        }}
+      </p>
+    </div>
+    <div class="actions">
+      <button [disabled]="loading() || busy()" (click)="load()">Refresh</button
+      ><button [disabled]="!filtered.length || loading() || busy()" (click)="export()">
+        Export CSV
+      </button>
+    </div>
+  </header>
+  @if (error()) {
+    <div class="notice error" role="alert">{{ error() }}</div>
+  }
+  @if (notice()) {
+    <div class="notice success" role="status">{{ notice() }}</div>
+  }
+  @if (loading()) {
+    <p class="empty" role="status">Loading records…</p>
+  }
+  @if (data(); as records) {
+    @if (claimsMode) {
+      <div class="tabs">
+        <button [class.active]="claimTab === 'APPROVED'" (click)="tab('APPROVED')">
+          Awaiting payment ({{ count('APPROVED') }})</button
+        ><button [class.active]="claimTab === 'REIMBURSED'" (click)="tab('REIMBURSED')">
+          Reimbursed ({{ count('REIMBURSED') }})</button
+        ><button [class.active]="claimTab === ''" (click)="tab('')">
+          All ({{ rows().length }})
+        </button>
+      </div>
+    }
+    <section class="panel">
+      <div class="filters">
+        <label class="search"
+          >Search<input
+            type="search"
+            placeholder="Employee or course name"
+            [(ngModel)]="search"
+            (ngModelChange)="resetPage()" /></label
+        ><label
+          >Employee<select [(ngModel)]="employeeId" (ngModelChange)="resetPage()">
+            <option value="">All employees</option>
+            @for (item of records.employees; track item.employeeId) {
+              <option [value]="item.employeeId">{{ item.fullName }}</option>
+            }
+          </select></label
+        ><label
+          >Current manager<select [(ngModel)]="managerId" (ngModelChange)="resetPage()">
+            <option value="">All managers</option>
+            @for (item of managers; track item.employeeId) {
+              <option [value]="item.employeeId">{{ item.fullName }}</option>
+            }
+          </select></label
+        ><label
+          >Category<select [(ngModel)]="category" (ngModelChange)="resetPage()">
+            <option value="">All categories</option>
+            @for (item of records.catalogue.categories; track item.categoryId) {
+              <option [value]="item.categoryName">{{ display(item.categoryName) }}</option>
+            }
+          </select></label
+        >
+        @if (!claimsMode || !claimTab) {
+          <label
+            >Status<select [(ngModel)]="status" (ngModelChange)="resetPage()">
+              <option value="">All statuses</option>
+              @for (
+                value of claimsMode
+                  ? ['SUBMITTED', 'APPROVED', 'REJECTED', 'REIMBURSED', 'WITHDRAWN']
+                  : [
+                      'APPLIED',
+                      'UPDATED',
+                      'APPROVED',
+                      'REJECTED',
+                      'CANCELLED',
+                      'COMPLETED',
+                      'DELETED',
+                    ];
+                track value
+              ) {
+                <option [value]="value">{{ display(value) }}</option>
+              }
+            </select></label
+          >
+        }
+        <label
+          >{{ claimsMode ? 'Submitted from' : 'Training from'
+          }}<app-english-date-input
+            label="From date"
+            [(ngModel)]="from"
+            (ngModelChange)="resetPage()" /></label
+        ><label
+          >To<app-english-date-input label="To date" [(ngModel)]="to" (ngModelChange)="resetPage()"
+        /></label>
+      </div>
+      @if (invalidRange) {
+        <p class="notice error" role="alert">From must be on or before To.</p>
+      }
+      <table [attr.aria-label]="claimsMode ? 'Company claims' : 'Company applications'">
+        <thead>
+          <tr>
+            <th>Employee</th>
+            <th style="width: 20%">Course</th>
+            @if (claimsMode) {
+              <th>Amount</th>
+              <th>Reviewed by</th>
+              <th>Reviewed date</th>
+            } @else {
+              <th>Dates</th>
+              <th>Days</th>
+              <th>Fee</th>
+            }
+            <th>Status</th>
+            @if (!claimsMode) {
+              <th>Reviewer</th>
+            }
+            <th style="width: 18%">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of visible; track row.key) {
+            <tr>
+              <td [title]="row.employeeName">{{ row.employeeName }}</td>
+              <td [title]="row.courseName">
+                <strong>{{ row.courseName }}</strong
+                ><small>#{{ row.key }}</small>
+              </td>
+              @if (claimsMode) {
+                <td>{{ row.claim?.claimAmount | currency: 'SGD' : 'symbol-narrow' }}</td>
+                <td [title]="row.reviewer">{{ row.reviewer }}</td>
+                <td>
+                  {{ row.claim?.reviewedAt ? (row.claim?.reviewedAt | date: 'dd MMM yyyy') : '—' }}
+                </td>
+              } @else {
+                <td [title]="row.start + ' – ' + row.end">
+                  <strong>{{ row.start }}</strong
+                  ><small>to {{ row.end }}</small>
+                </td>
+                <td>{{ row.days }}</td>
+                <td>{{ row.fee | currency: 'SGD' : 'symbol-narrow' }}</td>
+              }
+              <td>
+                <span class="badge" [attr.data-status]="row.status">{{
+                  claimsMode && row.status === 'APPROVED' ? 'Awaiting payment' : display(row.status)
+                }}</span>
+              </td>
+              @if (!claimsMode) {
+                <td [title]="row.reviewer">{{ row.reviewer }}</td>
+              }
+              <td class="row-actions">
+                <button class="link" [disabled]="busy() || detailLoading()" (click)="open(row)">
+                  View
+                </button>
+                @if (claimsMode && row.status === 'APPROVED') {
+                  <button
+                    class="link"
+                    [disabled]="busy() || detailLoading()"
+                    (click)="open(row, true)"
+                  >
+                    Mark reimbursed
+                  </button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="claimsMode ? 7 : 8" class="empty">
+                No records match your filters.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="footer-controls">
+        <app-pagination
+          [totalItems]="filtered.length"
+          [pageSize]="pageSize"
+          [page]="page"
+          label="Records"
+          [disabled]="busy() || loading()"
+          (pageChange)="page = $event"
+        />
+      </div>
+    </section>
+    @if (selected(); as row) {
+      <section class="panel editor">
+        <div class="panel-heading">
+          <h2>{{ row.employeeName }} · {{ row.courseName }}</h2>
+          <button [disabled]="busy() || detailLoading()" (click)="selected.set(null)">
+            Close details
+          </button>
+        </div>
+        <dl class="details">
+          <div>
+            <dt>Training period</dt>
+            <dd>{{ row.start }} – {{ row.end }}</dd>
+          </div>
+          <div>
+            <dt>Training days / Course fee</dt>
+            <dd>{{ row.days }} days · {{ row.fee | currency: 'SGD' : 'symbol-narrow' }}</dd>
+          </div>
+          <div>
+            <dt>Application status</dt>
+            <dd>{{ display(row.application.applicationStatus) }}</dd>
+          </div>
+          <div>
+            <dt>Submitted at</dt>
+            <dd>{{ row.application.submittedAt | date: 'dd MMM yyyy, HH:mm' }}</dd>
+          </div>
+          <div class="wide">
+            <dt>Justification</dt>
+            <dd>{{ row.application.justification }}</dd>
+          </div>
+          <div class="wide">
+            <dt>Work dissemination</dt>
+            <dd>{{ row.application.dissemination || 'Not provided' }}</dd>
+          </div>
+          <div class="wide">
+            <dt>Application review comment</dt>
+            <dd>{{ row.application.reviewComment || 'Not reviewed' }}</dd>
+          </div>
+          <div class="wide">
+            <dt>Completion feedback</dt>
+            <dd>{{ row.application.experienceComments || 'Not completed' }}</dd>
+          </div>
+        </dl>
+        @if (detailLoading()) {
+          <p class="empty" role="status">Loading latest claim and supporting documents…</p>
+        }
+        @if (freshClaim(); as claim) {
+          <h3>Claim #{{ claim.claimId }}</h3>
+          <dl class="details">
+            <div>
+              <dt>Amount</dt>
+              <dd>{{ claim.claimAmount | currency: 'SGD' : 'symbol-narrow' }}</dd>
+            </div>
+            <div>
+              <dt>Current status</dt>
+              <dd>{{ display(claim.status) }}</dd>
+            </div>
+            <div>
+              <dt>Review comment</dt>
+              <dd>{{ claim.reviewComment || '—' }}</dd>
+            </div>
+            <div>
+              <dt>Paid at</dt>
+              <dd>
+                {{
+                  claim.reimbursedAt
+                    ? (claim.reimbursedAt | date: 'dd MMM yyyy, HH:mm')
+                    : 'Not paid'
+                }}
+              </dd>
+            </div>
+          </dl>
+          <h3>Supporting documents</h3>
+          <ul class="attachments">
+            @for (item of documents; track item.attachmentId) {
+              <li>
+                <span [title]="item.fileName"
+                  >{{ display(item.attachmentType) }} · {{ item.fileName }}</span
+                ><button class="link" (click)="download(item)">Download</button>
+              </li>
+            } @empty {
+              <li>No supporting documents found.</li>
+            }
+          </ul>
+          <app-pagination
+            [totalItems]="evidence().length"
+            [pageSize]="pageSize"
+            [page]="documentPage"
+            label="Supporting documents"
+            (pageChange)="documentPage = $event"
+          />
+          @if (claim.status === 'APPROVED') {
+            @if (!paying()) {
+              <button class="primary" [disabled]="busy()" (click)="paying.set(true)">
+                Record payment
+              </button>
+            } @else {
+              <form #payment="ngForm" (ngSubmit)="reimburse()">
+                <p class="notice">
+                  Confirm that {{ claim.claimAmount | currency: 'SGD' : 'symbol-narrow' }} has
+                  already been paid to {{ row.employeeName }}. This records reimbursement; it does
+                  not transfer money.
+                </p>
+                <label
+                  >Actual payment time (Singapore) *<app-english-date-input
+                    label="Actual payment time (Singapore)"
+                    style="max-width: 320px"
+                    mode="datetime-local"
+                    name="paymentTime"
+                    [(ngModel)]="paymentTime"
+                    required
+                    [min]="claim.reviewedAt?.slice(0, 16) ?? ''"
+                    [max]="singaporeNow()"
+                    [disabled]="busy()"
+                /></label>
+                <div class="actions">
+                  <button type="button" [disabled]="busy()" (click)="paying.set(false)">
+                    Cancel</button
+                  ><button class="primary" [disabled]="payment.invalid || busy()">
+                    Confirm reimbursement
+                  </button>
+                </div>
+              </form>
+            }
+          }
+        }
+      </section>
+    }
+  }
+  <footer>© {{ year }} Institute of Systems Science · CATS</footer>
+</section>

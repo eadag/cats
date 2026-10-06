@@ -1,11 +1,25 @@
 package sg.edu.nus.iss.cats.service;
 
+import sg.edu.nus.iss.cats.service.model.PersonalApplicationRecord;
+import sg.edu.nus.iss.cats.service.model.TeamApplicationRecord;
 import java.util.List;
 import java.util.Map;
 import sg.edu.nus.iss.cats.entity.CourseApplication;
 import sg.edu.nus.iss.cats.enums.ApplicationStatus;
 
 public interface CourseApplicationService {
+    // 管理入口查看全公司申请，不赋予审批或代申请权限。
+    // List organisation-wide applications in the Admin entrance without granting review or submission rights.
+    List<CourseApplication> getAllApplications();
+
+    // 读取当前经理直属团队的申请详情和原审批决定，不接受外部经理 ID。
+    // Read direct-team application details and original review decisions without accepting an external manager ID.
+    List<TeamApplicationRecord> getTeamApplicationRecords();
+
+    // 查询本人申请列表需要的课程详情，不接受外部员工 ID。
+    // Read course details for personal applications without accepting an external employee ID.
+    List<PersonalApplicationRecord> getMyApplicationRecords();
+
     // 查询当前员工或经理自己的全部课程申请，按提交时间倒序返回。
     // Return all personal course applications for the current staff member or manager, newest first.
     List<CourseApplication> getMyApplications();
@@ -26,10 +40,14 @@ public interface CourseApplicationService {
     List<CourseApplication> getApprovedTeamApplicationsOverlapping(Long applicationId);
     // 员工或经理提交申请；检查批次、日期、撞课和额度，在同一事务中预占资金与天数并保存为 APPLIED。
     // Submit a staff member's or manager's application; validate availability, dates, overlaps and allowance, then reserve money and days and save APPLIED in one transaction.
-    CourseApplication submitApplication(Long batchId, String justification);
+    // 交接内容选填，最长 1000 字符。
+    // Work coverage is optional, with a maximum of 1000 characters.
+    CourseApplication submitApplication(Long batchId, String justification, String dissemination);
     // 申请人修改开课前的待审批申请理由并转为 UPDATED；expectedVersion 必须与当前记录版本一致，不重复预占额度。
     // Let the owner edit a pending request before the course starts and mark it UPDATED; expectedVersion must match the stored version, and no further allowance is reserved.
-    CourseApplication updateApplication(Long applicationId, String justification, Integer expectedVersion);
+    // 同时更新理由和交接内容；null 或空白交接内容表示清空。
+    // Update justification and work coverage together; null or blank coverage clears it.
+    CourseApplication updateApplication(Long applicationId, String justification, String dissemination, Integer expectedVersion);
     // 直属经理在开课前批准待审批申请，并记录意见；检查 expectedVersion、防止自审，额度已在提交时预占，不再次扣减。
     // Let the direct manager approve a pending request before the course starts and record a comment; check expectedVersion, forbid self-review and do not deduct the reserved allowance again.
     CourseApplication approveApplication(Long applicationId, String comment, Integer expectedVersion);

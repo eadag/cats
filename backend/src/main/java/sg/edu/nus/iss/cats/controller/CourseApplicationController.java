@@ -12,6 +12,7 @@ import sg.edu.nus.iss.cats.dto.request.*;
 import sg.edu.nus.iss.cats.dto.response.*;
 import sg.edu.nus.iss.cats.enums.*;
 import sg.edu.nus.iss.cats.entity.CourseApplication;
+import sg.edu.nus.iss.cats.service.model.TeamApplicationRecord;
 
 // 接收 HTTP 请求，调用 Service，并返回 DTO；业务权限和事务由 Service 负责。
 // Accept HTTP requests, delegate to the service and return DTOs; the service owns permissions and transactions.
@@ -26,11 +27,26 @@ public class CourseApplicationController {
         this.service = service;
     }
 
+    // 全公司申请只读列表仅允许 Admin 入口，避免浏览器缓存员工申请资料。
+    // Restrict the organisation-wide read-only list to Admin and prevent caching employee application data.
+    @GetMapping("")
+    public ResponseEntity<List<CourseApplicationResponse>> getAllApplications() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(CourseApplicationResponse.fromList(service.getAllApplications()));
+    }
+
     // 查询当前员工自己的申请。
     // List the current employee's applications.
     @GetMapping("/me")
     public List<CourseApplicationResponse> getMyApplications() {
         return CourseApplicationResponse.fromList(service.getMyApplications());
+    }
+
+    // 当前员工的申请与完成记录共用只读列表接口。
+    // Share a read-only personal listing for applications and completed training records.
+    @GetMapping("/me/records")
+    public PersonalApplicationsResponse getMyApplicationRecords() {
+        return new PersonalApplicationsResponse(service.getMyApplicationRecords());
     }
 
     // 按课程开始年份查询本人历史记录。
@@ -58,6 +74,13 @@ public class CourseApplicationController {
         return responses;
     }
 
+    // 直属团队列表返回必要的展示详情，当前经理由会话确定；浏览器不缓存审批资料。
+    // Return required direct-team display details for the session's manager and prevent browser caching of review data.
+    @GetMapping("/team/records")
+    public ResponseEntity<List<TeamApplicationRecord>> getTeamApplicationRecords() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.getTeamApplicationRecords());
+    }
+
     // 查询一条申请的详情。
     // Read an application after service authorization.
     @GetMapping("/{applicationId}")
@@ -76,7 +99,7 @@ public class CourseApplicationController {
     // Submit a personal application; the service reserves money and days in a transaction.
     @PostMapping("")
     public ResponseEntity<CourseApplicationResponse> submitApplication(@Valid @RequestBody SubmitCourseApplicationRequest request) {
-        CourseApplicationResponse response = CourseApplicationResponse.from(service.submitApplication(request.batchId(), request.justification()));
+        CourseApplicationResponse response = CourseApplicationResponse.from(service.submitApplication(request.batchId(), request.justification(), request.dissemination()));
         return ResponseEntity.created(URI.create("/api/course-applications/" + response.applicationId())).body(response);
     }
 
@@ -84,7 +107,7 @@ public class CourseApplicationController {
     // Update a pending justification with a version check.
     @PutMapping("/{applicationId}")
     public CourseApplicationResponse updateApplication(@PathVariable @Positive Long applicationId, @Valid @RequestBody UpdateCourseApplicationRequest request) {
-        return CourseApplicationResponse.from(service.updateApplication(applicationId, request.justification(), request.expectedVersion()));
+        return CourseApplicationResponse.from(service.updateApplication(applicationId, request.justification(), request.dissemination(), request.expectedVersion()));
     }
 
     // 直属经理批准申请；调用者身份不来自请求体。

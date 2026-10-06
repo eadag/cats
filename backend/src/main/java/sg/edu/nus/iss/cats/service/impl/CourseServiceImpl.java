@@ -204,6 +204,22 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
         return courseCategoryRepository.findAll();
     }
 
+    // 管理员按固定枚举补齐分类；串行化事务和唯一约束防止重复创建，冲突时整笔回滚。
+    // Initialize fixed categories as Admin; serializable isolation and unique constraints prevent duplicates and roll back conflicts.
+    @Override
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public List<CourseCategory> initializeCourseCategories() {
+        access.admin();
+        for (sg.edu.nus.iss.cats.enums.CourseCategoryName name : sg.edu.nus.iss.cats.enums.CourseCategoryName.values()) {
+            if (courseCategoryRepository.findByCategoryName(name).isPresent()) continue;
+            if (courseCategoryRepository.findByCategoryCode(name.name()).isPresent()) {
+                throw new IllegalStateException("Category code is already assigned: " + name.name());
+            }
+            courseCategoryRepository.save(new CourseCategory(name, name.name()));
+        }
+        return courseCategoryRepository.findAll();
+    }
+
     // 管理员查询全部课程领域，包括已停用的领域。
     // Let an admin list every course domain, including inactive ones.
     @Override

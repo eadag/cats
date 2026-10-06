@@ -1,0 +1,101 @@
+<header class="top-navigation">
+  <div class="header-row">
+    <a class="brand" [routerLink]="homePath" aria-label="CATS home" (click)="closeAccountMenu()">
+      CATS
+    </a>
+
+    <div class="account-area" (keydown.escape)="closeAccountMenu(); avatarButton.focus()">
+      @if (canSwitchRole) {
+        <div
+          class="role-switcher"
+          role="group"
+          aria-label="Switch workspace"
+          [class.manager-selected]="isManagerView"
+          [attr.aria-busy]="isSwitchingRole()"
+        >
+          <button
+            class="role-option"
+            type="button"
+            [class.selected]="!isManagerView"
+            [attr.aria-pressed]="!isManagerView"
+            [disabled]="isSwitchingRole() || isLoggingOut()"
+            (click)="switchRole('STAFF')"
+          >
+            Staff
+          </button>
+          <button
+            class="role-option"
+            type="button"
+            [class.selected]="isManagerView"
+            [attr.aria-pressed]="isManagerView"
+            [disabled]="isSwitchingRole() || isLoggingOut()"
+            (click)="switchRole('MANAGER')"
+          >
+            Manager
+          </button>
+        </div>
+      } @else {
+        <span class="header-role">{{ roleLabel }}</span>
+      }
+
+      <button
+        #avatarButton
+        class="avatar-button"
+        type="button"
+        aria-label="Account options"
+        aria-controls="account-panel"
+        [attr.aria-expanded]="accountMenuOpen()"
+        [disabled]="isLoggingOut()"
+        (click)="toggleAccountMenu()"
+      >
+        {{ initials }}
+      </button>
+
+      <div
+        id="account-panel"
+        class="account-panel"
+        [hidden]="!accountMenuOpen()"
+        [attr.aria-busy]="isLoggingOut()"
+      >
+        <div class="account-summary">
+          <p class="account-name">{{ session.fullName }}</p>
+        </div>
+
+        <a class="account-link" [routerLink]="profilePath" (click)="closeAccountMenu()">
+          My Profile
+        </a>
+
+        <button class="logout-button" type="button" [disabled]="isLoggingOut()" (click)="logout()">
+          {{ isLoggingOut() ? 'Signing out...' : 'Log out' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  @if (session.loginMode === 'ADMIN') {
+    @defer (when session.loginMode === 'ADMIN') {
+      <app-admin-navigation />
+    }
+  } @else {
+  <nav class="main-navigation" aria-label="Main navigation">
+    @for (item of menuItems; track item.path) {
+      <a
+        class="navigation-link"
+        [routerLink]="item.path"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: item.path === homePath }"
+        ariaCurrentWhenActive="page"
+        (click)="closeAccountMenu()"
+      >
+        {{ item.label }}
+      </a>
+    }
+  </nav>
+  }
+</header>
+
+@if (errorMessage()) {
+  <div class="navigation-error" role="alert">
+    {{ errorMessage() }}
+  </div>
+}

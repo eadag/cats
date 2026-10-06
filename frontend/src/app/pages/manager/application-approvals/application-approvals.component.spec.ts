@@ -1,0 +1,137 @@
+import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, of, Subject, throwError } from 'rxjs';
+import { ApplicationApprovalsComponent } from './application-approvals.component';
+import { ApplicationApprovalService } from '../../../services/application-approval.service';
+import type { TeamApplication } from '../../../models/team-application.model';
+
+// 示例仅用于隔离测试，覆盖待审批与多种历史状态。
+// Fixtures are isolated test data covering pending requests and multiple historical states.
+function record(id: number, status: TeamApplication['status'] = 'APPLIED', decision: TeamApplication['decision'] = null): TeamApplication {
+  return { applicationId: id, employeeName: 'Employee ' + id, courseName: 'Java ' + id, domainName: 'TECHNOLOGY',
+    categoryName: 'EXTERNAL', providerName: 'Training Provider', startDate: '2030-01-07', endDate: '2030-01-08', startTime: '09:00:00',
+    trainingDays: 2, courseFee: 400, status, justification: 'Learn useful skills', dissemination: null,
+    submittedAt: '2030-01-03T10:00:00', reviewedAt: decision ? '2030-01-04T10:00:00' : null,
+    reviewerName: decision ? 'Alex' : null, reviewComment: decision ? 'Review reason' : null, decision, version: 3,
+    canApprove: status === 'APPLIED' || status === 'UPDATED' };
+}
+class ApprovalStub {
+  records = [record(1), record(2, 'UPDATED'), record(3, 'CANCELLED', 'APPROVED'), record(4, 'COMPLETED', 'APPROVED'),
+    record(5, 'REJECTED', 'REJECTED'), record(6, 'CANCELLED'), record(7, 'DELETED')];
+  response = new Subject<unknown>();
+  calls: unknown[][] = []; loads = 0;
+  // 每次重新读取使用当前测试数据，记录刷新次数。
+  // Return current fixtures on each read and count reloads.
+  getRecords(): Observable<TeamApplication[]> { this.loads++; return of(this.records); }
+  // 延迟审批响应，验证重复提交及未知结果处理。
+  // Delay review responses to test duplicate submission and uncertain outcomes.
+  review(...args: unknown[]): Observable<unknown> { this.calls.push(args); return this.response; }
+}
+
+describe('Application Approvals', function () {
+  let service: ApprovalStub;
+  beforeEach(function () {
+    service = new ApprovalStub();
+    TestBed.configureTestingModule({ imports: [ApplicationApprovalsComponent], providers: [{ provide: ApplicationApprovalService, useValue: service }] });
+  });
+
+  // 测试环境未实现原生对话框；只在测试中补齐打开和关闭行为。
+  // Supply dialog open/close behavior only in tests because the test DOM lacks native dialog support.
+  function rendered() {
+    const fixture = TestBed.createComponent(ApplicationApprovalsComponent); fixture.detectChanges();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    dialog.showModal = function () { dialog.setAttribute('open', ''); };
+    dialog.close = function () { dialog.removeAttribute('open'); };
+    return fixture;
+  }
+
+  it('separates pending requests and genuine review history while retaining original decisions', function () {
+    const fixture = rendered(); const page = fixture.componentInstance;
+    expect(page.filtered('pending').length).toBe(2); expect(page.filtered('history').length).toBe(3);
+    page.decisionFilter.set('APPROVED'); expect(page.filtered('history').length).toBe(2);
+    page.open(service.records[2]); fixture.detectChanges();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    expect(dialog.textContent).toContain('Approved'); expect(dialog.textContent).toContain('Cancelled');
+    expect(dialog.querySelector('textarea')).toBeNull(); expect(dialog.querySelector('.primary')).toBeNull();
+    page.review('approve'); expect(service.calls).toEqual([]);
+  });
+
+  it('paginates and searches each section independently without horizontal list containers', function () {
+    service.records = [];
+    for (let id = 1; id <= 13; id++) service.records.push(record(id));
+    for (let id = 14; id <= 20; id++) service.records.push(record(id, 'APPROVED', 'APPROVED'));
+    const fixture = rendered(); const page = fixture.componentInstance;
+    fixture.nativeElement.querySelector('nav[aria-label="Pending Applications pagination"] [aria-label="Page 3"]').click(); fixture.detectChanges();
+    expect(page.visible('pending').length).toBe(3); expect(page.currentPage('history')).toBe(1); expect(page.visible('history').length).toBe(5);
+    page.search.pending.set('employee 12'); page.resetPage('pending'); expect(page.visible('pending')[0].applicationId).toBe(12);
+    page.search.pending.set('java 13'); expect(page.visible('pending')[0].applicationId).toBe(13);
+    expect(page.filtered('history').length).toBe(7);
+  });
+
+  it('requires a trimmed comment and sends the displayed version exactly once', function () {
+    const fixture = rendered(); const page = fixture.componentInstance; page.open(service.records[0]);
+    page.comment = '   '; page.review('approve'); expect(service.calls).toEqual([]);
+    page.comment = 'a'.repeat(256); page.review('reject'); expect(service.calls).toEqual([]);
+    page.comment = '  Relevant to work  '; page.review('approve'); page.review('reject'); page.close();
+    expect(service.calls).toEqual([[1, 'approve', 'Relevant to work', 3]]); expect(page.selected()).not.toBeNull();
+    const event = new Event('cancel', { cancelable: true }); page.onCancel(event); expect(event.defaultPrevented).toBe(true); expect(page.selected()).not.toBeNull();
+    service.records[0] = record(1, 'APPROVED', 'APPROVED'); service.response.next({});
+    expect(page.selected()).toBeNull(); expect(page.filtered('pending').length).toBe(1); expect(page.filtered('history').length).toBe(4);
+    expect(page.success()).toBe('Application approved.'); expect(service.loads).toBe(2);
+  });
+
+  it('allows rejection but prevents approval after the server marks the course as started', function () {
+    const fixture = rendered(); const page = fixture.componentInstance;
+    service.records[0].canApprove = false; page.open(service.records[0]); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog .primary').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('dialog .danger').disabled).toBe(false);
+    page.comment = 'Too late'; page.review('approve'); expect(service.calls).toEqual([]);
+    page.review('reject'); expect(service.calls).toEqual([[1, 'reject', 'Too late', 3]]);
+    service.records[0] = record(1, 'REJECTED', 'REJECTED'); service.response.next({});
+    expect(page.success()).toContain('rejected'); expect(page.filtered('history').length).toBe(4);
+  });
+
+  it('blocks retry after a stale version and requires reopening the latest record', function () {
+    const fixture = rendered(); const page = fixture.componentInstance; page.open(service.records[0]);
+    page.comment = 'Relevant'; page.review('approve'); service.response.error(new HttpErrorResponse({ status: 409 }));
+    page.review('approve'); expect(service.calls.length).toBe(1); expect(page.needsReload()).toBe(true);
+    service.records[0] = { ...service.records[0], justification: 'New employee reason', version: 4 };
+    page.reloadLatest(); expect(page.selected()).toBeNull(); expect(service.loads).toBe(2);
+    page.open(service.records[0]); expect(page.selected()!.justification).toBe('New employee reason'); expect(page.comment).toBe('');
+  });
+
+  it('does not claim success or retry a mutation when the network result is uncertain', function () {
+    const fixture = rendered(); const page = fixture.componentInstance; page.open(service.records[0]); page.comment = 'Relevant';
+    page.review('approve'); service.response.error(new HttpErrorResponse({ status: 0 })); page.review('approve');
+    expect(service.calls.length).toBe(1); expect(page.success()).toBe(''); expect(page.needsReload()).toBe(true);
+    page.close(); expect(service.loads).toBe(2);
+  });
+
+  it('renders both sections during loading, failure and empty responses and supports retry', function () {
+    const pending = new Subject<TeamApplication[]>(); const read = vi.spyOn(service, 'getRecords').mockReturnValue(pending);
+    const fixture = rendered(); const page = fixture.componentInstance; const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelectorAll('.list-card').length).toBe(2); expect(element.textContent).toContain('Loading pending applications');
+    pending.error(new HttpErrorResponse({ status: 500 })); fixture.detectChanges();
+    expect(element.querySelectorAll('.list-card').length).toBe(2); expect(element.querySelectorAll('tbody button').length).toBe(0);
+    expect(element.textContent).not.toContain('No approval history yet');
+    read.mockReturnValue(of([])); page.load(); fixture.detectChanges();
+    expect(element.textContent).toContain('No applications are awaiting your review.'); expect(element.textContent).toContain('No approval history yet.');
+  });
+
+  it('shows optional work coverage and keeps all displayed page text English', function () {
+    const fixture = rendered(); const page = fixture.componentInstance; page.open(service.records[0]); fixture.detectChanges();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    expect(dialog.textContent).toContain('Not provided'); expect(dialog.textContent).toContain('Justification'); expect(dialog.textContent).toContain('08 Jan 2030');
+    expect(fixture.nativeElement.textContent).not.toMatch(/[\u3400-\u9fff]/);
+    page.close(); service.records[0].dissemination = 'Emily covers support'; page.open(service.records[0]); fixture.detectChanges();
+    expect(dialog.textContent).toContain('Emily covers support');
+  });
+
+  it('keeps the successful review message when the following read fails without exposing old actions', function () {
+    const fixture = rendered(); const page = fixture.componentInstance; page.open(service.records[0]); page.comment = 'Relevant';
+    page.review('approve'); vi.spyOn(service, 'getRecords').mockReturnValue(throwError(function () { return new HttpErrorResponse({ status: 500 }); }));
+    service.response.next({}); fixture.detectChanges();
+    expect(page.success()).toBe('Application approved.'); expect(page.error()).toContain('Unable to load');
+    expect(fixture.nativeElement.querySelectorAll('tbody button').length).toBe(0);
+  });
+});

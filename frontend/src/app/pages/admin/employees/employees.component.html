@@ -1,0 +1,134 @@
+<section class="employees">
+  <header class="heading">
+    <div>
+      @if (mode() !== 'list') { <button class="link back" (click)="back()" [disabled]="busy() || loading()">← Back to Employees</button> }
+      <h1>{{ mode() === 'list' ? 'Employees & Entitlement' : mode() === 'create' ? 'Add Employee' : selected()?.employee?.fullName }}</h1>
+      <p>{{ mode() === 'list' ? 'Staff accounts, roles, reporting managers and current training balances' : mode() === 'create' ? 'Create an account and assign its access and designation.' : '@' + selected()?.employee?.username }}</p>
+    </div>
+    <div class="actions">
+      @if (mode() === 'list') {
+        <button [disabled]="busy() || loading() || !missing.length" (click)="confirmation.set('bulk')">Initialise missing balances</button>
+        <button class="primary" [disabled]="busy() || loading() || !data()" (click)="add()">+ Add Employee</button>
+      } @else if (selected(); as row) {
+        <span class="badge" [class.inactive]="!row.employee.isActive">{{ row.employee.isActive ? 'Active' : 'Inactive' }}</span>
+        @if (mode() === 'view') { <button class="primary" (click)="mode.set('edit')">Edit employee</button> }
+        @if (row.employee.isActive) { <button class="danger" [disabled]="busy() || loading() || row.employee.employeeId === data()?.currentId" (click)="confirmation.set('deactivate')">Deactivate</button> }
+      }
+    </div>
+  </header>
+
+  @if (error()) { <div class="notice error" role="alert">{{ error() }} <button [disabled]="loading() || busy()" (click)="load()">Refresh data</button></div> }
+  @if (notice()) { <div class="notice success" role="status">{{ notice() }}</div> }
+  @if (confirmation(); as action) {
+    <section class="notice confirm" role="alertdialog" aria-labelledby="confirm-title">
+      <div><strong id="confirm-title">{{ action === 'bulk' ? 'Initialise ' + missing.length + ' missing balances?' : 'Deactivate this employee?' }}</strong>
+        <p>{{ action === 'bulk' ? 'Use each active employee’s designation defaults. Existing balances will not be changed.' : 'This employee will lose access. Their applications, claims and training history will remain. Active direct reports must be reassigned first.' }}</p></div>
+      <button [disabled]="busy()" (click)="confirmation.set(null)">Cancel</button>
+      <button class="primary" [disabled]="busy()" (click)="action === 'bulk' ? initializeMissing() : deactivate()">Confirm</button>
+    </section>
+  }
+  @if (loading()) { <p class="loading" role="status">Loading employee records…</p> }
+
+  @if (data(); as directory) {
+    @if (mode() === 'list') {
+      @if (missing.length || missingManagers) {
+        <div class="notice warning"><span class="warning-icon">!</span><span>Missing training balances: {{ missing.length }} · Missing reporting managers: {{ missingManagers }}</span></div>
+      }
+      <div class="panel">
+        <div class="filters">
+          <label class="search">Search employees<input type="search" placeholder="Search name, username or email" [(ngModel)]="search" (ngModelChange)="filterChanged()"></label>
+          <label>Role<select [(ngModel)]="roleFilter" (ngModelChange)="filterChanged()"><option value="">All roles</option>@for (role of directory.roles; track role.roleId) { <option [value]="role.roleName">{{ role.roleName | titlecase }}</option> }</select></label>
+          <label>Designation<select [(ngModel)]="designationFilter" (ngModelChange)="filterChanged()"><option value="">All designations</option>@for (item of directory.designations; track item.designationId) { <option [value]="item.designationId">{{ item.designationName }}</option> }</select></label>
+          <label>Status<select [(ngModel)]="statusFilter" (ngModelChange)="filterChanged()"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+        </div>
+        <table aria-label="Employees and training balances">
+          <colgroup><col class="employee-col"><col><col><col class="roles-col"><col><col class="budget-col"><col class="status-col"><col class="action-col"></colgroup>
+          <thead><tr><th>Employee</th><th>Designation</th><th>Manager</th><th>Roles</th><th>Days left</th><th>Budget left</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+          @for (row of visibleRows; track row.employee.employeeId) {
+            <tr>
+              <td><strong [title]="row.employee.fullName">{{ row.employee.fullName }}</strong><small [title]="row.employee.username">{{ row.employee.username }}</small></td>
+              <td [title]="designation(row.employee.designationId)?.designationName ?? 'Unavailable'">{{ designation(row.employee.designationId)?.designationName ?? 'Unavailable' }}</td>
+              <td [title]="managerName(row.employee.reportingManagerId)">{{ managerName(row.employee.reportingManagerId) }}</td>
+              <td><span class="role-names" [title]="'Assigned roles'">@for (role of row.employee.roles; track role.roleId) { <span class="role">{{ role.roleName | titlecase }}</span> }</span></td>
+              @if (row.balance; as balance) {
+                <td><strong>{{ balance.remainingDays | number:'1.0-2' }}</strong><small>/ {{ designation(balance.budgetDesignationId)?.annualEntitledDays ?? '—' }} ref.</small><div class="meter"><i [style.width.%]="percent(row, true)"></i></div></td>
+                <td><strong>{{ balance.remainingBalance | currency:'SGD':'symbol-narrow':'1.0-2' }}</strong><small>/ {{ designation(balance.budgetDesignationId)?.annualEntitledBudget | currency:'SGD':'symbol-narrow':'1.0-2' }} ref.</small><div class="meter budget"><i [style.width.%]="percent(row, false)"></i></div></td>
+              } @else { <td colspan="2" class="unavailable">{{ row.balanceFailed ? 'Balance unavailable' : 'No balance yet' }}
+                @if (!row.balanceFailed && eligible(row)) { <button class="link" [disabled]="busy() || loading()" (click)="initialize(row)">Initialise</button> }
+              </td> }
+              <td><span class="badge" [class.inactive]="!row.employee.isActive">{{ row.employee.isActive ? 'Active' : 'Inactive' }}</span></td>
+              <td><button class="link" [disabled]="busy() || loading()" (click)="open(row, false)" [attr.aria-label]="'View ' + row.employee.fullName">View</button><span class="separator">·</span><button class="link" [disabled]="busy() || loading()" (click)="open(row, true)" [attr.aria-label]="'Edit ' + row.employee.fullName">Edit</button></td>
+            </tr>
+          } @empty { <tr><td colspan="8" class="empty">No employees match your filters.</td></tr> }
+          </tbody>
+        </table>
+        <div class="table-footer">
+          <app-pagination [totalItems]="filtered.length" [pageSize]="pageSize" [page]="page" label="Employees" [disabled]="busy() || loading()" (pageChange)="page = $event" />
+        </div>
+      </div>
+      <p class="footnote">All amounts are in SGD. Reference values use the designation linked to each balance; they are not historical annual allocations.</p>
+    } @else {
+      <div class="detail-grid">
+        <section class="panel details">
+          <h2>Account & Organisation</h2>
+          <form #profile="ngForm" (ngSubmit)="mode() === 'create' ? create() : saveProfile()">
+            <fieldset [disabled]="mode() === 'view' || busy() || loading()">
+              @if (mode() === 'create') {
+                <label>Username *<input name="username" [(ngModel)]="form.username" required maxlength="255" autocomplete="off" pattern=".*\S.*"></label>
+                <label>Initial password *<input type="password" name="password" [(ngModel)]="form.password" required maxlength="72" autocomplete="new-password" pattern=".*\S.*"></label>
+              }
+              <label>Full name *<input name="fullName" [(ngModel)]="form.fullName" required maxlength="255" pattern=".*\S.*"></label>
+              <label>Email *<input type="email" name="email" [(ngModel)]="form.email" required email maxlength="255"></label>
+              <label>Job title *<input name="jobTitle" [(ngModel)]="form.jobTitle" required maxlength="255" pattern=".*\S.*"></label>
+              <label>Designation *<select name="designation" [(ngModel)]="form.designationId" required><option [ngValue]="null" disabled>Select designation</option>@for (item of directory.designations; track item.designationId) { <option [ngValue]="item.designationId">{{ item.designationName }}</option> }</select></label>
+              @if (mode() === 'create') {
+                <label>Reporting manager<select name="manager" [(ngModel)]="form.reportingManagerId"><option [ngValue]="null">— None —</option>@for (manager of managers; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }}</option> }</select></label>
+                <div class="wide"><span class="field-label">Roles *</span><div class="role-options">@for (role of directory.roles; track role.roleId) { <label><input type="checkbox" [checked]="form.roleIds.includes(role.roleId)" (change)="toggleNewRole(role, $any($event.target).checked)">{{ role.roleName | titlecase }}</label> }</div></div>
+              }
+            </fieldset>
+            @if (mode() !== 'view') { <p class="hint">Changing designation does not reset an existing balance.</p><button class="primary" type="submit" [disabled]="profile.invalid || busy() || loading() || (mode() === 'create' && !form.roleIds.length)">{{ mode() === 'create' ? 'Create employee' : 'Save profile' }}</button> }
+          </form>
+          @if (selected(); as row) {
+            <div class="section-break">
+              <h3>Reporting manager</h3>
+              @if (mode() === 'view') { <p>{{ managerName(row.employee.reportingManagerId) }}</p> } @else {
+                <label>Reporting manager<select [(ngModel)]="managerId" [disabled]="busy() || loading()"><option [ngValue]="null">— None —</option>@for (manager of managers; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }}</option> }</select></label>
+                <button [disabled]="busy() || loading()" (click)="saveManager()">Save manager</button>
+              }
+            </div>
+            <div class="section-break"><h3>Roles</h3><div class="role-options">
+              @for (role of directory.roles; track role.roleId) {
+                <div class="role-card"><span>{{ role.roleName | titlecase }}</span><small>{{ hasRole(row.employee, role.roleName) ? 'Assigned' : 'Not assigned' }}</small>
+                  @if (mode() === 'edit') { <button [disabled]="busy() || loading() || (hasRole(row.employee, role.roleName) && (row.employee.roles.length === 1 || (row.employee.employeeId === directory.currentId && role.roleName.toUpperCase() === 'ADMIN')))" (click)="changeRole(role)">{{ hasRole(row.employee, role.roleName) ? 'Remove' : 'Assign' }}</button> }
+                </div>
+              }
+            </div></div>
+          }
+        </section>
+        <section class="panel details entitlement">
+          <h2>Training Entitlement</h2>
+          @if (selected(); as row) {
+            @if (row.balance; as balance) {
+              <div class="balance-summary"><div><strong>{{ balance.remainingDays | number:'1.0-2' }}</strong><span>days remaining</span></div><div><strong>{{ balance.remainingBalance | currency:'SGD':'symbol-narrow':'1.0-2' }}</strong><span>SGD remaining</span></div></div>
+              <p class="reference">Allocation designation: <strong>{{ designation(balance.budgetDesignationId)?.designationName }}</strong><br>Reference: {{ designation(balance.budgetDesignationId)?.annualEntitledDays }} days · {{ designation(balance.budgetDesignationId)?.annualEntitledBudget | currency:'SGD':'symbol-narrow' }}</p>
+              @if (mode() === 'edit') {
+                <form #balanceForm="ngForm" (ngSubmit)="saveBalance()"><fieldset [disabled]="busy() || loading()">
+                  <label>Remaining days *<input type="number" name="days" [(ngModel)]="balanceDays" required min="0" max="99999999.99" step="0.01" pattern="[0-9]+(\.[0-9]{1,2})?"></label>
+                  <label>Remaining budget (SGD) *<input type="number" name="amount" [(ngModel)]="balanceAmount" required min="0" max="99999999.99" step="0.01" pattern="[0-9]+(\.[0-9]{1,2})?"></label>
+                </fieldset><p class="hint">These values replace the current remaining amounts. They do not change the designation defaults.</p><button class="primary" [disabled]="balanceForm.invalid || busy() || loading()">Save remaining balance</button></form>
+              }
+            } @else {
+              <p class="empty">{{ row.balanceFailed ? 'Balance could not be loaded. Refresh to try again.' : 'No training balance has been initialised.' }}</p>
+              @if (!row.balanceFailed && eligible(row) && mode() === 'edit') { <button class="primary" [disabled]="busy() || loading()" (click)="initialize(row)">Initialise balance</button> }
+            }
+          } @else {
+            <p class="hint">Create the employee first, then initialise their balance from the selected designation.</p>
+            @if (form.designationId; as id) { <div class="balance-summary"><div><strong>{{ designation(id)?.annualEntitledDays }}</strong><span>default training days</span></div><div><strong>{{ designation(id)?.annualEntitledBudget | currency:'SGD':'symbol-narrow':'1.0-2' }}</strong><span>default budget (SGD)</span></div></div> }
+          }
+        </section>
+      </div>
+    }
+  }
+  <footer>© {{ year }} Institute of Systems Science · CATS</footer>
+</section>

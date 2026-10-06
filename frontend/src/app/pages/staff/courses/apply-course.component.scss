@@ -1,0 +1,300 @@
+// 页面占满可用宽度，保留少量边距。
+// Use the full available page width with a small outer gutter.
+:host {
+  display: block;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.apply-course-page {
+  width: 100%;
+  min-width: 0;
+  padding: 28px 28px 48px;
+}
+
+.page-heading {
+  margin-bottom: 24px;
+}
+
+.page-heading h1 {
+  margin: 0 0 8px;
+  color: #1e293b;
+  font-size: 28px;
+  letter-spacing: -0.5px;
+}
+
+.page-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+// 课程区域使用独立白色卡片，统一标题、筛选栏和表格的对齐方式。
+// Group the course heading, filters and table in a single aligned white card.
+.course-section {
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.025);
+}
+
+.course-section-heading {
+  padding: 24px 24px 0;
+}
+
+.course-section-heading h2 {
+  margin: 0 0 6px;
+  color: #1e293b;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.course-section-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+// 桌面上将搜索、分类与领域并排放置，标签始终在输入框上方。
+// Place search, category and domain filters side by side, with labels above their controls.
+.course-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(160px, 1fr));
+  gap: 16px;
+  padding: 20px 24px 24px;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+}
+
+label {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font: inherit;
+  font-size: 13px;
+}
+
+input::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+input:disabled,
+select:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.search-input {
+  position: relative;
+}
+
+.search-input input {
+  padding-left: 40px;
+}
+
+.search-input svg {
+  position: absolute;
+  top: 13px;
+  left: 13px;
+  width: 18px;
+  height: 18px;
+  color: #94a3b8;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+// 按比例分配列宽；表头可换行，数据保持单行且不横向滚动。
+// Use proportional columns; wrap headings but keep values on one line without horizontal scrolling.
+.table-container {
+  width: 100%;
+  min-width: 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+}
+
+th {
+  padding: 14px clamp(6px, 1vw, 16px);
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+th { overflow-wrap: anywhere; line-height: 1.5; }
+th:nth-child(1) { width: 20%; }
+th:nth-child(2), th:nth-child(3) { width: 12%; }
+th:nth-child(4) { width: 14%; }
+th:nth-child(5), th:nth-child(7) { width: 12%; }
+th:nth-child(6), th:nth-child(8) { width: 9%; }
+
+td {
+  padding: 18px clamp(6px, 1vw, 16px);
+  font-size: 13px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// 无课程数据时显示清晰的空状态，不填入虚构的课程或数量。
+// Show a clear unavailable-data state without inventing courses or counts.
+.empty-state-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 204px;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: #eff6ff;
+  color: #3b82f6;
+}
+
+.empty-state-icon svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.empty-state-title {
+  margin: 0 0 6px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.empty-state-description {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+// 表格说明仅供屏幕阅读器使用，避免在页面中重复显示标题。
+// Retain the table caption for screen readers without duplicating the visible heading.
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+// 在窄屏中缩小留白，并将筛选项上下排列。
+// Reduce spacing and stack filters on narrow screens.
+@media (max-width: 600px) {
+  .apply-course-page {
+    padding: 24px 16px 32px;
+  }
+
+  .page-heading h1 {
+    font-size: 24px;
+  }
+
+  .course-section-heading {
+    padding: 20px 16px 0;
+  }
+
+  .course-filters {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  th,
+  td {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+// 展示批次时间、费用和申请入口。
+// Display batch dates, fees and the application action.
+.course-name { color: #1e293b; font-weight: 600; }
+.list-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px 16px; color: #64748b; font-size: 12px; }
+.list-message { padding: 32px 24px; text-align: center; color: #64748b; font-size: 14px; }
+.secondary-button { min-height: 36px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #1d4ed8; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+@media (max-width: 800px) { .course-filters { grid-template-columns: 1fr; } }
+
+.course-fee { font-variant-numeric: tabular-nums; }
+.submit-button { min-height: 36px; max-width: 100%; padding: 8px; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; color: #1d4ed8; font: inherit; font-size: 13px; cursor: pointer; }
+
+
+// 使用原生模态窗口限制焦点，申请表与课程列表保持相同配色。
+// Use a native modal for focus containment and match the catalogue palette.
+button:disabled { opacity: .55; cursor: not-allowed; }
+.submission-success { margin-bottom: 20px; padding: 16px; border: 1px solid #a7dbc0; border-radius: 10px; background: #f0fdf4; color: #166534; }
+a { color: #1d4ed8; }
+.application-dialog { width: min(640px, calc(100vw - 32px)); max-height: 90dvh; box-sizing: border-box; padding: 28px; border: 1px solid #dce3ee; border-radius: 16px; color: #172b46; box-shadow: 0 24px 80px #12243b33; }
+.application-dialog::backdrop { background: #10203b80; }
+.application-dialog h2 { margin: 6px 0; font-size: 24px; }
+.application-dialog header p { color: #64748b; font-size: 13px; line-height: 1.5; }
+.application-dialog .eyebrow { color: #245c9e; font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+.batch-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 18px; background: #f3f6fb; border-radius: 10px; }
+.batch-summary dt { font-size: 12px; color: #64748b; }
+.batch-summary dd { margin: 5px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.application-dialog label { display: block; margin-top: 20px; font-size: 14px; font-weight: 600; }
+.application-dialog label span { color: #64748b; font-weight: 400; font-size: 12px; }
+.application-dialog textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; resize: vertical; font: inherit; font-size: 14px; }
+.application-dialog textarea:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.application-dialog small { display: block; text-align: right; margin-top: 5px; color: #64748b; }
+.allowance-note { color: #64748b; font-size: 12px; line-height: 1.5; }
+.submission-error { background: #fff1f2; color: #9f1239; padding: 12px; border-radius: 8px; font-size: 13px; }
+.application-dialog footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.application-dialog footer .submit-button { background: #24558d; color: white; padding: 10px 18px; }
+@media (max-width: 480px) { .application-dialog { padding: 18px; } .batch-summary { gap: 12px; padding: 12px; } }

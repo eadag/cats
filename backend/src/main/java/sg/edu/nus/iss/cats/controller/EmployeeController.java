@@ -80,6 +80,14 @@ public class EmployeeController {
         return EmployeeResponse.from(service.updateEmployee(employeeId, request.fullName(), request.email(), request.jobTitle(), request.designationId()));
     }
 
+    // 停用账号而非删除员工，全部保护规则在 Service 中执行。
+    // Deactivate rather than delete the employee, with safeguards enforced by the service.
+    @PostMapping("/{employeeId}/deactivate")
+    public ResponseEntity<Void> deactivateEmployee(@PathVariable @Positive Long employeeId) {
+        service.deactivateEmployee(employeeId);
+        return ResponseEntity.noContent().build();
+    }
+
     // 管理员设置或清空直属经理；循环关系检查由 Service 处理。
     // Let an admin set or clear the manager; the service checks for cycles.
     @PutMapping("/{employeeId}/reporting-manager")

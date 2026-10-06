@@ -1,0 +1,47 @@
+:host { display: block; color: #172b43; }
+.claim-page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 8px 0 32px; }
+h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -.5px; }
+.page-heading { margin-bottom: 24px; }
+p { margin: 0; color: #637186; line-height: 1.6; }
+h2 { margin: 0; font-size: 18px; }
+.form-card { background: #fff; border: 1px solid #dfe5ed; border-radius: 16px; padding: 28px 32px; box-shadow: 0 3px 12px #162c4505; }
+.form-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.form-heading > span { font-size: 12px; color: #637186; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.fields { display: grid; gap: 18px; }
+.field, .upload-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+label { font-weight: 600; font-size: 14px; }
+label > span:not(.confirmation span) { color: inherit; }
+input, select, button { font: inherit; box-sizing: border-box; }
+input[type=text], select { width: 100%; height: 46px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; padding: 10px 12px; color: #172b43; font-size: 14px; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #adccef; outline-offset: 2px; }
+[aria-invalid=true] { border-color: #b42318 !important; }
+small { color: #637186; font-size: 12px; }
+.amount-field { max-width: 440px; }
+.course-summary { background: #f1f6fc; border: 1px solid #dce8f5; border-radius: 10px; display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 20px; padding: 16px 18px; }
+.course-summary span { display: block; font-size: 12px; color: #637186; margin-bottom: 6px; }
+.course-summary strong { font-size: 14px; overflow-wrap: anywhere; }
+.section-heading { border-top: 1px solid #e7ebf1; margin-top: 24px; padding-top: 24px; }
+.section-heading p { font-size: 13px; margin: 8px 0 18px; }
+.attachments { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.upload-field { border: 1px dashed #b9c9dc; border-radius: 10px; padding: 20px; background: #fafcfe; }
+.upload-field p { font-size: 12px; }
+input[type=file][hidden] { display: none; }
+.file-picker { display: flex; align-items: center; gap: 12px; min-width: 0; margin-top: 8px; }
+.choose-file { flex-shrink: 0; background: #fff; color: #254f7f; border: 1px solid #bacbdf; border-radius: 6px; padding: 9px 12px; font-size: 12px; }
+.file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #53657b; }
+.confirmation { display: flex; gap: 10px; align-items: flex-start; margin-top: 24px; line-height: 1.5; font-weight: 400; }
+.confirmation input { width: 17px; height: 17px; margin: 2px 0 0; accent-color: #245a94; flex-shrink: 0; }
+.field-error { color: #b42318; font-size: 12px; line-height: 1.5; }
+.field-error:empty { display: none; }
+footer { display: flex; gap: 12px; border-top: 1px solid #e7ebf1; padding-top: 22px; margin-top: 26px; }
+button { cursor: pointer; border-radius: 8px; padding: 11px 22px; font-size: 14px; font-weight: 600; border: 1px solid #cbd5e1; background: #fff; color: #29425f; }
+.primary { background: #24558a; color: #fff; border-color: #24558a; }
+.primary:hover:not(:disabled) { background: #183f6b; }
+.secondary:hover:not(:disabled) { background: #f1f5fa; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+.notice { background: #eef4fb; padding: 14px 18px; border-radius: 10px; font-size: 14px; margin-bottom: 18px; line-height: 1.6; }
+.notice button { margin-left: 12px; padding: 6px 12px; }
+.error { background: #fff2f1; color: #9c2a20; }
+.success { background: #eaf7ef; color: #21623d; }
+@media (max-width: 640px) { .form-card { padding: 22px 18px; } .attachments, .course-summary { grid-template-columns: 1fr; } .course-summary { gap: 12px; } .amount-field { max-width: none; } }

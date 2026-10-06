@@ -128,7 +128,7 @@ class RepositoryQueryTests {
 
     private CourseApplication application(Employee employee) {
         EmployeeTrainingBalance balance = persist(new EmployeeTrainingBalance(employee, new BigDecimal("2000"), new BigDecimal("10"), designation));
-        return persist(new CourseApplication("Learn relevant skills", balance, batch));
+        return persist(new CourseApplication("Learn relevant skills", null, balance, batch));
     }
 
     private <T> T persist(T entity) {

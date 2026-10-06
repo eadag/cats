@@ -1,6 +1,7 @@
 package sg.edu.nus.iss.cats.service.impl;
 
 import java.math.BigDecimal;
+import sg.edu.nus.iss.cats.service.calculation.TrainingDayCalculator;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -25,12 +26,13 @@ public class CourseBatchServiceImpl implements CourseBatchService {
     private final CourseApplicationValidator validator;
     private final TrainingReservations reservations;
     private final TrainingTime time;
+    private final TrainingDayCalculator calculator;
 
     // 通过构造器接收并保存所需的 Repository 或辅助组件，供课程批次维护及关联申请取消使用；依赖由 Spring 注入。
     // Receive and retain the repositories or helpers needed for batch maintenance and associated application cancellation; Spring supplies these dependencies.
     public CourseBatchServiceImpl(CourseBatchRepository batches, CourseRepository courses,
             CourseApplicationRepository applications, ServiceAccess access, CourseApplicationValidator validator,
-            TrainingReservations reservations, TrainingTime time) {
+            TrainingReservations reservations, TrainingTime time, TrainingDayCalculator calculator) {
         this.batches = batches;
         this.courses = courses;
         this.applications = applications;
@@ -38,6 +40,14 @@ public class CourseBatchServiceImpl implements CourseBatchService {
         this.validator = validator;
         this.reservations = reservations;
         this.time = time;
+        this.calculator = calculator;
+    }
+
+    // 在服务事务中读取批次并计算天数，避免 Web 层触发延迟加载或重复编写日期规则。
+    // Read and calculate within the service transaction, avoiding lazy loading or duplicated date rules in the web layer.
+    @Override
+    public BigDecimal getTrainingDays(Long batchId) {
+        return calculator.trainingDays(getCourseBatchById(batchId));
     }
 
     // 登录后查询批次详情；所属课程已停用时，仅管理员可通过此方法查看。

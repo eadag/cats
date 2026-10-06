@@ -1,0 +1,76 @@
+import { TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { EmployeesComponent } from './employees.component';
+import { AdminEmployeeService } from '../../../services/admin-employee.service';
+import type { EmployeeDirectory, EmployeeRow } from '../../../models/admin-employee.model';
+
+// 测试数据仅用于验证筛选、分页和写入边界，不发送到真实数据库。
+// Fixtures verify filtering, pagination and write boundaries without reaching the live database.
+function row(id: number, active = true): EmployeeRow {
+  return { employee: { employeeId: id, username: 'user' + id, fullName: 'Employee ' + id, email: 'u' + id + '@example.com', jobTitle: 'Engineer', isActive: active,
+    reportingManagerId: null, designationId: 1, roles: [{ roleId: 's', roleName: 'STAFF' }], createdAt: '', updatedAt: '' }, balance: null, balanceFailed: false };
+}
+function directory(): EmployeeDirectory {
+  return { rows: [row(1), row(2, false), row(3)], designations: [{ designationId: 1, designationName: 'Professional', annualEntitledBudget: 2000, annualEntitledDays: 10 },
+    { designationId: 2, designationName: 'Administrative', annualEntitledBudget: 1000, annualEntitledDays: 5 }], roles: [{ roleId: 's', roleName: 'STAFF' }], currentId: 1 };
+}
+describe('Employees & Entitlement', function () {
+  let data: EmployeeDirectory;
+  let calls: number[];
+  let service: { load: ReturnType<typeof vi.fn>; initialize: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+  beforeEach(function () {
+    data = directory(); calls = [];
+    service = { load: vi.fn(function () { return of(data); }), initialize: vi.fn(function (id: number) { calls.push(id); return of({}); }), update: vi.fn(function () { return of({}); }) };
+    TestBed.configureTestingModule({ imports: [EmployeesComponent], providers: [{ provide: AdminEmployeeService, useValue: service }] });
+  });
+  it('shows only search, role, designation and status filters and filters inactive employees', async function () {
+    const fixture = TestBed.createComponent(EmployeesComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelectorAll('.filters select').length).toBe(3);
+    expect(root.querySelector('.filters')!.textContent).not.toContain('Allowance');
+    const component = fixture.componentInstance;
+    const status = root.querySelectorAll<HTMLSelectElement>('.filters select')[2]; status.value = 'inactive'; status.dispatchEvent(new Event('change'));
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(root.querySelectorAll('tbody tr').length).toBe(1); expect(root.querySelector('tbody')!.textContent).toContain('Employee 2');
+    component.statusFilter = ''; component.search = 'U3@EXAMPLE.COM'; component.filterChanged();
+    expect(component.filtered[0].employee.employeeId).toBe(3);
+  });
+  it('uses numbered pages and resets pagination after filtering', async function () {
+    data.rows = []; for (let i = 1; i <= 11; i++) data.rows.push(row(i));
+    const fixture = TestBed.createComponent(EmployeesComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelectorAll('tbody tr').length).toBe(5);
+    expect(root.textContent).not.toContain('Rows per page');
+    root.querySelector<HTMLButtonElement>('button[aria-label="Page 3"]')!.click(); fixture.detectChanges();
+    expect(root.querySelectorAll('tbody tr').length).toBe(1); expect(root.querySelector('tbody')!.textContent).toContain('Employee 11');
+    fixture.componentInstance.search = 'Employee 2'; fixture.componentInstance.filterChanged(); expect(fixture.componentInstance.page).toBe(1);
+  });
+  it('initialises only active training accounts with known missing balances and reports partial failure', async function () {
+    data.rows[2].balanceFailed = true;
+    data.rows.push(row(4)); data.rows.push(row(5));
+    data.rows[4].balance = { employeeId: 5, budgetDesignationId: 2, remainingBalance: 700, remainingDays: 3, createdAt: '', updatedAt: '' };
+    service.initialize.mockImplementation(function (id: number) { calls.push(id); return id === 4 ? throwError(function () { return new HttpErrorResponse({ status: 409, error: { message: 'Already exists' } }); }) : of({}); });
+    const fixture = TestBed.createComponent(EmployeesComponent); await fixture.componentInstance.load();
+    await fixture.componentInstance.initializeMissing();
+    expect(calls).toEqual([1, 4]); expect(fixture.componentInstance.notice()).toContain('1 of 2'); expect(fixture.componentInstance.error()).toContain('Employee 4: Already exists');
+  });
+  it('uses allocation designation for meters and never writes on opening View or Edit', async function () {
+    const item = data.rows[0]; item.balance = { employeeId: 1, budgetDesignationId: 2, remainingBalance: 700, remainingDays: 3, createdAt: '', updatedAt: '' };
+    const fixture = TestBed.createComponent(EmployeesComponent); const component = fixture.componentInstance; await component.load();
+    expect(component.percent(item, true)).toBe(60); expect(component.percent(item, false)).toBe(70);
+    component.open(item, false); component.open(item, true);
+    expect(service.update).not.toHaveBeenCalled(); expect(service.initialize).not.toHaveBeenCalled();
+    component.saveProfile(); await fixture.whenStable();
+    expect(service.update).toHaveBeenCalledWith(1, { fullName: 'Employee 1', email: 'u1@example.com', jobTitle: 'Engineer', designationId: 1 });
+  });
+  it('keeps failed reads distinct from missing balances and shows a disabled read-only form', async function () {
+    data.rows[0].balanceFailed = true;
+    const fixture = TestBed.createComponent(EmployeesComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Balance unavailable');
+    expect(fixture.componentInstance.missing.length).toBe(1);
+    fixture.componentInstance.open(data.rows[0], false); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('fieldset').disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).not.toContain('Save profile');
+  });
+});

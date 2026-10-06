@@ -1,0 +1,74 @@
+<main class="team-page" aria-labelledby="page-title">
+  @if (selectedMember()) { <button type="button" class="back" (click)="back()">← Back to Team Training</button> }
+  <header class="page-heading"><div><h1 id="page-title" #pageTitle tabindex="-1">{{ selectedMember() ? (detail()?.member?.fullName ?? selectedMember()!.fullName) : 'Team Training' }}</h1>
+    <p>{{ selectedMember() ? (detail()?.member?.designationName ?? selectedMember()!.designationName) : 'View training balances and course records for your direct reports.' }}</p></div>
+    @if (!selectedMember()) { <button type="button" class="view" [disabled]="loading()" (click)="load()">Refresh</button> }</header>
+  @if (!selectedMember()) {
+    @if (error()) { <p class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></p> }
+    <section class="list-card" aria-labelledby="employees-title" [attr.aria-busy]="loading()">
+      <header class="list-heading"><div><h2 id="employees-title">Team Members</h2><p>Reimbursements count payments made in {{ overview()?.year ?? 'the current year' }}. Balances show currently available allowance.</p></div>
+        <label><span class="sr-only">Search employee</span><input type="search" placeholder="Search employee…" [ngModel]="employeeSearch()" (ngModelChange)="employeeSearch.set($event); employeePage.set(1)" [disabled]="loading() || !!error()"></label></header>
+      <table class="members-table" aria-label="Team members"><thead><tr><th>Employee</th><th>Designation</th><th>Remaining Budget (SGD)</th><th>Remaining Days</th><th>Reimbursed This Year (SGD)</th><th>Action</th></tr></thead>
+        <tbody>
+          @if (loading()) { <tr><td class="empty" colspan="6">Loading team members…</td></tr> }
+          @else if (error()) { <tr><td class="empty" colspan="6">Team members could not be loaded. Use Try Again above.</td></tr> }
+          @else {
+            @for (member of visibleMembers; track member.employeeId) {
+              <tr><td class="name" [title]="member.fullName">{{ member.fullName }}</td><td [title]="member.designationName">{{ member.designationName }}</td>
+                <td>{{ member.remainingBudget === null ? 'Not allocated' : (member.remainingBudget | currency:'SGD':'symbol-narrow') }}</td>
+                <td>{{ member.remainingDays === null ? 'Not allocated' : member.remainingDays }}</td>
+                <td>{{ member.reimbursedThisYear | currency:'SGD':'symbol-narrow' }}</td>
+                <td><button type="button" class="view" [attr.aria-label]="'View training for ' + member.fullName" (click)="openMember(member)">Details</button></td></tr>
+            } @empty { <tr><td class="empty" colspan="6">{{ employeeSearch() ? 'No employees match your search.' : 'You have no direct reports yet.' }}</td></tr> }
+          }
+        </tbody>
+      </table>
+      <app-pagination label="Team members" [totalItems]="filteredMembers.length" [pageSize]="pageSize" [page]="currentEmployeePage" [disabled]="loading() || !!error()" (pageChange)="employeePage.set($event)" />
+    </section>
+  } @else {
+    @if (detailError()) { <p class="message error" role="alert">{{ detailError() }} <app-retry-button (retry)="loadDetail()" /></p> }
+    <section class="summary" aria-label="Employee training summary">
+      <article><p>Remaining Budget</p><strong>{{ detail() ? (detail()!.member.remainingBudget === null ? 'Not allocated' : (detail()!.member.remainingBudget | currency:'SGD':'code')) : '—' }}</strong></article>
+      <article><p>Remaining Days</p><strong>{{ detail() ? (detail()!.member.remainingDays === null ? 'Not allocated' : detail()!.member.remainingDays) : '—' }}</strong></article>
+      <article><p>Reimbursed This Year{{ detail() ? ' · ' + detail()!.year : '' }}</p><strong>{{ detail() ? (detail()!.member.reimbursedThisYear | currency:'SGD':'code') : '—' }}</strong></article>
+    </section>
+    <section class="list-card" aria-labelledby="records-title" [attr.aria-busy]="detailLoading()">
+      <header class="list-heading"><div><h2 id="records-title">Training Records</h2><p>Approved and completed courses. Select a course to view its details and feedback.</p></div>
+        <div class="filters"><label><span class="sr-only">Search course</span><input type="search" placeholder="Search course…" [ngModel]="courseSearch()" (ngModelChange)="courseSearch.set($event); coursePage.set(1)" [disabled]="detailLoading() || !!detailError()"></label>
+          <label><span class="sr-only">Filter training status</span><select [ngModel]="courseStatus()" (ngModelChange)="courseStatus.set($event); coursePage.set(1)" [disabled]="detailLoading() || !!detailError()"><option value="">All Statuses</option><option value="APPROVED">Approved</option><option value="COMPLETED">Completed</option></select></label></div></header>
+      <table class="records-table" aria-label="Employee training records"><thead><tr><th>Course</th><th>Start Date</th><th>Training Days</th><th>Course Fee (SGD)</th><th>Status</th></tr></thead>
+        <tbody>
+          @if (detailLoading()) { <tr><td class="empty" colspan="5">Loading training records…</td></tr> }
+          @else if (detailError()) { <tr><td class="empty" colspan="5">Training records could not be loaded. Use Try Again above.</td></tr> }
+          @else {
+            @for (record of visibleRecords; track record.applicationId) {
+              <tr><td><button type="button" class="course-link" [title]="record.courseName" [attr.aria-label]="'View details for ' + record.courseName" (click)="openCourse(record)">{{ record.courseName }}</button></td>
+                <td>{{ record.startDate | date:'dd MMM yyyy' }}</td><td>{{ record.trainingDays }}</td><td>{{ record.courseFee | currency:'SGD':'symbol-narrow' }}</td>
+                <td><span class="badge" [class.completed]="record.status === 'COMPLETED'">{{ label(record.status) }}</span></td></tr>
+            } @empty { <tr><td class="empty" colspan="5">{{ courseSearch() || courseStatus() ? 'No courses match your filters.' : 'This employee has no approved or completed training yet.' }}</td></tr> }
+          }
+        </tbody>
+      </table>
+      <app-pagination label="Training records" [totalItems]="filteredRecords.length" [pageSize]="pageSize" [page]="currentCoursePage" [disabled]="detailLoading() || !!detailError()" (pageChange)="coursePage.set($event)" />
+    </section>
+  }
+</main>
+<dialog #courseDialog (cancel)="onCancel($event)" aria-labelledby="course-title">
+  @if (selectedCourse(); as course) {
+    <header class="dialog-heading"><h2 id="course-title">Training Details</h2><button type="button" class="close" aria-label="Close training details" (click)="closeCourse()">×</button></header>
+    <dl class="details-grid">
+      <div><dt>Employee</dt><dd>{{ detail()?.member?.fullName }}</dd></div><div><dt>Course</dt><dd>{{ course.courseName }}</dd></div>
+      <div><dt>Domain</dt><dd>{{ label(course.domainName) }}</dd></div><div><dt>Category</dt><dd>{{ label(course.categoryName) }}</dd></div>
+      <div class="wide"><dt>Training Provider</dt><dd>{{ course.providerName }}</dd></div>
+      <div><dt>Start Date</dt><dd>{{ course.startDate | date:'dd MMM yyyy' }}</dd></div><div><dt>End Date</dt><dd>{{ course.endDate | date:'dd MMM yyyy' }}</dd></div>
+      <div><dt>Start Time</dt><dd>{{ course.startTime.slice(0, 5) }}</dd></div><div><dt>Training Days</dt><dd>{{ course.trainingDays }}</dd></div>
+      <div><dt>Course Fee</dt><dd>{{ course.courseFee | currency:'SGD':'code' }}</dd></div><div><dt>Status</dt><dd>{{ label(course.status) }}</dd></div>
+      <div class="wide"><dt>Justification</dt><dd>{{ course.justification }}</dd></div><div class="wide"><dt>Work Dissemination</dt><dd>{{ course.dissemination || 'Not provided' }}</dd></div>
+      @if (course.status === 'COMPLETED') {
+        <div class="wide"><dt>Training Feedback</dt><dd>{{ course.experienceComments || 'Not provided' }}</dd></div>
+        <div><dt>Completed On</dt><dd>{{ course.completedAt ? (course.completedAt | date:'dd MMM yyyy, HH:mm') : 'Not recorded' }}</dd></div>
+      }
+    </dl>
+    <footer><button type="button" class="view" (click)="closeCourse()">Close</button></footer>
+  }
+</dialog>

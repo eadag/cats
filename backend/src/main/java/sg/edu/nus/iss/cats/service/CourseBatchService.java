@@ -7,6 +7,10 @@ import java.util.List;
 import sg.edu.nus.iss.cats.entity.CourseBatch;
 
 public interface CourseBatchService {
+    // 在事务内复用培训天数规则，返回排除周末和公共假期后的实际天数。
+    // Reuse training-day rules within a transaction, excluding weekends and public holidays.
+    BigDecimal getTrainingDays(Long batchId);
+
     // 登录后查询批次详情；所属课程已停用时，仅管理员可通过此方法查看。
     // Return batch details to an authenticated user; only admins may use this method for an inactive parent course.
     CourseBatch getCourseBatchById(Long batchId);

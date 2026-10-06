@@ -1,0 +1,10 @@
+// 编号分页与列表卡片对齐，窄屏允许控件换行而不产生横向滚动。
+// Align numbered pagination with list cards and wrap controls on narrow screens without horizontal scrolling.
+nav, .pages { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+nav { justify-content: space-between; padding: 12px 18px; border-top: 1px solid #e2e8f0; }
+.range { color: #64748b; font-size: 12px; }
+button { min-width: 30px; height: 30px; border: 1px solid #dbe3ef; border-radius: 6px; background: white; color: #334155; font: inherit; font-size: 12px; cursor: pointer; }
+button.active { background: #234f87; color: white; border-color: #234f87; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.pages span { color: #64748b; }

@@ -14,11 +14,41 @@ import sg.edu.nus.iss.cats.enums.ClaimStatus;
 import sg.edu.nus.iss.cats.enums.CourseBatchStatus;
 
 class DomainStateTransitionTests {
+    // 即使不经过 DTO，实体也拒绝超长交接内容，并保持原状态和理由不变。
+    // Reject oversized coverage even without a DTO, preserving the entity's state and justification.
+    @Test
+    void disseminationValidationProtectsEntityState() {
+        CourseApplication application = DomainFixtures.application();
+        assertThrows(IllegalArgumentException.class, new org.junit.jupiter.api.function.Executable() {
+            // 直接调用实体更新，验证失败不会留下部分修改。
+            // Call the entity directly to verify that failure leaves no partial changes.
+            @Override
+            public void execute() {
+                application.updateDetails("Changed reason", "x".repeat(1001));
+            }
+        });
+        assertEquals("Improve job skills", application.getJustification());
+        assertNull(application.getDissemination());
+        assertEquals(ApplicationStatus.APPLIED, application.getApplicationStatus());
+        assertThrows(IllegalArgumentException.class, new org.junit.jupiter.api.function.Executable() {
+            // 创建实体同样遵守长度上限，服务层不能绕过此规则。
+            // Construction enforces the same limit so service callers cannot bypass it.
+            @Override
+            public void execute() {
+                new CourseApplication("Learn Java", "x".repeat(1001), application.getTrainingBalance(), application.getCourseBatch());
+            }
+        });
+        application.updateDetails("Updated reason", "Alex covers calls");
+        assertEquals("Alex covers calls", application.getDissemination());
+        application.updateDetails("Updated reason", null);
+        assertNull(application.getDissemination());
+    }
+
     @ParameterizedTest
     @EnumSource(value = ApplicationStatus.class, names = {"APPLIED", "UPDATED", "APPROVED"})
     void applicationsCanBeCancelledBeforeOrAfterApproval(ApplicationStatus initial) {
         CourseApplication application = DomainFixtures.application();
-        if (initial == ApplicationStatus.UPDATED) application.updateDetails("Updated reason");
+        if (initial == ApplicationStatus.UPDATED) application.updateDetails("Updated reason", null);
         if (initial == ApplicationStatus.APPROVED) application.approve(DomainFixtures.employee(), "Approved");
         Employee reviewer = application.getReviewedBy();
         LocalDateTime reviewedAt = application.getReviewAt();
@@ -36,14 +66,14 @@ class DomainStateTransitionTests {
         Employee reviewer = DomainFixtures.employee();
         assertThrows(IllegalArgumentException.class, () -> application.reject(reviewer, " "));
         assertThrows(IllegalArgumentException.class, () -> application.approve(null, "Approved"));
-        assertThrows(IllegalArgumentException.class, () -> application.updateDetails("x".repeat(256)));
+        assertThrows(IllegalArgumentException.class, () -> application.updateDetails("x".repeat(256), null));
         assertEquals(ApplicationStatus.APPLIED, application.getApplicationStatus());
         assertEquals("Improve job skills", application.getJustification());
         assertNull(application.getReviewedBy());
         assertNull(application.getReviewAt());
         application.approve(reviewer, "Manager comment");
         LocalDateTime reviewedAt = application.getReviewAt();
-        assertThrows(IllegalStateException.class, () -> application.updateDetails("Too late"));
+        assertThrows(IllegalStateException.class, () -> application.updateDetails("Too late", null));
         application.complete("Shared what I learned");
         assertEquals(ApplicationStatus.COMPLETED, application.getApplicationStatus());
         assertSame(reviewer, application.getReviewedBy());

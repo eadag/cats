@@ -1,6 +1,7 @@
 package sg.edu.nus.iss.cats.service.support;
 
 import java.util.Locale;
+import sg.edu.nus.iss.cats.exception.AuthenticationRequiredException;
 import org.springframework.stereotype.Component;
 import sg.edu.nus.iss.cats.entity.Employee;
 import sg.edu.nus.iss.cats.entity.Role;
@@ -26,6 +27,9 @@ public class ServiceAccess {
         Long id = currentEmployee.getCurrentEmployeeId();
         ServiceChecks.id(id, "Current employee ID");
         Employee actor = ServiceChecks.found(employees.findById(id), "Current employee");
+        // 每次受保护操作重新检查停用状态，旧登录会话也不能继续使用。
+        // Recheck activation on each protected operation so existing sessions cannot retain access.
+        if (!actor.getIsActive()) throw new AuthenticationRequiredException();
         if (!isModeAllowed(actor, getCurrentLoginMode())) {
             throw new SecurityException("The current login entrance is no longer available to this account");
         }
@@ -50,6 +54,7 @@ public class ServiceAccess {
     // Staff 入口接受 Staff 或 Manager；Admin 入口只接受具有 Admin 角色的员工。
     // The Staff entrance accepts Staff or Manager roles; the Admin entrance requires the Admin role.
     public boolean isModeAllowed(Employee employee, LoginMode loginMode) {
+        if (!employee.getIsActive()) return false;
         if (loginMode == LoginMode.STAFF) {
             return hasRole(employee, "STAFF") || hasRole(employee, "MANAGER");
         }

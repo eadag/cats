@@ -43,6 +43,6 @@ final class DomainFixtures {
     }
 
     static CourseApplication application() {
-        return new CourseApplication("Improve job skills", balance("1000", "10"), batch());
+        return new CourseApplication("Improve job skills", null, balance("1000", "10"), batch());
     }
 }

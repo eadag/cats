@@ -1,0 +1,59 @@
+<section class="claims-page">
+  <header class="page-heading"><div><h1>My Claims</h1><p>Track your reimbursement requests and past claims.</p></div><button type="button" (click)="load()" [disabled]="loading() || busy()">Refresh</button></header>
+  @if (success()) { <p class="message success" role="status">{{ success() }}</p> }
+  @if (error()) { <p class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></p> }
+  @if (loading()) { <p class="message" role="status">Loading your claims…</p> }
+  @for (section of sections; track section.id) {
+      <section class="list-card" [attr.aria-labelledby]="section.id + '-heading'" [attr.aria-busy]="loading()">
+        <header class="list-heading"><div><h2 [id]="section.id + '-heading'">{{ section.title }} <span class="count">{{ loading() || error() ? '—' : filtered(section.id).length }}</span></h2><p>{{ section.description }}</p></div>
+          <div class="filters"><label><span class="sr-only">Search {{ section.title }}</span><input type="search" [disabled]="loading() || !!error()" placeholder="Search course or claim ID" [ngModel]="search[section.id]()" (ngModelChange)="search[section.id].set($event); pages[section.id].set(1)"></label>
+            @if (section.id === 'history') { <label><span class="sr-only">History status</span><select [disabled]="loading() || !!error()" [ngModel]="historyStatus()" (ngModelChange)="historyStatus.set($event); pages.history.set(1)"><option value="">All statuses</option><option value="APPROVED">Approved</option><option value="REIMBURSED">Reimbursed</option><option value="REJECTED">Rejected</option><option value="WITHDRAWN">Withdrawn</option></select></label> }
+          </div>
+        </header>
+        <table [class.history-table]="section.id === 'history'" [attr.aria-label]="section.title">
+          <thead><tr><th scope="col">Claim ID</th><th scope="col">Course</th><th scope="col">Claim amount</th><th scope="col">Submitted on</th><th scope="col">Status</th>
+            @if (section.id === 'pending') { <th scope="col">Actions</th> }
+            @else { <th scope="col">Reimbursed on</th><th scope="col">Review comment</th> }
+          </tr></thead>
+          <tbody>
+            @if (loading()) {
+              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 7">Loading {{ section.title.toLowerCase() }}…</td></tr>
+            } @else if (error()) {
+              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 7">{{ section.title }} could not be loaded. Use Refresh to try again.</td></tr>
+            } @else {
+            @for (item of visible(section.id); track item.claimId) {
+              <tr><td>#{{ item.claimId }}</td><td class="course-name" [title]="item.courseName">{{ item.courseName }}</td><td [title]="item.claimAmount | currency:'SGD':'code'">{{ item.claimAmount | currency:'SGD':'code' }}</td><td [title]="item.submittedAt | date:'dd MMM yyyy, HH:mm'">{{ item.submittedAt | date:'dd MMM yyyy' }}</td><td><span class="status" [class]="'status ' + item.status.toLowerCase()">{{ label(item.status) }}</span></td>
+                @if (section.id === 'pending') { <td class="actions"><button type="button" class="edit" (click)="open(item, 'edit')" [attr.aria-label]="'Edit claim ' + item.claimId">Edit</button><button type="button" class="withdraw" (click)="open(item, 'withdraw')" [attr.aria-label]="'Withdraw claim ' + item.claimId">Withdraw</button></td> }
+                @else { <td>{{ item.reimbursedAt ? (item.reimbursedAt | date:'dd MMM yyyy') : '—' }}</td><td [title]="item.reviewComment || 'No review comment'">{{ item.reviewComment || '—' }}</td> }
+              </tr>
+            } @empty { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 7">{{ search[section.id]() || (section.id === 'history' && historyStatus()) ? 'No matching claims.' : section.id === 'pending' ? 'You have no claims awaiting approval.' : 'No claim history yet.' }}</td></tr> }
+            }
+          </tbody>
+        </table>
+        <app-pagination [label]="section.title" [pageSize]="pageSize" [page]="currentPage(section.id)" [disabled]="loading() || !!error()" [totalItems]="loading() || error() ? 0 : filtered(section.id).length" (pageChange)="pages[section.id].set($event)" />
+      </section>
+  }
+</section>
+<dialog #editor (cancel)="onCancel($event)" aria-labelledby="claim-dialog-title">
+  @if (selected(); as item) {
+    <header class="dialog-heading"><div><h2 id="claim-dialog-title">{{ mode() === 'edit' ? 'Edit Claim' : 'Withdraw Claim' }} #{{ item.claimId }}</h2><p>{{ item.courseName }}</p></div><button type="button" class="close" (click)="close()" [disabled]="busy()" aria-label="Close">×</button></header>
+    @if (actionError()) { <p class="message error" role="alert">{{ actionError() }}</p> }
+    @if (mode() === 'edit') {
+      <form (ngSubmit)="save()" novalidate>
+        <fieldset [disabled]="busy() || conflict() || evidenceLoading() || !!evidenceError()">
+          <label for="edit-claim-amount">Claim amount (SGD) *</label><input id="edit-claim-amount" type="text" inputmode="decimal" name="amount" maxlength="11" [(ngModel)]="amount" required>
+          <p class="help">Course fee: {{ item.courseFee !== null ? (item.courseFee | currency:'SGD':'code') : 'Unavailable' }}. The claim amount cannot exceed this fee.</p>
+          <h3>Supporting documents</h3><p class="help">Choose a new file only to replace an existing attachment. PDF, PNG or JPEG · up to 10 MB per file.</p>
+          <div class="upload"><label id="receipt-label" for="choose-receipt">Receipt</label><p class="current-file" [title]="currentFile('receipt')">Current: {{ currentFile('receipt') }}</p><input #receiptInput type="file" hidden accept=".pdf,.png,.jpg,.jpeg" (change)="chooseFile('receipt', $event)"><div class="file-picker"><button id="choose-receipt" type="button" (click)="receiptInput.click()" aria-labelledby="receipt-label choose-receipt">Choose file</button><span aria-live="polite" [title]="receipt?.name || 'Keep current file'">{{ receipt?.name || 'Keep current file' }}</span></div></div>
+          <div class="upload"><label id="certificate-label" for="choose-certificate">Completion certificate</label><p class="current-file" [title]="currentFile('certificate')">Current: {{ currentFile('certificate') }}</p><input #certificateInput type="file" hidden accept=".pdf,.png,.jpg,.jpeg" (change)="chooseFile('certificate', $event)"><div class="file-picker"><button id="choose-certificate" type="button" (click)="certificateInput.click()" aria-labelledby="certificate-label choose-certificate">Choose file</button><span aria-live="polite" [title]="certificate?.name || 'Keep current file'">{{ certificate?.name || 'Keep current file' }}</span></div></div>
+        </fieldset>
+        @if (evidenceLoading()) { <p role="status">Loading current attachments…</p> }
+        @if (evidenceError()) { <p class="message error" role="alert">{{ evidenceError() }} <app-retry-button (retry)="loadEvidence()" /></p> }
+        <footer><button type="button" (click)="close()" [disabled]="busy()">Cancel</button><button class="primary" type="submit" [disabled]="busy() || conflict() || evidenceLoading() || !!evidenceError()">{{ busy() ? 'Saving…' : 'Save Changes' }}</button></footer>
+      </form>
+    } @else {
+      <p class="withdraw-note">Withdraw this claim for <strong>{{ item.claimAmount | currency:'SGD':'code' }}</strong>?</p><p>The record and its attachments will remain in Claim History. You can submit a new claim for this course later. Your training balance will not change.</p>
+      <footer><button type="button" (click)="close()" [disabled]="busy()">Keep Claim</button><button class="danger" type="button" (click)="withdraw()" [disabled]="busy() || conflict()">{{ busy() ? 'Withdrawing…' : 'Withdraw Claim' }}</button></footer>
+    }
+  }
+</dialog>

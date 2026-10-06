@@ -116,22 +116,27 @@ class DomainPersistenceTests {
         entityManager.flush();
         Integer previousVersion = application.getVersion();
         LocalDateTime submittedAt = application.getSubmittedAt();
-        application.updateDetails("More specific justification");
+        application.updateDetails("More specific justification", null);
         entityManager.flush();
         assertEquals(previousVersion + 1, application.getVersion());
         assertEquals(submittedAt, application.getSubmittedAt());
         assertFalse(application.getUpdatedAt().isBefore(submittedAt));
     }
 
+    // 撤回历史和重新提交可关联同一申请，并保留不同记录及状态。
+    // Withdrawn history and resubmissions share an application while retaining distinct records and states.
     @Test
-    void databaseRejectsASecondClaimForTheSameApplication() {
+    void databaseRetainsWithdrawnClaimWhenAnotherIsSubmitted() {
         CourseApplication application = persistApplication();
-        entityManager.persist(new CourseFeeClaim(new BigDecimal("10"), application));
-        entityManager.flush();
-        assertThrows(PersistenceException.class, () -> {
-            entityManager.persist(new CourseFeeClaim(new BigDecimal("20"), application));
-            entityManager.flush();
-        });
+        CourseFeeClaim old = new CourseFeeClaim(new BigDecimal("10"), application);
+        entityManager.persist(old); entityManager.flush();
+        int version = old.getVersion(); old.withdraw(); entityManager.flush();
+        assertEquals(version + 1, old.getVersion());
+        CourseFeeClaim replacement = new CourseFeeClaim(new BigDecimal("20"), application);
+        entityManager.persist(replacement); entityManager.flush(); entityManager.clear();
+        assertEquals(ClaimStatus.WITHDRAWN, entityManager.find(CourseFeeClaim.class, old.getClaimId()).getStatus());
+        assertEquals(ClaimStatus.SUBMITTED, entityManager.find(CourseFeeClaim.class, replacement.getClaimId()).getStatus());
+        assertNotEquals(old.getClaimId(), replacement.getClaimId());
     }
 
     private CourseApplication persistApplication() {
@@ -157,7 +162,7 @@ class DomainPersistenceTests {
         CourseBatch batch = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 2),
                 new BigDecimal("1.50"), new BigDecimal("100"), LocalTime.of(9, 0));
         entityManager.persist(batch);
-        CourseApplication application = new CourseApplication("Learn relevant skills", balance, batch);
+        CourseApplication application = new CourseApplication("Learn relevant skills", null, balance, batch);
         entityManager.persist(application);
         return application;
     }

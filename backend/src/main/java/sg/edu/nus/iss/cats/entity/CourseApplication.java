@@ -24,6 +24,11 @@ public class CourseApplication {
     @Column (name = "justification", nullable = false, length = 255)
     private String justification;
 
+    // 培训期间的工作交接安排为选填，留空时保存为 NULL。
+    // Work coverage during training is optional; blank input is stored as NULL.
+    @Column(name = "dissemination", nullable = true, length = 1000)
+    private String dissemination;
+
     @Enumerated (jakarta.persistence.EnumType.STRING)
     @Column (name = "application_status", nullable = false, length = 50)
     private ApplicationStatus applicationStatus;
@@ -77,7 +82,7 @@ public class CourseApplication {
     protected CourseApplication() {
         // Default constructor for JPA
     }
-    public CourseApplication(String justification, EmployeeTrainingBalance trainingBalance, CourseBatch courseBatch) {
+    public CourseApplication(String justification, String dissemination, EmployeeTrainingBalance trainingBalance, CourseBatch courseBatch) {
         if(justification == null || justification.isBlank()){
             throw new IllegalArgumentException("Justification cannot be blank");
         }
@@ -90,6 +95,7 @@ public class CourseApplication {
         if(courseBatch == null){
             throw new IllegalArgumentException("Course batch cannot be null");
         }
+        this.dissemination = validateDissemination(dissemination);
         this.justification = justification;
         this.trainingBalance = trainingBalance;
         this.courseBatch = courseBatch;
@@ -134,10 +140,33 @@ public class CourseApplication {
     public String getJustification() {
         return justification;
     }
+    // 返回选填的工作交接内容；未填写时返回 null。
+    // Return optional work coverage details, or null when not supplied.
+    public String getDissemination() {
+        return dissemination;
+    }
+
+    // 校验长度并统一空白输入，供创建和修改申请复用。
+    // Check length and normalize blank input for both creation and updates.
+    private static String validateDissemination(String dissemination) {
+        if (dissemination == null) {
+            return null;
+        }
+        if (dissemination.length() > 1000) {
+            throw new IllegalArgumentException("Dissemination cannot exceed 1000 characters");
+        }
+        if (dissemination.isBlank()) {
+            return null;
+        }
+        return dissemination.strip();
+    }
+
     public boolean isPendingReview() {// Check if the application status is either APPLIED or UPDATED
         return applicationStatus == ApplicationStatus.APPLIED || applicationStatus == ApplicationStatus.UPDATED;
     }
-    public void updateDetails(String justification){// Update the justification and set the application status to UPDATED
+    // 同时更新待审批申请的理由和交接安排；空白或 null 会清除原交接内容。
+    // Update pending application details; blank or null clears existing work coverage.
+    public void updateDetails(String justification, String dissemination){
         if(!isPendingReview()){
             throw new IllegalStateException("Only pending application can be updated");
 
@@ -150,7 +179,11 @@ public class CourseApplication {
         if(justification.length() > 255){
             throw new IllegalArgumentException("Justification cannot exceed 255 characters");
         }
+        // 所有校验通过后才修改对象，避免只更新部分字段。
+        // Mutate the object only after all checks pass to avoid partial updates.
+        String checkedDissemination = validateDissemination(dissemination);
         this.justification = justification;
+        this.dissemination = checkedDissemination;
         this.applicationStatus = ApplicationStatus.UPDATED;
     }
 
@@ -208,16 +241,16 @@ public class CourseApplication {
         this.applicationStatus = ApplicationStatus.CANCELLED;
     }
 
-    public void complete(String comment){// Record completion without overwriting the approval record.
+    // 必填培训反馈通过校验后才标记完成，同时保留原审批记录。
+    // Mark completion only after validating required training feedback, retaining the original review record.
+    public void complete(String comment){
         if(applicationStatus != ApplicationStatus.APPROVED){
             throw new IllegalStateException("Only approved application can be completed");
         }
 
-        if(comment != null && comment.length() > 255){
-            throw new IllegalArgumentException("Comment cannot exceed 255 characters");
-        }
+        String feedback = DomainChecks.requiredText(comment, "Training feedback", 255);
         this.applicationStatus = ApplicationStatus.COMPLETED;
-        this.experienceComment = comment;
+        this.experienceComment = feedback;
         this.completedAt = LocalDateTime.now();
     }
 

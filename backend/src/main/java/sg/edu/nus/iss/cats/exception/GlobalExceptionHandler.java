@@ -67,6 +67,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // Return 401 when there is no valid login session so Angular can request sign-in.
     @ExceptionHandler(AuthenticationRequiredException.class)
     public ResponseEntity<Object> handleAuthenticationRequired(AuthenticationRequiredException error, WebRequest request) {
+        // 停用或失效的身份返回 401，并销毁本次请求携带的旧会话。
+        // Return 401 for inactive or invalid identities and invalidate the session supplied by this request.
+        if (request instanceof ServletWebRequest servletRequest) {
+            jakarta.servlet.http.HttpSession session = servletRequest.getRequest().getSession(false);
+            if (session != null) {
+                try { session.invalidate(); }
+                catch (IllegalStateException ignored) {
+                    // 另一请求已经退出该会话，无需重复处理。
+                    // Another request already invalidated the session; no further action is needed.
+                }
+            }
+        }
         return respond(HttpStatus.UNAUTHORIZED, error.getMessage(), request);
     }
 

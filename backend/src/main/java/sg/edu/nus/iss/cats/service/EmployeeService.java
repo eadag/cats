@@ -37,4 +37,8 @@ public interface EmployeeService {
     // 管理员移除员工角色；不能移除最后一个角色、有直属员工的经理角色，或当前管理员自己的 ADMIN 角色。
     // Let an admin remove a role, except the employee's last role, a manager role with direct reports or the caller's own ADMIN role.
     void removeRole(Long employeeId, String roleId);
+
+    // 管理员停用员工账号，保留角色、余额和全部历史记录。
+    // Let an admin deactivate an account while retaining roles, balances and all history.
+    void deactivateEmployee(Long employeeId);
 }

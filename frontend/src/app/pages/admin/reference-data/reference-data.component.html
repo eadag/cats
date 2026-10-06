@@ -1,0 +1,253 @@
+<section class="admin-page">
+  <header>
+    <div>
+      <h1>{{ config.title }}</h1>
+      <p>{{ config.description }}</p>
+    </div>
+    <button class="primary" [disabled]="loading() || busy() || !loaded()" (click)="edit()">
+      + Add {{ config.singular }}
+    </button>
+  </header>
+  @if (error()) {
+    <div class="notice error" role="alert">
+      {{ error() }} <button [disabled]="busy() || loading()" (click)="load()">Refresh</button>
+    </div>
+  }
+  @if (notice()) {
+    <div class="notice success" role="status">{{ notice() }}</div>
+  }
+  @if (kind === 'designations') {
+    <p class="notice">
+      Changes apply to balances created after the change. Existing employee balances are not reset.
+    </p>
+  }
+  @if (loading()) {
+    <p class="empty" role="status">Loading records…</p>
+  }
+  @if (pending(); as request) {
+    <section class="notice" role="alertdialog" aria-labelledby="confirm-reference">
+      <h3 id="confirm-reference">Confirm {{ request.action }}?</h3>
+      <p>
+        {{
+          request.action === 'delete'
+            ? 'This permanently deletes the selected holiday. The server will reject changes affecting protected training records.'
+            : request.action === 'initialize'
+              ? 'Add missing fixed categories. Existing category records will remain unchanged.'
+              : 'Update the selected record’s availability. Existing historical records will be retained.'
+        }}
+      </p>
+      <div class="actions">
+        <button [disabled]="busy()" (click)="pending.set(null)">Cancel</button
+        ><button class="primary" [disabled]="busy()" (click)="confirm()">Confirm</button>
+      </div>
+    </section>
+  }
+  @if (editing()) {
+    <section class="panel editor">
+      <h2>{{ editId == null ? 'Add' : 'Edit' }} {{ config.singular }}</h2>
+      <form #formRef="ngForm" (ngSubmit)="save()">
+        <fieldset class="form-grid" [disabled]="busy() || loading()">
+          @for (field of config.fields; track field.key) {
+            <label
+              >{{ field.label }} *
+              @if (field.type === 'select') {
+                <select [name]="field.key" [(ngModel)]="form[field.key]" required>
+                  <option value="" disabled>Select an option</option>
+                  @for (option of field.options; track option) {
+                    <option [value]="option">{{ display(option) }}</option>
+                  }
+                </select>
+              } @else if (field.type === 'date') {
+                <app-english-date-input
+                  [label]="field.label"
+                  [name]="field.key"
+                  [(ngModel)]="form[field.key]"
+                  required
+                  [disabled]="busy() || loading()"
+                />
+              } @else {
+                <input
+                  [name]="field.key"
+                  [type]="field.type"
+                  [(ngModel)]="form[field.key]"
+                  required
+                  [email]="field.type === 'email'"
+                  [min]="field.min ?? null"
+                  [max]="field.max ?? null"
+                  [step]="field.step ?? 'any'"
+                  maxlength="255"
+                />
+              }
+            </label>
+          }
+        </fieldset>
+        <div class="actions">
+          <button type="button" [disabled]="busy()" (click)="editing.set(false)">Cancel</button
+          ><button class="primary" [disabled]="formRef.invalid || busy() || loading()">
+            Save {{ config.singular }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+  @if (loaded()) {
+    @if (kind === 'domains') {
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>Course Categories (fixed)</h2>
+          <button
+            [disabled]="busy() || loading() || categories().length === 3"
+            (click)="pending.set({ item: {}, action: 'initialize' })"
+          >
+            Initialise missing categories
+          </button>
+        </div>
+        <table aria-label="Fixed course categories">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Code</th>
+              <th>Half-day allowed</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of categories(); track item['categoryId']) {
+              <tr>
+                <td>{{ display(item['categoryName']) }}</td>
+                <td>{{ item['categoryCode'] }}</td>
+                <td>{{ item['categoryName'] === 'INTERNAL' ? 'Yes' : 'No' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="empty">
+                  No categories configured. Initialise the three fixed categories to create courses.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+    <section class="panel">
+      <div class="panel-heading">
+        <h2>{{ kind === 'domains' ? 'Course Domains' : config.title }}</h2>
+        @if (kind === 'holidays') {
+          <div class="tabs">
+            <button [class.active]="!calendar" (click)="calendar = false">Table</button
+            ><button [class.active]="calendar" (click)="calendar = true">Calendar</button>
+          </div>
+        }
+      </div>
+      <div class="filters">
+        <label class="search"
+          >Search<input
+            type="search"
+            placeholder="Search records"
+            [(ngModel)]="search"
+            (ngModelChange)="filterChanged()"
+        /></label>
+        @if (config.status) {
+          <label
+            >Status<select [(ngModel)]="status" (ngModelChange)="filterChanged()">
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select></label
+          >
+        }
+        @if (kind === 'holidays') {
+          <label
+            >Year<select [(ngModel)]="yearFilter" (ngModelChange)="filterChanged()">
+              <option value="">All years</option>
+              @for (year of years; track year) {
+                <option [value]="year">{{ year }}</option>
+              }
+            </select></label
+          >
+        }
+      </div>
+      @if (calendar && kind === 'holidays') {
+        <app-admin-month [events]="holidayEvents" />
+      } @else {
+        <table [attr.aria-label]="config.title">
+          <thead>
+            <tr>
+              @for (field of config.fields; track field.key) {
+                <th>{{ field.label }}</th>
+              }
+              @if (kind !== 'holidays') {
+                <th>{{ kind === 'designations' ? 'Employees' : 'Courses' }}</th>
+              }
+              @if (config.status) {
+                <th>Status</th>
+              }
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of visible; track row[config.id]) {
+              <tr>
+                @for (field of config.fields; track field.key) {
+                  <td [title]="value(row, field.key)">{{ value(row, field.key) }}</td>
+                }
+                @if (kind !== 'holidays') {
+                  <td>{{ count(row) }}</td>
+                }
+                @if (config.status) {
+                  <td>
+                    <span class="badge" [attr.data-status]="row['active']">{{
+                      row['active'] ? 'Active' : 'Inactive'
+                    }}</span>
+                  </td>
+                }
+                <td class="row-actions">
+                  <button class="link" [disabled]="busy() || loading()" (click)="edit(row)">
+                    Edit
+                  </button>
+                  @if (config.status) {
+                    <button
+                      class="link"
+                      [disabled]="busy() || loading()"
+                      (click)="
+                        pending.set({
+                          item: row,
+                          action: row['active'] ? 'deactivate' : 'activate',
+                        })
+                      "
+                    >
+                      {{ row['active'] ? 'Deactivate' : 'Activate' }}
+                    </button>
+                  }
+                  @if (kind === 'holidays') {
+                    <button
+                      class="link danger"
+                      [disabled]="busy() || loading()"
+                      (click)="pending.set({ item: row, action: 'delete' })"
+                    >
+                      Delete
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="config.fields.length + 3" class="empty">
+                  No records match your filters.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <app-pagination
+          [totalItems]="filtered.length"
+          [page]="page"
+          [pageSize]="pageSize"
+          [label]="config.title"
+          [disabled]="busy() || loading()"
+          (pageChange)="page = $event"
+        />
+      }
+    </section>
+  }
+  <footer>© {{ year }} Institute of Systems Science · CATS</footer>
+</section>

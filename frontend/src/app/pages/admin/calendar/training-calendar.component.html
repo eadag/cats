@@ -1,0 +1,44 @@
+<section class="admin-page">
+  <header>
+    <div>
+      <h1>Training Calendar</h1>
+      <p>Approved and completed training across the organisation, with public holidays.</p>
+    </div>
+    <button [disabled]="loading()" (click)="load()">Refresh</button>
+  </header>
+  @if (error()) {
+    <div class="notice error" role="alert">{{ error() }}</div>
+  }
+  @if (loading()) {
+    <p class="empty" role="status">Loading calendar…</p>
+  }
+  @if (data(); as records) {
+    <section class="panel">
+      <div class="filters">
+        <label
+          >Team<select [(ngModel)]="managerId">
+            <option value="">All teams</option>
+            @for (manager of managers; track manager.employeeId) {
+              <option [value]="manager.employeeId">{{ manager.fullName }}’s team</option>
+            }
+          </select></label
+        ><label
+          >Employee<select [(ngModel)]="employeeId">
+            <option value="">All employees</option>
+            @for (item of records.employees; track item.employeeId) {
+              <option [value]="item.employeeId">{{ item.fullName }}</option>
+            }
+          </select></label
+        ><label
+          >Training status<select [(ngModel)]="status">
+            <option value="">Approved & completed</option>
+            <option value="APPROVED">Approved</option>
+            <option value="COMPLETED">Completed</option>
+          </select></label
+        >
+      </div>
+      <app-admin-month [events]="events" [holidays]="holidays" />
+    </section>
+  }
+  <footer>© {{ year }} Institute of Systems Science · CATS</footer>
+</section>

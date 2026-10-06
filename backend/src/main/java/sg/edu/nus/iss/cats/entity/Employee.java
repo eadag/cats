@@ -34,6 +34,19 @@ public class Employee {
     @Column(name = "full_name", nullable = false)
     private String fullName;
 
+    // 停用保留员工及历史关联；新账号默认启用。
+    // Deactivation retains the employee and historical links; new accounts start active.
+    @Column(name = "is_active", nullable = false)
+    private boolean isActive = true;
+
+    // 返回账号是否仍可使用系统。
+    // Return whether the account is still allowed to use the system.
+    public boolean getIsActive() { return isActive; }
+
+    // 只改变账号状态，权限及汇报关系检查由 Service 处理。
+    // Change account state only; the service checks permissions and reporting relationships.
+    public void deactivate() { this.isActive = false; }
+
     @Column(name = "email", nullable = false)
     private String email;
 

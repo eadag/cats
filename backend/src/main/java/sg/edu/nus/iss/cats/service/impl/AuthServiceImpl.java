@@ -1,6 +1,9 @@
 package sg.edu.nus.iss.cats.service.impl;
 
 import java.nio.charset.StandardCharsets;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,6 +22,8 @@ public class AuthServiceImpl implements AuthService {
     private final EmployeeRepository employeeRepository;
     private final PasswordEncoder passwordEncoder;
     private final ServiceAccess access;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     // 注入员工查询、BCrypt 编码器和统一权限检查，复用现有密码及角色数据。
     // Inject employee lookup, the BCrypt encoder and shared access checks to reuse existing credentials and roles.
@@ -45,7 +50,9 @@ public class AuthServiceImpl implements AuthService {
         }
 
         Optional<Employee> employee = employeeRepository.findByUsername(username.strip());
-        if (employee.isEmpty()) {
+        // 停用账号与错误凭证使用相同的登录失败结果，不暴露账号状态。
+        // Inactive accounts use the same login failure result as invalid credentials without exposing account status.
+        if (employee.isEmpty() || !employee.get().getIsActive()) {
             return Optional.empty();
         }
 
@@ -73,5 +80,34 @@ public class AuthServiceImpl implements AuthService {
     public LoginMode getCurrentLoginMode() {
         access.current();
         return access.getCurrentLoginMode();
+    }
+
+    // 当前会话确定本人；加锁后刷新密码，避免并发修改仍使用缓存中的旧哈希。
+    // Resolve the owner from the session and refresh under a write lock to avoid checking a stale cached hash during concurrent changes.
+    @Override
+    @Transactional
+    public void changePassword(String currentPassword, String newPassword, String confirmPassword) {
+        Employee employee = access.current();
+        validatePasswordInput(currentPassword);
+        validatePasswordInput(newPassword);
+        validatePasswordInput(confirmPassword);
+        entityManager.refresh(employee, LockModeType.PESSIMISTIC_WRITE);
+        if (!employee.getIsActive()) throw new sg.edu.nus.iss.cats.exception.AuthenticationRequiredException();
+        if (!passwordEncoder.matches(currentPassword, employee.getPasswordHash()))
+            throw new IllegalArgumentException("Current password is incorrect.");
+        if (!newPassword.equals(confirmPassword))
+            throw new IllegalArgumentException("The new passwords do not match.");
+        if (newPassword.equals(currentPassword))
+            throw new IllegalArgumentException("Choose a new password different from your current password.");
+        employee.setPasswordHash(passwordEncoder.encode(newPassword));
+        employeeRepository.saveAndFlush(employee);
+    }
+
+    // 复用现有 BCrypt 输入上限，保留密码中的空格，不裁剪或截断。
+    // Reuse the existing BCrypt input limit, preserving spaces without trimming or truncating passwords.
+    private void validatePasswordInput(String password) {
+        if (password == null || password.isBlank()) throw new IllegalArgumentException("All password fields are required.");
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72)
+            throw new IllegalArgumentException("Passwords must not exceed 72 UTF-8 bytes.");
     }
 }

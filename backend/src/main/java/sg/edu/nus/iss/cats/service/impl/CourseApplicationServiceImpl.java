@@ -1,5 +1,7 @@
 package sg.edu.nus.iss.cats.service.impl;
 
+import sg.edu.nus.iss.cats.service.model.PersonalApplicationRecord;
+import sg.edu.nus.iss.cats.service.model.TeamApplicationRecord;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -42,11 +44,41 @@ public class CourseApplicationServiceImpl implements CourseApplicationService {
         this.calculator = calculator;
     }
 
+    // 管理员只读查询全部申请，包含历史状态；不更改员工或审批记录。
+    // Let an admin read all applications, including historical states, without changing employee or review records.
+    @Override
+    public List<CourseApplication> getAllApplications() {
+        access.admin();
+        return applications.findAll(org.springframework.data.domain.Sort.by(
+                org.springframework.data.domain.Sort.Direction.DESC, "submittedAt", "applicationId"));
+    }
+
     // 查询当前员工或经理自己的全部课程申请，按提交时间倒序返回。
     // Return all personal course applications for the current staff member or manager, newest first.
     @Override
     public List<CourseApplication> getMyApplications() {
         return applications.findByTrainingBalance_EmployeeIdOrderBySubmittedAtDesc(access.staff().getEmployeeId());
+    }
+
+    // 在只读事务内整理关联名称和实际培训天数，Web 层不触发延迟加载。
+    // Map related names and actual training days inside a read-only transaction, avoiding lazy loading in the web layer.
+    @Override
+    public List<PersonalApplicationRecord> getMyApplicationRecords() {
+        List<PersonalApplicationRecord> records = new ArrayList<>();
+        for (CourseApplication application : getMyApplications()) {
+            CourseBatch batch = application.getCourseBatch();
+            Course course = batch.getCourse();
+            records.add(new PersonalApplicationRecord(application.getApplicationId(), course.getCourseName(),
+                course.getCourseDomain().getDomainName().name(), course.getCourseCategory().getCategoryName().name(),
+                course.getTrainingProvider().getProviderName(), batch.getStartDate(), batch.getStartTime(),
+                calculator.trainingDays(batch), batch.getCourseFee(), application.getApplicationStatus(),
+                application.getJustification(), application.getDissemination(), application.getReviewComment(),
+                application.getExperienceComment(), application.getSubmittedAt(), application.getCompletedAt(), application.getVersion(),
+                application.isPendingReview() && validator.isBeforeStart(batch),
+                (application.isPendingReview() || application.getApplicationStatus() == ApplicationStatus.APPROVED) && validator.isBeforeStart(batch),
+                application.getApplicationStatus() == ApplicationStatus.APPROVED && validator.isCompletedPeriod(batch)));
+        }
+        return records;
     }
 
     // 按课程开始年份筛选自己的申请历史，保留所有状态的记录。
@@ -91,6 +123,41 @@ public class CourseApplicationServiceImpl implements CourseApplicationService {
         return result;
     }
 
+    // 在只读事务中整理直属团队详情，课程停用后仍保留审批记录的可读性。
+    // Map direct-team details inside a read-only transaction, keeping review records readable after course deactivation.
+    @Override
+    public List<TeamApplicationRecord> getTeamApplicationRecords() {
+        Employee manager = access.manager();
+        List<TeamApplicationRecord> records = new ArrayList<>();
+        for (CourseApplication application : applications.findForManager(manager.getEmployeeId(), Arrays.asList(ApplicationStatus.values()))) {
+            Employee owner = application.getTrainingBalance().getEmployee();
+            if (owner.getEmployeeId().equals(manager.getEmployeeId())) continue;
+            CourseBatch batch = application.getCourseBatch();
+            Course course = batch.getCourse();
+            Employee reviewer = application.getReviewedBy();
+            ApplicationStatus decision = originalDecision(application);
+            records.add(new TeamApplicationRecord(application.getApplicationId(), owner.getFullName(), course.getCourseName(),
+                course.getCourseDomain().getDomainName().name(), course.getCourseCategory().getCategoryName().name(),
+                course.getTrainingProvider().getProviderName(), batch.getStartDate(), calculator.endDate(batch), batch.getStartTime(),
+                calculator.trainingDays(batch), batch.getCourseFee(), application.getApplicationStatus(),
+                application.getJustification(), application.getDissemination(), application.getSubmittedAt(), application.getReviewAt(),
+                reviewer == null ? null : reviewer.getFullName(), application.getReviewComment(), decision, application.getVersion(),
+                application.isPendingReview() && validator.isBeforeStart(batch)));
+        }
+        return records;
+    }
+
+    // 现有流程仅允许批准后完成或取消；只有真实审批人和审批时间齐全时才推导原决定。
+    // The current workflow permits completion or cancellation after approval; infer an original decision only with a reviewer and review time.
+    private ApplicationStatus originalDecision(CourseApplication application) {
+        if (application.getReviewedBy() == null || application.getReviewAt() == null) return null;
+        ApplicationStatus status = application.getApplicationStatus();
+        if (status == ApplicationStatus.REJECTED) return ApplicationStatus.REJECTED;
+        if (status == ApplicationStatus.APPROVED || status == ApplicationStatus.COMPLETED || status == ApplicationStatus.CANCELLED)
+            return ApplicationStatus.APPROVED;
+        return null;
+    }
+
     // 供直属经理查看与目标申请日期重叠的其他已批准团队申请，不包含目标申请本身。
     // Let the direct manager view other approved team applications whose dates overlap the target application.
     @Override
@@ -106,11 +173,13 @@ public class CourseApplicationServiceImpl implements CourseApplicationService {
         return result;
     }
 
+    // 交接内容可不填；实体在预占额度之前校验其长度并统一空白值。
+    // Work coverage is optional; the entity validates and normalizes it before allowance is reserved.
     // 员工或经理提交申请；检查批次、日期、撞课和额度，在同一事务中预占资金与天数并保存为 APPLIED。
     // Submit a staff member's or manager's application; validate availability, dates, overlaps and allowance, then reserve money and days and save APPLIED in one transaction.
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
-    public CourseApplication submitApplication(Long batchId, String justification) {
+    public CourseApplication submitApplication(Long batchId, String justification, String dissemination) {
         Employee employee = access.staff();
         ServiceChecks.id(batchId, "Batch ID");
         String checkedJustification = ServiceChecks.text(justification, "Justification", 255);
@@ -121,20 +190,20 @@ public class CourseApplicationServiceImpl implements CourseApplicationService {
         validator.validateSubmission(batch, balance, existing);
         // 经理也可提交个人申请；当前不实现顶层经理特殊审批，也不允许自审。
         // Managers may submit personal requests. No top-level-manager exception or self-approval is implemented.
-        CourseApplication application = new CourseApplication(checkedJustification, balance, batch);
+        CourseApplication application = new CourseApplication(checkedJustification, dissemination, balance, batch);
         reservations.reserve(balance, batch);
         return applications.saveAndFlush(application);
     }
 
-    // 申请人修改开课前的待审批申请理由并转为 UPDATED；expectedVersion 必须与当前记录版本一致，不重复预占额度。
-    // Let the owner edit a pending request before the course starts and mark it UPDATED; expectedVersion must match the stored version, and no further allowance is reserved.
+    // 申请人修改开课前待审批申请的理由和交接内容并转为 UPDATED；expectedVersion 必须与当前记录版本一致，不重复预占额度。
+    // Let the owner edit justification and work coverage on a pending request before the course starts and mark it UPDATED; expectedVersion must match the stored version, and no further allowance is reserved.
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
-    public CourseApplication updateApplication(Long applicationId, String justification, Integer expectedVersion) {
+    public CourseApplication updateApplication(Long applicationId, String justification, String dissemination, Integer expectedVersion) {
         CourseApplication application = lock(applicationId, expectedVersion);
         access.owner(access.staff(), application.getTrainingBalance().getEmployee());
         validator.requireBeforeStart(application.getCourseBatch());
-        application.updateDetails(ServiceChecks.text(justification, "Justification", 255));
+        application.updateDetails(ServiceChecks.text(justification, "Justification", 255), dissemination);
         return applications.saveAndFlush(application);
     }
 

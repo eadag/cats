@@ -1,0 +1,110 @@
+<main class="login-page">
+  <section class="login-card" aria-labelledby="login-title">
+    <header class="login-header">
+      <p class="brand-name">CATS</p>
+      <p class="brand-description">Course Application Tracking System</p>
+
+      <h1 id="login-title">
+        {{ loginForm.controls.loginMode.value === 'ADMIN'
+          ? 'Admin sign in'
+          : 'Staff sign in' }}
+      </h1>
+    </header>
+
+    <div
+      class="login-mode-switch"
+      role="group"
+      aria-label="Sign-in entrance">
+
+      <button
+        type="button"
+        [class.active]="loginForm.controls.loginMode.value === 'STAFF'"
+        [attr.aria-pressed]="loginForm.controls.loginMode.value === 'STAFF'"
+        [disabled]="isSubmitting()"
+        (click)="selectLoginMode('STAFF')">
+        Staff
+      </button>
+
+      <button
+        type="button"
+        [class.active]="loginForm.controls.loginMode.value === 'ADMIN'"
+        [attr.aria-pressed]="loginForm.controls.loginMode.value === 'ADMIN'"
+        [disabled]="isSubmitting()"
+        (click)="selectLoginMode('ADMIN')">
+        Admin
+      </button>
+    </div>
+
+    
+
+    <form
+      [formGroup]="loginForm"
+      (ngSubmit)="onSubmit(usernameInput.value, passwordInput.value)"
+      [attr.aria-busy]="isSubmitting()"
+      novalidate>
+
+      <div class="form-field">
+        <label for="username">Username</label>
+
+        <input
+          #usernameInput
+          id="username"
+          name="username"
+          type="text"
+          formControlName="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+          [readOnly]="isSubmitting()"
+          [attr.aria-invalid]="loginForm.controls.username.invalid && loginForm.controls.username.touched"
+          [attr.aria-describedby]="loginForm.controls.username.invalid && loginForm.controls.username.touched ? 'username-error' : null">
+
+        @if (loginForm.controls.username.invalid && loginForm.controls.username.touched) {
+          <p id="username-error" class="field-error">
+            @if (loginForm.controls.username.hasError('required')) {
+              Username is required.
+            } @else if (loginForm.controls.username.hasError('maxlength')) {
+              Username must not exceed 255 characters.
+            }
+          </p>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="password">Password</label>
+
+        <input
+          #passwordInput
+          id="password"
+          name="password"
+          type="password"
+          formControlName="password"
+          autocomplete="current-password"
+          required
+          [readOnly]="isSubmitting()"
+          [attr.aria-invalid]="loginForm.controls.password.invalid && loginForm.controls.password.touched"
+          [attr.aria-describedby]="loginForm.controls.password.invalid && loginForm.controls.password.touched ? 'password-error' : null">
+
+        @if (loginForm.controls.password.invalid && loginForm.controls.password.touched) {
+          <p id="password-error" class="field-error">
+            Password is required.
+          </p>
+        }
+      </div>
+
+      @if (errorMessage()) {
+        <p class="login-error" role="alert">
+          {{ errorMessage() }}
+        </p>
+      }
+
+      <button
+        class="submit-button"
+        type="submit"
+        [disabled]="isSubmitting()">
+        {{ isSubmitting() ? 'Signing in...' : 'Sign in' }}
+      </button>
+    </form>
+  </section>
+</main>

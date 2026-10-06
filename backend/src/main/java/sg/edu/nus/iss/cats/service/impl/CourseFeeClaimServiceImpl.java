@@ -81,13 +81,15 @@ public class CourseFeeClaimServiceImpl implements CourseFeeClaimService {
     // 申请人为已完成且由本人支付的收费课程提交一次报销；校验金额及收据、结业证明，并在同一事务中保存记录和附件元数据。
     // Let the owner submit one claim for completed, personally paid training; validate the amount, receipt and certificate and save the claim and attachment metadata in one transaction.
     @Override
-    @Transactional(isolation = Isolation.SERIALIZABLE)
+    // 等待父申请写锁后读取最新已提交记录，避免旧事务快照漏掉并发创建的报销。
+    // Read the latest committed claims after acquiring the parent lock, avoiding stale snapshots during concurrent creation.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CourseFeeClaim submitClaim(Long applicationId, BigDecimal amount, boolean personallyPaid, List<AttachmentUpload> uploads) {
         Employee employee = access.staff();
         ServiceChecks.id(applicationId, "Application ID");
         CourseApplication application = ServiceChecks.found(applications.findForUpdate(applicationId), "Course application");
         access.owner(employee, application.getTrainingBalance().getEmployee());
-        if (claims.existsByCourseApplication_ApplicationId(applicationId))
+        if (claims.existsByCourseApplication_ApplicationIdAndStatusNot(applicationId, ClaimStatus.WITHDRAWN))
             throw new IllegalStateException("This application already has a claim");
         validator.validateSubmission(application, amount, personallyPaid, uploads);
         CourseFeeClaim claim = claims.save(new CourseFeeClaim(amount, application));
@@ -100,25 +102,72 @@ public class CourseFeeClaimServiceImpl implements CourseFeeClaimService {
         return claims.saveAndFlush(claim);
     }
 
-    // 直属经理检查必需附件并填写意见后批准待审批报销；不能自审，此时尚不登记支付或返还差价。
-    // Let the direct manager verify required evidence and approve a pending claim with a comment; forbid self-review and leave payment and difference refunds for payment registration.
+    // 在写锁和版本检查下更新金额及可选附件；失败时全部回滚。
+    // Update the amount and optional evidence under a write lock and version check; roll back all changes on failure.
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
-    public CourseFeeClaim approveClaim(Long claimId, String comment) {
+    public CourseFeeClaim updateClaim(Long claimId, BigDecimal amount, Integer expectedVersion, List<AttachmentUpload> replacements) {
+        CourseFeeClaim claim = lockOwnedPending(claimId, expectedVersion);
+        claim.updateAmount(amount);
+        if (replacements != null) {
+            for (AttachmentUpload upload : replacements) {
+                String key = storage.store(upload);
+                for (ClaimAttachment old : attachments.findByCourseFeeClaim_ClaimIdOrderByUploadedAtAsc(claimId)) {
+                    if (old.getAttachmentType() == upload.type()) {
+                        attachments.delete(old);
+                        storage.deleteAfterCommit(old.getStorageKey());
+                    }
+                }
+                attachments.save(new ClaimAttachment(upload.type(), upload.fileName(), key, upload.mimeType(), claim));
+            }
+        }
+        requireEvidence(claimId);
+        return claims.saveAndFlush(claim);
+    }
+
+    // 撤回不会返还预算或天数；课程已经完成，只有实际支付时才结算差价。
+    // Withdrawal does not refund budget or days; training is complete and only payment settles the fee difference.
+    @Override
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public CourseFeeClaim withdrawClaim(Long claimId, Integer expectedVersion) {
+        CourseFeeClaim claim = lockOwnedPending(claimId, expectedVersion);
+        claim.withdraw();
+        return claims.saveAndFlush(claim);
+    }
+
+    // 先验证本人归属，再检查显示版本和待审批状态，防止越权或覆盖新记录。
+    // Check ownership before the displayed version and pending state to prevent unauthorized or stale changes.
+    private CourseFeeClaim lockOwnedPending(Long claimId, Integer expectedVersion) {
+        Employee employee = access.staff();
+        CourseFeeClaim claim = lock(claimId);
+        access.owner(employee, claim.getCourseApplication().getTrainingBalance().getEmployee());
+        if (expectedVersion == null || expectedVersion < 0) throw new IllegalArgumentException("The displayed claim version is required");
+        if (!expectedVersion.equals(claim.getVersion())) throw new jakarta.persistence.OptimisticLockException("The claim changed. Reload it before retrying.");
+        if (!claim.isPending()) throw new IllegalStateException("Only pending claims can be edited or withdrawn");
+        return claim;
+    }
+
+    // 直属经理检查页面版本、必需附件并填写意见后批准待审批报销；不能自审，此时尚不登记支付或返还差价。
+    // Let the direct manager verify the displayed version and required evidence and approve a pending claim with a comment; forbid self-review and leave payment and difference refunds for payment registration.
+    @Override
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public CourseFeeClaim approveClaim(Long claimId, String comment, Integer expectedVersion) {
         Employee manager = access.manager(); CourseFeeClaim claim = lock(claimId);
         access.review(manager, claim.getCourseApplication().getTrainingBalance().getEmployee());
+        requireVersion(claim, expectedVersion);
         requireEvidence(claimId);
         claim.approve(manager, ServiceChecks.text(comment, "Review comment", 255));
         return claims.saveAndFlush(claim);
     }
 
-    // 直属经理填写原因拒绝待审批报销；这不会取消已完成的培训，也不会返还其资金或天数。
-    // Let the direct manager reject a pending claim with a reason; completed training remains recorded and neither its money nor days are restored.
+    // 直属经理校验页面版本并填写原因拒绝待审批报销；这不会取消已完成的培训，也不会返还其资金或天数。
+    // Let the direct manager reject a pending claim with a reason after checking the displayed version; completed training remains recorded and neither its money nor days are restored.
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
-    public CourseFeeClaim rejectClaim(Long claimId, String reason) {
+    public CourseFeeClaim rejectClaim(Long claimId, String reason, Integer expectedVersion) {
         Employee manager = access.manager(); CourseFeeClaim claim = lock(claimId);
         access.review(manager, claim.getCourseApplication().getTrainingBalance().getEmployee());
+        requireVersion(claim, expectedVersion);
         claim.reject(manager, ServiceChecks.text(reason, "Rejection reason", 255));
         // 拒绝报销凭证不会取消已完成的培训，因此不会返还培训天数。
         // Rejecting evidence is not cancellation of training already completed; no days are restored.
@@ -145,6 +194,15 @@ public class CourseFeeClaimServiceImpl implements CourseFeeClaimService {
         // 资金已在课程申请提交时扣减；培训天数保持已使用状态。
         // Budget was deducted at application submission. Training days remain consumed.
         return claims.saveAndFlush(claim);
+    }
+
+    // 在持有报销写锁并确认审批权限后检查页面版本，拒绝旧金额或旧附件的审批请求。
+    // Check the displayed version after locking and authorizing review, rejecting decisions based on stale amounts or evidence.
+    private void requireVersion(CourseFeeClaim claim, Integer expectedVersion) {
+        if (expectedVersion == null || expectedVersion < 0)
+            throw new IllegalArgumentException("The displayed claim version is required");
+        if (!expectedVersion.equals(claim.getVersion()))
+            throw new jakarta.persistence.OptimisticLockException("The claim changed. Reload it and review the latest evidence before retrying.");
     }
 
     // 检查报销 ID 后以写锁读取记录，避免并发审批或支付登记同时修改同一笔报销。

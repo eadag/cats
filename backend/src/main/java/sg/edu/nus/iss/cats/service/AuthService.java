@@ -16,4 +16,7 @@ public interface AuthService {
     // 取得当前会话已验证的登录入口，用于恢复前端页面状态。
     // Obtain the verified session entrance to restore frontend state.
     LoginMode getCurrentLoginMode();
+    // 验证本人当前密码，再确认新密码一致并保存新哈希；不改变用户名或角色。
+    // Verify the owner's current password, confirm matching new passwords and save the new hash without changing username or roles.
+    void changePassword(String currentPassword, String newPassword, String confirmPassword);
 }

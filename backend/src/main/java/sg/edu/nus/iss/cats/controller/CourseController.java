@@ -101,6 +101,13 @@ public class CourseController {
         return CourseCategoryResponse.fromList(service.getAllCourseCategories());
     }
 
+    // 管理员显式补建固定分类；普通查询不会自动修改数据库。
+    // Let an admin explicitly initialize fixed categories; ordinary reads never mutate the database.
+    @PostMapping("/course-categories/initialize")
+    public List<CourseCategoryResponse> initializeCategories() {
+        return CourseCategoryResponse.fromList(service.initializeCourseCategories());
+    }
+
     // 默认查询启用领域；管理员可包含停用领域。
     // List active domains by default; admins may include inactive domains.
     @GetMapping("/course-domains")

@@ -17,6 +17,8 @@ import sg.edu.nus.iss.cats.service.model.*;
 @Service
 @Transactional(readOnly = true)
 public class ClaimAttachmentServiceImpl implements ClaimAttachmentService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
     private final ClaimAttachmentRepository attachments;
     private final CourseFeeClaimRepository claims;
     private final AttachmentStorage storage;
@@ -40,6 +42,9 @@ public class ClaimAttachmentServiceImpl implements ClaimAttachmentService {
         CourseFeeClaim claim = ServiceChecks.found(claims.findForUpdate(claimId), "Claim");
         access.owner(access.staff(), claim.getCourseApplication().getTrainingBalance().getEmployee());
         if (!claim.isPending()) throw new IllegalStateException("Only pending claims accept more attachments");
+        // 附件属于审批内容，单独补充附件也必须递增父报销版本；事务失败时一起回滚。
+        // Evidence is part of review content, so adding evidence must increment the parent claim version in the same transaction.
+        entityManager.lock(claim, jakarta.persistence.LockModeType.PESSIMISTIC_FORCE_INCREMENT);
         String key = storage.store(upload);
         return attachments.save(new ClaimAttachment(upload.type(), upload.fileName(), key, upload.mimeType(), claim));
     }

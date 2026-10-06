@@ -12,7 +12,8 @@ public record CourseApplicationResponse(
     Long applicationId, 
     Long employeeId, 
     Long batchId, 
-    String justification, 
+    String justification,
+    String dissemination,
     ApplicationStatus applicationStatus, 
     Long reviewedBy, 
     String reviewComment, 
@@ -27,7 +28,7 @@ public record CourseApplicationResponse(
     // Map public entity fields to a response without reading non-ID properties of associated objects.
     public static CourseApplicationResponse from(CourseApplication item) {
         return new CourseApplicationResponse(item.getApplicationId(), item.getTrainingBalance().getEmployeeId(), item.getCourseBatch().getBatchId(),
-            item.getJustification(), item.getApplicationStatus(),
+            item.getJustification(), item.getDissemination(), item.getApplicationStatus(),
             item.getReviewedBy() == null ? null : item.getReviewedBy().getEmployeeId(),
             item.getReviewComment(), item.getReviewAt(), item.getExperienceComment(), item.getCompletedAt(),
             item.getSubmittedAt(), item.getUpdatedAt(), item.getVersion());

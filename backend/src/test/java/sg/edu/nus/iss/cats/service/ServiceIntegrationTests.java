@@ -201,7 +201,7 @@ class ServiceIntegrationTests {
         CourseApplication withdrawn = applications.withdrawApplication(application.getApplicationId(), application.getVersion());
         assertEquals(ApplicationStatus.DELETED, withdrawn.getApplicationStatus());
         assertMoney("1000", balances.getMyBalance().getRemainingBalance());
-        application = applications.submitApplication(batch.getBatchId(), "Try another justification");
+        application = applications.submitApplication(batch.getBatchId(), "Try another justification", null);
         identity.use(adminId, LoginMode.STAFF);
         CourseApplication rejected = applications.rejectApplication(application.getApplicationId(), "Not required this year", application.getVersion());
         assertEquals(ApplicationStatus.REJECTED, rejected.getApplicationStatus());
@@ -257,7 +257,7 @@ class ServiceIntegrationTests {
         CourseBatch batch = newBatch("100", LocalDate.of(2030, 1, 7), "1");
         balances.initializeBalance(adminId);
         identity.use(adminId, LoginMode.STAFF);
-        CourseApplication own = applications.submitApplication(batch.getBatchId(), "Manager personal training");
+        CourseApplication own = applications.submitApplication(batch.getBatchId(), "Manager personal training", null);
         assertThrows(SecurityException.class, new Executable() {
             @Override public void execute() { applications.approveApplication(own.getApplicationId(), "Self approval", own.getVersion()); }
         });
@@ -271,7 +271,7 @@ class ServiceIntegrationTests {
         identity.use(adminId, LoginMode.ADMIN);
         balances.initializeBalance(managerId);
         identity.use(managerId);
-        CourseApplication managerRequest = applications.submitApplication(batch.getBatchId(), "Manager learning");
+        CourseApplication managerRequest = applications.submitApplication(batch.getBatchId(), "Manager learning", null);
         assertEquals(ApplicationStatus.APPLIED, managerRequest.getApplicationStatus());
         assertThrows(SecurityException.class, new Executable() {
             @Override public void execute() { batches.closeRegistration(batch.getBatchId()); }
@@ -293,10 +293,10 @@ class ServiceIntegrationTests {
         });
         submit(first);
         assertThrows(IllegalStateException.class, new Executable() {
-            @Override public void execute() { applications.submitApplication(overlap.getBatchId(), "Overlap"); }
+            @Override public void execute() { applications.submitApplication(overlap.getBatchId(), "Overlap", null); }
         });
         assertThrows(IllegalStateException.class, new Executable() {
-            @Override public void execute() { applications.submitApplication(closed.getBatchId(), "Closed"); }
+            @Override public void execute() { applications.submitApplication(closed.getBatchId(), "Closed", null); }
         });
         assertMoney("900", balances.getMyBalance().getRemainingBalance());
         assertEquals(1, applications.getMyApplications().size());
@@ -323,7 +323,7 @@ class ServiceIntegrationTests {
             @Override public void execute() { claims.submitClaim(application.getApplicationId(), new BigDecimal("450"), true, evidence()); }
         });
         identity.use(adminId, LoginMode.STAFF);
-        claims.approveClaim(claim.getClaimId(), "Evidence checked");
+        claims.approveClaim(claim.getClaimId(), "Evidence checked", claim.getVersion());
         identity.use(adminId, LoginMode.ADMIN);
         claims.markReimbursed(claim.getClaimId(), time.now());
         identity.use(staffId);
@@ -368,7 +368,7 @@ class ServiceIntegrationTests {
                     @Override public Boolean call() throws Exception {
                         identity.use(staffId); ready.countDown();
                         if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Test timed out");
-                        try { applications.submitApplication(batchId, "Concurrent request"); return true; }
+                        try { applications.submitApplication(batchId, "Concurrent request", null); return true; }
                         catch (IllegalStateException | org.springframework.dao.DataAccessException error) { return false; }
                     }
                 }));
@@ -384,6 +384,113 @@ class ServiceIntegrationTests {
         assertEquals(1, applications.getMyApplications().size());
     }
 
+    // 编辑保留课程和额度，替换附件后删除旧文件，并拒绝旧页面版本。
+    // Editing retains the course and allowance, removes replaced files and rejects stale page versions.
+    @Test
+    void editPendingClaimReplacesEvidenceAtomicallyAndChecksVersion() throws Exception {
+        CourseApplication application = completedApplication();
+        CourseFeeClaim claim = claims.submitClaim(application.getApplicationId(), new BigDecimal("450"), true, evidence());
+        long before = storedFileCount();
+        String oldKey = attachmentService.getAttachments(claim.getClaimId()).get(0).getStorageKey();
+        CourseFeeClaim updated = claims.updateClaim(claim.getClaimId(), new BigDecimal("420"), claim.getVersion(),
+            List.of(new AttachmentUpload(AttachmentType.RECEIPT, "corrected.pdf", "application/pdf", "%PDF-corrected".getBytes())));
+        assertMoney("420", updated.getClaimAmount()); assertEquals(ClaimStatus.SUBMITTED, updated.getStatus());
+        assertTrue(updated.getVersion() > claim.getVersion());
+        assertEquals(2, attachmentService.getAttachments(claim.getClaimId()).size());
+        assertEquals(before, storedFileCount());
+        assertFalse(Files.exists(Path.of(System.getProperty("java.io.tmpdir"), "cats-service-test-attachments", oldKey)));
+        assertMoney("500", balances.getMyBalance().getRemainingBalance());
+        assertThrows(OptimisticLockException.class, new Executable() {
+            @Override public void execute() { claims.updateClaim(claim.getClaimId(), BigDecimal.TEN, claim.getVersion(), List.of()); }
+        });
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { claims.updateClaim(updated.getClaimId(), new BigDecimal("501"), updated.getVersion(), List.of()); }
+        });
+    }
+
+    // 坏附件使金额和替换全部回滚，保留原文件并清理已经上传的新文件。
+    // Invalid evidence rolls back amounts and replacements, preserving originals and cleaning newly written files.
+    @Test
+    void failedEditRetainsOriginalFilesAndAmount() throws Exception {
+        CourseApplication application = completedApplication();
+        CourseFeeClaim claim = claims.submitClaim(application.getApplicationId(), new BigDecimal("450"), true, evidence());
+        long before = storedFileCount();
+        List<ClaimAttachment> originals = attachmentService.getAttachments(claim.getClaimId());
+        List<AttachmentUpload> invalid = List.of(evidence().get(0), new AttachmentUpload(AttachmentType.COMPLETION_CERTIFICATE, "bad.pdf", "application/pdf", "bad".getBytes()));
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { claims.updateClaim(claim.getClaimId(), BigDecimal.TEN, claim.getVersion(), invalid); }
+        });
+        assertMoney("450", claims.getClaimById(claim.getClaimId()).getClaimAmount());
+        assertEquals(before, storedFileCount());
+        for (ClaimAttachment item : originals) assertTrue(storage.read(item.getStorageKey()).length > 0);
+    }
+
+    // 撤回后原记录与附件保留，重新提交获得新 ID，重复有效报销仍被拒绝。
+    // Withdrawal retains the old record and evidence; resubmission gets a new ID and duplicate active claims remain forbidden.
+    @Test
+    void withdrawalRetainsHistoryAndAllowsOneResubmissionWithoutRefunds() {
+        CourseApplication application = completedApplication();
+        CourseFeeClaim claim = claims.submitClaim(application.getApplicationId(), new BigDecimal("450"), true, evidence());
+        identity.use(adminId, LoginMode.STAFF);
+        assertThrows(SecurityException.class, new Executable() {
+            @Override public void execute() { claims.withdrawClaim(claim.getClaimId(), claim.getVersion()); }
+        });
+        assertThrows(SecurityException.class, new Executable() {
+            @Override public void execute() { claims.updateClaim(claim.getClaimId(), BigDecimal.TEN, claim.getVersion(), List.of()); }
+        });
+        identity.use(staffId);
+        CourseFeeClaim withdrawn = claims.withdrawClaim(claim.getClaimId(), claim.getVersion());
+        assertEquals(ClaimStatus.WITHDRAWN, withdrawn.getStatus());
+        assertEquals(2, attachmentService.getAttachments(claim.getClaimId()).size());
+        assertMoney("500", balances.getMyBalance().getRemainingBalance()); assertMoney("9", balances.getMyBalance().getRemainingDays());
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { claims.updateClaim(withdrawn.getClaimId(), BigDecimal.TEN, withdrawn.getVersion(), List.of()); }
+        });
+        CourseFeeClaim replacement = claims.submitClaim(application.getApplicationId(), new BigDecimal("400"), true, evidence());
+        assertNotEquals(claim.getClaimId(), replacement.getClaimId()); assertEquals(2, claims.getMyClaims().size());
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { claims.submitClaim(application.getApplicationId(), BigDecimal.TEN, true, evidence()); }
+        });
+        identity.use(adminId, LoginMode.STAFF); CourseFeeClaim approved = claims.approveClaim(replacement.getClaimId(), "Checked", replacement.getVersion());
+        identity.use(staffId);
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { claims.withdrawClaim(approved.getClaimId(), approved.getVersion()); }
+        });
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { claims.updateClaim(approved.getClaimId(), BigDecimal.TEN, approved.getVersion(), List.of()); }
+        });
+    }
+
+    // 唯一限制移到业务层后，两个并发提交仍只能创建一条有效报销。
+    // After moving uniqueness into the business layer, concurrent submissions still create only one active claim.
+    @Test
+    void concurrentClaimSubmissionsCreateOnlyOneActiveClaim() throws Exception {
+        final Long applicationId = completedApplication().getApplicationId();
+        final CountDownLatch ready = new CountDownLatch(2);
+        final CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                results.add(executor.submit(new Callable<Boolean>() {
+                    // 每个线程模拟同一员工同时提交，等待另一线程准备好。
+                    // Simulate simultaneous submissions by the same employee after both threads are ready.
+                    @Override public Boolean call() throws Exception {
+                        identity.use(staffId); ready.countDown();
+                        if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Test timed out");
+                        try { claims.submitClaim(applicationId, new BigDecimal("400"), true, evidence()); return true; }
+                        catch (IllegalStateException | org.springframework.dao.DataAccessException error) { return false; }
+                    }
+                }));
+            }
+            assertTrue(ready.await(10, TimeUnit.SECONDS)); start.countDown();
+            int succeeded = 0;
+            for (Future<Boolean> result : results) if (result.get(20, TimeUnit.SECONDS)) succeeded++;
+            assertEquals(1, succeeded);
+        } finally { start.countDown(); executor.shutdownNow(); }
+        identity.use(staffId); assertEquals(1, claims.getMyClaims().size());
+    }
+
     private CourseBatch newBatch(String fee, LocalDate date, String duration) {
         identity.use(adminId, LoginMode.ADMIN);
         Course course = courses.createCourse("Course " + date, categoryId, domainId, providerId);
@@ -392,7 +499,7 @@ class ServiceIntegrationTests {
 
     private CourseApplication submit(CourseBatch batch) {
         identity.use(adminId, LoginMode.ADMIN); balances.initializeBalance(staffId); identity.use(staffId);
-        return applications.submitApplication(batch.getBatchId(), "Relevant to my job");
+        return applications.submitApplication(batch.getBatchId(), "Relevant to my job", null);
     }
 
     private CourseApplication completedApplication() {

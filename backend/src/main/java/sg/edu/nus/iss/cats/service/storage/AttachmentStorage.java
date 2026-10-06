@@ -9,4 +9,7 @@ public interface AttachmentStorage {
     // 定义根据存储标识读取文件二进制内容的契约；报销归属和权限由调用方提前检查。
     // Define reading file bytes by storage key; the caller must check claim ownership and access permission beforehand.
     byte[] read(String storageKey);
+    // 只有数据库提交成功后才删除被替换的旧文件。
+    // Delete replaced files only after the database transaction commits successfully.
+    void deleteAfterCommit(String storageKey);
 }

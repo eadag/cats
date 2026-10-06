@@ -46,6 +46,7 @@ create table course_application (
     updated_at datetime(6) not null,
     experience_comments varchar(255),
     justification varchar(255) not null,
+    dissemination varchar(1000),
     review_comment varchar(255),
     application_status enum ('APPLIED','APPROVED','CANCELLED','COMPLETED','DELETED','REJECTED','UPDATED') not null,
     primary key (application_id)
@@ -79,7 +80,8 @@ create table course_domain (
     primary key (domain_id)
 ) engine=InnoDB default charset=utf8mb4;
 
--- application_id 唯一，保证每份课程申请最多对应一份报销。
+-- 保留撤回历史，业务服务在父申请写锁下限制非撤回报销只能有一条。
+-- Retain withdrawn history; the service uses the parent lock to allow only one non-withdrawn claim.
 create table course_fee_claim (
     claim_amount decimal(10,2) not null,
     application_id bigint not null,
@@ -90,7 +92,8 @@ create table course_fee_claim (
     submitted_at datetime(6) not null,
     update_at datetime(6) not null,
     review_comment varchar(255),
-    status enum ('APPROVED','REIMBURSED','REJECTED','SUBMITTED') not null,
+    status enum ('APPROVED','REIMBURSED','REJECTED','SUBMITTED','WITHDRAWN') not null,
+    version integer not null default 0,
     primary key (claim_id)
 ) engine=InnoDB default charset=utf8mb4;
 
@@ -105,6 +108,7 @@ create table designation (
 
 -- 员工账号、岗位及汇报关系。最高负责人 reporting_manager_id 可以为空。
 create table employee (
+    is_active bit not null default 1,
     create_time datetime(6) not null,
     designation_id bigint not null,
     employee_id bigint not null auto_increment,
@@ -176,8 +180,7 @@ alter table course_domain
 alter table course_domain 
    add constraint UK5bkw0fqjd7wn3uqtrntm6k349 unique (domain_name);
 
-alter table course_fee_claim 
-   add constraint UKghv3oa3saqx5fqpbs8rp73jd6 unique (application_id);
+create index idx_claim_application on course_fee_claim (application_id);
 
 alter table designation 
    add constraint UKab40di1ei0421webla3ahr5mc unique (designation_name);

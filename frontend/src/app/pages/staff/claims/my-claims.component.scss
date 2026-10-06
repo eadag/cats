@@ -1,0 +1,50 @@
+:host { display: block; color: #1e293b; }
+* { box-sizing: border-box; }
+.claims-page { padding: 28px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 28px; } h2 { font-size: 18px; } h3 { font-size: 14px; margin-top: 20px; }
+p { color: #64748b; font-size: 13px; margin-top: 7px; line-height: 1.6; }
+.page-heading, .list-heading, .filters, .dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.page-heading { margin-bottom: 22px; }
+.list-heading { padding: 20px; flex-wrap: wrap; }
+.list-card { background: white; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 24px; }
+.count { padding: 3px 8px; color: #24558a; background: #eff6ff; border-radius: 14px; margin-left: 8px; font-size: 12px; }
+.filters { gap: 8px; }
+input, select, button { font: inherit; font-size: 12px; }
+input, select { border: 1px solid #cbd5e1; padding: 10px 12px; border-radius: 7px; color: #334155; background: #fff; }
+input[type=search] { width: 205px; }
+button { cursor: pointer; border: 1px solid #cbd5e1; padding: 9px 14px; border-radius: 7px; background: white; color: #334155; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
+th { background: #f8fafc; border-block: 1px solid #e2e8f0; font-size: 12px; color: #64748b; padding: 12px; overflow-wrap: anywhere; }
+th:nth-child(1) { width: 8%; } th:nth-child(2) { width: 30%; } th:nth-child(3) { width: 15%; } th:nth-child(4) { width: 15%; } th:nth-child(5) { width: 12%; } th:nth-child(6) { width: 20%; }
+.history-table th:nth-child(2) { width: 25%; } .history-table th:nth-child(3), .history-table th:nth-child(4), .history-table th:nth-child(6) { width: 13%; } .history-table th:nth-child(7) { width: 16%; }
+td { padding: 13px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.course-name { font-weight: 600; }
+.status { font-size: 12px; font-weight: 600; } .submitted { color: #2563eb; } .approved { color: #047857; } .reimbursed { color: #0f766e; } .rejected { color: #b91c1c; } .withdrawn { color: #64748b; }
+.actions button { padding: 6px 10px; } .actions button + button { margin-left: 6px; }
+.edit { color: #24558a; background: #eff6ff; border-color: #c4dcf9; } .withdraw { color: #9f1239; }
+.empty { text-align: center; padding: 28px; color: #64748b; }
+.message { padding: 14px; background: #eff6ff; margin-bottom: 18px; border-radius: 8px; }
+.success { background: #ecfdf5; color: #047857; } .error { background: #fff1f2; color: #9f1239; }
+.message button { color: inherit; background: none; border: 0; text-decoration: underline; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+dialog { width: min(580px, calc(100vw - 32px)); border: 1px solid #dbe3ee; border-radius: 14px; padding: 24px; color: #1e293b; }
+dialog::backdrop { background: #0f172a80; }
+.dialog-heading { align-items: start; margin-bottom: 20px; }.dialog-heading p { overflow-wrap: anywhere; }
+.close { border: 0; padding: 0 4px; font-size: 24px; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+fieldset > input { width: 100%; margin-top: 8px; }
+label { font-size: 13px; font-weight: 600; }
+.help { font-size: 12px; }
+.upload { border: 1px dashed #cbd5e1; border-radius: 8px; padding: 14px; margin-top: 14px; }
+.file-picker { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.file-picker button { flex-shrink: 0; }
+.file-picker span, .current-file { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #64748b; }
+input[hidden] { display: none; }
+footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.primary { background: #24558a; color: white; border-color: #24558a; }
+.danger { background: #be123c; color: white; border-color: #be123c; }
+.withdraw-note { color: #1e293b; margin-bottom: 12px; }
+@media (max-width: 700px) { .claims-page { padding: 18px 8px; } th, td { padding-inline: 5px; font-size: 11px; } .filters { flex-wrap: wrap; } .actions button { padding: 5px 3px; font-size: 10px; } .actions button + button { margin-left: 3px; } }

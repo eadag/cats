@@ -1,0 +1,317 @@
+// 设置导航组件的基础样式。
+// Set the base styles for the navigation component.
+:host {
+  display: block;
+  position: relative;
+  z-index: 100;
+  color: #1e293b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+// 第一行显示品牌和账号，第二行单独显示导航菜单。
+// Show the brand and account on the first row, with navigation on a separate second row.
+.top-navigation {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 76px;
+  padding: 14px 28px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+// 在头像旁显示当前使用的角色。
+// Display the current role next to the avatar.
+.header-role {
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+// 品牌按钮返回当前入口的首页。
+// The brand link returns to the current entrance's home page.
+.brand {
+  color: #1d4ed8;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-decoration: none;
+}
+
+// 所有菜单保持单行，空间不足时仅菜单区域横向滚动。
+// Keep links on one row and scroll only the navigation area when space is limited.
+.main-navigation {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 8px 24px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.navigation-link {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.navigation-link:hover {
+  background: #f1f5f9;
+  color: #1d4ed8;
+}
+
+// 高亮当前页面所属的菜单。
+// Highlight the navigation link for the current page.
+.navigation-link.active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+// 将账号下拉框定位在头像下方。
+// Position the account panel below the avatar.
+.account-area {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #bfdbfe;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #1e40af;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.avatar-button:hover:not(:disabled) {
+  background: #bfdbfe;
+}
+
+.avatar-button[aria-expanded='true'] {
+  box-shadow: 0 0 0 3px #eff6ff;
+}
+
+// 限制下拉框宽度，避免小屏幕出现横向溢出。
+// Limit the panel width to prevent overflow on small screens.
+.account-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 260px;
+  max-width: calc(100vw - 32px);
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+// 确保菜单关闭时完全隐藏。
+// Keep the account panel hidden when it is closed.
+.account-panel[hidden] {
+  display: none;
+}
+
+.account-summary {
+  margin-bottom: 6px;
+  padding: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.account-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+// 个人资料和退出按钮使用统一的点击区域。
+// Use consistent clickable areas for profile and logout actions.
+.account-link,
+.logout-button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-link:hover {
+  background: #f1f5f9;
+}
+
+.logout-button {
+  color: #b91c1c;
+}
+
+.logout-button:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+// 为键盘操作提供清晰的焦点提示。
+// Provide a clear focus indicator for keyboard navigation.
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+// 退出失败时在导航下方显示错误提示。
+// Show logout errors below the navigation bar.
+.navigation-error {
+  padding: 12px 28px;
+  border-bottom: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+// 小屏幕保留上下两行结构，菜单在第二行横向滚动。
+// Keep both rows on small screens and scroll navigation horizontally on the second row.
+@media (max-width: 768px) {
+  .header-row {
+    gap: 12px;
+    min-height: 68px;
+    padding: 12px 16px;
+  }
+
+  .main-navigation {
+    padding: 6px 12px;
+  }
+
+  .brand {
+    font-size: 20px;
+    letter-spacing: 1px;
+  }
+
+  .navigation-link {
+    padding: 10px;
+  }
+
+  .navigation-error {
+    padding: 12px 16px;
+  }
+}
+
+// 用胶囊式双按钮直接切换视图，滑块高亮当前选择。
+// Switch views with two pill-shaped buttons and a sliding highlight for the active choice.
+.role-switcher {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 192px;
+  padding: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #f1f5f9;
+}
+
+.role-switcher::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 2);
+  border-radius: 999px;
+  background: #1d4ed8;
+  box-shadow: 0 2px 5px rgba(29, 78, 216, 0.18);
+  transition: transform 180ms ease;
+}
+
+.role-switcher.manager-selected::before {
+  transform: translateX(100%);
+}
+
+.role-option {
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+.role-option:hover:not(.selected):not(:disabled) {
+  color: #1d4ed8;
+}
+
+.role-option.selected {
+  color: #ffffff;
+}
+
+// 窄屏缩小切换器，保留品牌和头像的显示空间。
+// Compact the switch on narrow screens while retaining space for the brand and avatar.
+@media (max-width: 480px) {
+  .role-switcher {
+    width: 160px;
+  }
+
+  .account-area {
+    gap: 8px;
+  }
+}
+
+// 遵循用户减少动画的偏好。
+// Respect the user's reduced-motion preference.
+@media (prefers-reduced-motion: reduce) {
+  .role-switcher::before,
+  .role-option {
+    transition: none;
+  }
+}

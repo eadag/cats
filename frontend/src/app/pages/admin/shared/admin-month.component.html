@@ -1,0 +1,116 @@
+<div class="calendar-toolbar">
+  <div class="controls">
+    <button aria-label="Previous month" (click)="move(-1)">‹</button
+    ><label class="month-label"
+      >Month<app-english-date-input
+        mode="month"
+        label="Calendar month"
+        [(ngModel)]="month"
+        (ngModelChange)="changed()" /></label
+    ><button aria-label="Next month" (click)="move(1)">›</button
+    ><button (click)="goToday()">Today</button>
+  </div>
+  <div class="controls">
+    <button [class.active]="!list" (click)="list = false">Month</button
+    ><button [class.active]="list" (click)="list = true">List</button>
+  </div>
+</div>
+@if (!list) {
+  <div class="month-grid" aria-label="Monthly training calendar">
+    @for (day of weekdays; track day) {
+      <div class="weekday">{{ day }}</div>
+    }
+    @for (day of days; track day.date) {
+      <div
+        class="day"
+        [class.outside]="!day.inMonth"
+        [class.weekend]="day.weekend"
+        [class.selected]="selectedDate === day.date"
+      >
+        <button
+          class="date"
+          [class.today]="day.date === today"
+          [attr.aria-label]="'View events on ' + day.date"
+          (click)="select(day.date)"
+        >
+          {{ day.number }}
+        </button>
+        @for (event of eventsOn(day.date).slice(0, 2); track event.key) {
+          <button
+            class="event"
+            [attr.data-kind]="event.kind"
+            [title]="event.title + ' · ' + event.detail"
+            (click)="select(day.date)"
+          >
+            {{ event.title }}
+          </button>
+        }
+        @if (eventsOn(day.date).length > 2) {
+          <button class="more" (click)="select(day.date)">
+            +{{ eventsOn(day.date).length - 2 }} more
+          </button>
+        }
+      </div>
+    }
+  </div>
+} @else {
+  <table aria-label="Calendar event list">
+    <thead>
+      <tr>
+        <th>Event</th>
+        <th>From</th>
+        <th>To</th>
+        <th>Details</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (event of listRows; track event.key) {
+        <tr>
+          <td [title]="event.title">{{ event.title }}</td>
+          <td>{{ event.start }}</td>
+          <td>{{ event.end }}</td>
+          <td [title]="event.detail">{{ event.detail }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="4">No events this month.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <app-pagination
+    [totalItems]="monthEvents.length"
+    [page]="page"
+    [pageSize]="pageSize"
+    label="Calendar events"
+    (pageChange)="page = $event"
+  />
+}
+<div class="legend">
+  <span data-kind="INTERNAL">Internal</span><span data-kind="EXTERNAL">External</span
+  ><span data-kind="PROFESSIONALCERTIFICATION">Professional Certification</span
+  ><span data-kind="HOLIDAY">Public holiday</span><span data-kind="WEEKEND">Weekend</span>
+</div>
+@if (selectedDate) {
+  <section class="day-details">
+    <div class="calendar-toolbar">
+      <h3>{{ selectedDate | date: 'EEEE, d MMMM yyyy' : 'UTC' }}</h3>
+      <button (click)="selectedDate = ''">Close</button>
+    </div>
+    @for (event of dayRows; track event.key) {
+      <article>
+        <strong>{{ event.title }}</strong>
+        <p>{{ event.detail }}</p>
+      </article>
+    } @empty {
+      <p>No events on this date.</p>
+    }
+    <app-pagination
+      [totalItems]="eventsOn(selectedDate).length"
+      [page]="dayPage"
+      [pageSize]="pageSize"
+      label="Day events"
+      (pageChange)="dayPage = $event"
+    />
+  </section>
+}

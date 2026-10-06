@@ -4,6 +4,7 @@ public enum ClaimStatus {
     SUBMITTED,
     APPROVED,
     REJECTED,
-    REIMBURSED
+    REIMBURSED,
+    WITHDRAWN
 
 }

@@ -8,6 +8,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import sg.edu.nus.iss.cats.service.*;
+import sg.edu.nus.iss.cats.entity.CourseBatch;
 import sg.edu.nus.iss.cats.dto.request.*;
 import sg.edu.nus.iss.cats.dto.response.*;
 import sg.edu.nus.iss.cats.enums.*;
@@ -29,7 +30,7 @@ public class CourseBatchController {
     // Read batch details.
     @GetMapping("/course-batches/{batchId}")
     public CourseBatchResponse getBatch(@PathVariable @Positive Long batchId) {
-        return CourseBatchResponse.from(service.getCourseBatchById(batchId));
+        return toResponse(service.getCourseBatchById(batchId));
     }
 
     // 默认列出课程开放批次；管理员可查询全部状态。
@@ -37,16 +38,16 @@ public class CourseBatchController {
     @GetMapping("/courses/{courseId}/batches")
     public List<CourseBatchResponse> getBatches(@PathVariable @Positive Long courseId, @RequestParam(defaultValue = "false") boolean includeClosed) {
         if (includeClosed) {
-            return CourseBatchResponse.fromList(service.getBatchByCourse(courseId));
+            return toResponses(service.getBatchByCourse(courseId));
         }
-        return CourseBatchResponse.fromList(service.getOpenBatchesByCourse(courseId));
+        return toResponses(service.getOpenBatchesByCourse(courseId));
     }
 
     // 管理员为课程创建批次，初始状态由业务层设为 OPEN。
     // Let an admin create a course batch; the business layer sets its initial status to OPEN.
     @PostMapping("/courses/{courseId}/batches")
     public ResponseEntity<CourseBatchResponse> createBatch(@PathVariable @Positive Long courseId, @Valid @RequestBody CourseBatchRequest request) {
-        CourseBatchResponse response = CourseBatchResponse.from(service.createBatch(courseId, request.startDate(), request.startTime(), request.duration(), request.courseFee()));
+        CourseBatchResponse response = toResponse(service.createBatch(courseId, request.startDate(), request.startTime(), request.duration(), request.courseFee()));
         return ResponseEntity.created(URI.create("/api/course-batches/" + response.batchId())).body(response);
     }
 
@@ -54,7 +55,7 @@ public class CourseBatchController {
     // Let an admin change a batch schedule subject to application-history checks.
     @PutMapping("/course-batches/{batchId}")
     public CourseBatchResponse updateBatch(@PathVariable @Positive Long batchId, @Valid @RequestBody CourseBatchRequest request) {
-        return CourseBatchResponse.from(service.updateBatch(batchId, request.startDate(), request.startTime(), request.duration(), request.courseFee()));
+        return toResponse(service.updateBatch(batchId, request.startDate(), request.startTime(), request.duration(), request.courseFee()));
     }
 
     // 管理员开放批次申请。
@@ -81,4 +82,17 @@ public class CourseBatchController {
         return ResponseEntity.noContent().build();
     }
 
+    // 响应包含实际培训天数，计算和数据访问仍由 Service 负责。
+    // Include actual training days while leaving calculation and data access to the service.
+    private CourseBatchResponse toResponse(CourseBatch batch) {
+        return CourseBatchResponse.from(batch, service.getTrainingDays(batch.getBatchId()));
+    }
+
+    // 使用普通循环转换批次列表，不在 Controller 中计算工作日。
+    // Map batches with a regular loop without calculating working days in the controller.
+    private List<CourseBatchResponse> toResponses(List<CourseBatch> items) {
+        List<CourseBatchResponse> responses = new ArrayList<>();
+        for (CourseBatch batch : items) responses.add(toResponse(batch));
+        return responses;
+    }
 }

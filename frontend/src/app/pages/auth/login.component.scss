@@ -1,0 +1,230 @@
+// 让登录组件作为完整的块级区域显示。
+// Display the login component as a full block.
+:host {
+  display: block;
+  color: #1e293b;
+}
+
+// 让边框和内边距包含在元素宽度内，避免输入框超出卡片。
+// Include borders and padding in element widths to prevent overflow.
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+// 登录页面占满屏幕，并将卡片居中。
+// Fill the screen and center the login card.
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  background: #f1f5f9;
+}
+
+// 白色登录卡片，限制宽度并添加圆角和阴影。
+// Create a white login card with a limited width, rounded corners and shadow.
+.login-card {
+  width: 100%;
+  max-width: 460px;
+  padding: 36px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 16px 48px rgba(15, 23, 42, 0.08);
+}
+
+// 系统名称和登录标题居中显示。
+// Center the system name and login heading.
+.login-header {
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.brand-name {
+  margin: 0;
+  color: #1d4ed8;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+.brand-description {
+  margin: 8px 0 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.login-header h1 {
+  margin: 24px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+// 两个登录入口并排排列，宽度相同。
+// Place the two login entrances side by side with equal widths.
+.login-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+// 输入框和按钮沿用应用的字体。
+// Make inputs and buttons inherit the application's font.
+input,
+button {
+  font: inherit;
+}
+
+.login-mode-switch button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-mode-switch button:hover:not(:disabled) {
+  color: #1d4ed8;
+}
+
+// 当前入口由 HTML 中的 active 类标记。
+// The active class in the template identifies the selected entrance.
+.login-mode-switch button.active {
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+// 显示入口说明，并为表单保留清晰间距。
+// Display entrance guidance with clear spacing before the form.
+.entrance-description {
+  min-height: 42px;
+  margin: 16px 0 24px;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+// 每组输入框之间保留间距，标签显示在输入框上方。
+// Space input groups apart and place labels above their inputs.
+.form-field + .form-field {
+  margin-top: 20px;
+}
+
+.form-field label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.form-field input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 16px;
+}
+
+// 输入框获得焦点时，用蓝色边框和外圈突出当前位置。
+// Highlight the focused input with a blue border and focus ring.
+.form-field input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+// 校验失败时显示红色边框，提交过程中显示只读状态。
+// Show red borders for invalid inputs and a read-only appearance during submission.
+.form-field input[aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+
+.form-field input[readonly] {
+  background: #f8fafc;
+}
+
+.field-error {
+  margin: 6px 0 0;
+  color: #b91c1c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+// 后端返回的登录错误显示在按钮上方。
+// Display backend login errors above the submit button.
+.login-error {
+  margin: 20px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+// 登录按钮占满卡片内的可用宽度。
+// Make the sign-in button fill the available card width.
+.submit-button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 10px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submit-button:hover:not(:disabled) {
+  background: #1e40af;
+}
+
+// 保留键盘操作时可见的按钮焦点。
+// Keep button focus visible for keyboard navigation.
+button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+// 请求进行时，按钮显示禁用状态。
+// Show disabled buttons while a request is in progress.
+button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+// 在手机屏幕上缩小边距，保留足够的表单空间。
+// Reduce spacing on mobile screens to preserve room for the form.
+@media (max-width: 480px) {
+  .login-page {
+    padding: 20px 16px;
+  }
+
+  .login-card {
+    padding: 28px 24px;
+    border-radius: 16px;
+  }
+
+  .login-header h1 {
+    font-size: 24px;
+  }
+}

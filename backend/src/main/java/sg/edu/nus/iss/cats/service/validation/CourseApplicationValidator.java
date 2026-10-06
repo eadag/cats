@@ -67,11 +67,23 @@ public class CourseApplicationValidator {
         return application.isPendingReview() || application.getApplicationStatus() == ApplicationStatus.APPROVED;
     }
 
+    // 为界面提供与写操作相同的开课前判断，最终提交仍重新校验。
+    // Provide the same pre-start check for the UI; mutations still validate again at submission.
+    public boolean isBeforeStart(CourseBatch batch) {
+        return time.now().isBefore(batch.getStartDate().atTime(batch.getStartTime()));
+    }
+
     // 按开始日期和开始时间检查课程尚未开始；已经到达或超过开始时刻则抛出异常。
     // Require the current time to be before the batch's start date and time, failing at or after the start.
     public void requireBeforeStart(CourseBatch batch) {
-        if (!time.now().isBefore(batch.getStartDate().atTime(batch.getStartTime())))
+        if (!isBeforeStart(batch))
             throw new IllegalStateException("The course has already started");
+    }
+
+    // 页面和完成写操作复用同一结束日期规则，不依赖浏览器时钟。
+    // Share the same end-date rule between the listing and completion mutation, independent of the browser clock.
+    public boolean isCompletedPeriod(CourseBatch batch) {
+        return time.today().isAfter(calculator.endDate(batch));
     }
 
     // 要求当前日期晚于课程最后一天；由于没有结束时间，最后一天当天也不能标记完成。
@@ -79,7 +91,7 @@ public class CourseApplicationValidator {
     public void requireCompletedPeriod(CourseBatch batch) {
         // 表中没有结束时间，所以只能在课程最后一天结束后标记完成。
         // The schema has no end time; completion is available after the final calendar date.
-        if (!time.today().isAfter(calculator.endDate(batch)))
+        if (!isCompletedPeriod(batch))
             throw new IllegalStateException("The course period has not finished");
     }
 

@@ -70,18 +70,39 @@ public class CourseFeeClaimController {
         return ResponseEntity.created(URI.create("/api/course-fee-claims/" + response.claimId())).body(response);
     }
 
+    // 编辑待审批报销；新的 receipt 和 certificate 均可省略以保留原附件。
+    // Edit a pending claim; omit receipt or certificate to retain its existing evidence.
+    @PutMapping(value = "/{claimId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public CourseFeeClaimResponse updateClaim(@PathVariable @Positive Long claimId,
+            @Valid @RequestPart("claim") UpdateCourseFeeClaimRequest request,
+            @RequestPart(value = "receipt", required = false) MultipartFile receipt,
+            @RequestPart(value = "certificate", required = false) MultipartFile certificate) {
+        List<AttachmentUpload> uploads = new ArrayList<>();
+        if (receipt != null) uploads.add(attachmentReader.read(receipt, AttachmentType.RECEIPT));
+        if (certificate != null) uploads.add(attachmentReader.read(certificate, AttachmentType.COMPLETION_CERTIFICATE));
+        return CourseFeeClaimResponse.from(service.updateClaim(claimId, request.claimAmount(), request.expectedVersion(), uploads));
+    }
+
+    // 保留撤回记录，返回更新后的状态和版本。
+    // Retain the withdrawn record and return its updated state and version.
+    @PostMapping("/{claimId}/withdraw")
+    public CourseFeeClaimResponse withdrawClaim(@PathVariable @Positive Long claimId,
+            @Valid @RequestBody WithdrawCourseFeeClaimRequest request) {
+        return CourseFeeClaimResponse.from(service.withdrawClaim(claimId, request.expectedVersion()));
+    }
+
     // 直属经理批准报销，尚不登记支付。
     // Let the direct manager approve a claim without recording payment.
     @PostMapping("/{claimId}/approve")
     public CourseFeeClaimResponse approveClaim(@PathVariable @Positive Long claimId, @Valid @RequestBody ReviewClaimRequest request) {
-        return CourseFeeClaimResponse.from(service.approveClaim(claimId, request.reviewComment()));
+        return CourseFeeClaimResponse.from(service.approveClaim(claimId, request.reviewComment(), request.expectedVersion()));
     }
 
     // 直属经理填写原因并拒绝报销。
     // Let the direct manager reject a claim with a reason.
     @PostMapping("/{claimId}/reject")
     public CourseFeeClaimResponse rejectClaim(@PathVariable @Positive Long claimId, @Valid @RequestBody ReviewClaimRequest request) {
-        return CourseFeeClaimResponse.from(service.rejectClaim(claimId, request.reviewComment()));
+        return CourseFeeClaimResponse.from(service.rejectClaim(claimId, request.reviewComment(), request.expectedVersion()));
     }
 
     // 管理员登记实际付款；Service 处理差价返还和重复付款检查。

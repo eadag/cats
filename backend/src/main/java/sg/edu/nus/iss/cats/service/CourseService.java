@@ -64,6 +64,10 @@ public interface CourseService {
     // Return all course categories to an authenticated user for display and filtering.
     List<CourseCategory> getAllCourseCategories();
 
+    // 仅补建已有枚举中的缺失分类，不修改已存在的分类。
+    // Initialize only missing categories from the existing enum without changing existing records.
+    List<CourseCategory> initializeCourseCategories();
+
     // 管理员查询全部课程领域，包括已停用的领域。
     // Let an admin list every course domain, including inactive ones.
     List<CourseDomain> getAllCourseDomains();

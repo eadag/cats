@@ -1,0 +1,81 @@
+<div class="input-wrap">
+  <input
+    type="text"
+    [attr.aria-label]="label"
+    [value]="display"
+    [placeholder]="placeholder"
+    [disabled]="disabled"
+    (input)="input($event)"
+    (blur)="blur()"
+    autocomplete="off"
+    [attr.maxlength]="mode === 'month' ? 7 : mode === 'date' ? 10 : 19"
+  />
+  <button
+    type="button"
+    class="calendar-button"
+    [attr.aria-label]="'Choose ' + label"
+    [attr.aria-expanded]="opened"
+    [disabled]="disabled"
+    (click)="toggle()"
+  >
+    ▦
+  </button>
+</div>
+@if (opened) {
+  <section
+    class="picker"
+    role="group"
+    [attr.aria-label]="label + ' calendar'"
+    [style.left.px]="left"
+    [style.top.px]="top"
+  >
+    <div class="heading">
+      <button type="button" aria-label="Previous calendar month" (click)="move(-1)">‹</button
+      ><select aria-label="Calendar month name" [value]="viewMonth" (change)="monthChanged($event)">
+        @for (month of months; track month; let i = $index) {
+          <option [value]="i" [selected]="i === viewMonth">{{ month }}</option>
+        }</select
+      ><input
+        type="number"
+        aria-label="Calendar year"
+        [value]="viewYear"
+        min="1"
+        max="9999"
+        (change)="yearChanged($event)"
+      /><button type="button" aria-label="Next calendar month" (click)="move(1)">›</button>
+    </div>
+    @if (mode !== 'month') {
+      <div class="grid">
+        @for (day of weekdays; track day) {
+          <span>{{ day }}</span>
+        }
+        @for (day of days; track $index) {
+          @if (day) {
+            <button
+              type="button"
+              [disabled]="unavailable(day)"
+              [class.selected]="value.startsWith(date(day))"
+              [attr.aria-label]="date(day)"
+              (click)="choose(day)"
+            >
+              {{ day }}
+            </button>
+          } @else {
+            <span></span>
+          }
+        }
+      </div>
+    } @else {
+      <button type="button" class="select-month" (click)="chooseMonth()">
+        Select {{ months[viewMonth] }} {{ viewYear }}
+      </button>
+    }
+    @if (mode === 'datetime-local') {
+      <p>Time uses the 24-hour format: HH:mm.</p>
+    }
+    <div class="footer">
+      <button type="button" (click)="clear()">Clear</button
+      ><button type="button" (click)="close()">Close</button>
+    </div>
+  </section>
+}

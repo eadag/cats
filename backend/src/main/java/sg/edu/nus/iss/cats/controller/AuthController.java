@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import sg.edu.nus.iss.cats.dto.request.LoginRequest;
+import sg.edu.nus.iss.cats.dto.request.ChangePasswordRequest;
 import sg.edu.nus.iss.cats.dto.response.LoginResponse;
 import sg.edu.nus.iss.cats.service.AuthService;
 import sg.edu.nus.iss.cats.service.security.SessionCurrentEmployeeProvider;
@@ -83,11 +84,30 @@ public class AuthController {
         if (session == null) return false;
         try {
             Object employeeId = session.getAttribute(SessionCurrentEmployeeProvider.EMPLOYEE_ID_ATTRIBUTE);
-            return employeeId instanceof Long id && id > 0
+            boolean complete = employeeId instanceof Long id && id > 0
                     && session.getAttribute(SessionCurrentEmployeeProvider.LOGIN_MODE_ATTRIBUTE) instanceof LoginMode;
+            if (!complete) return false;
+            // 停用账号的旧会话不阻挡重新登录，仍须再次验证新凭证。
+            // A disabled account's old session must not block sign-in; new credentials are still verified.
+            try { authService.getCurrentEmployee(); }
+            catch (sg.edu.nus.iss.cats.exception.AuthenticationRequiredException error) {
+                invalidateExistingSession(request);
+                return false;
+            }
+            return true;
         } catch (IllegalStateException error) {
             return false;
         }
+    }
+
+    // 业务事务成功保存新密码后才退出当前会话；校验失败保留原密码和会话。
+    // Invalidate the current session only after the service commits the new password; validation failures retain the original password and session.
+    @PostMapping(value = "/change-password", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePasswordRequest change,
+            HttpServletRequest request) {
+        authService.changePassword(change.currentPassword(), change.newPassword(), change.confirmPassword());
+        invalidateExistingSession(request);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     // 退出时使服务器会话失效；没有登录或重复退出也返回 204，不创建新会话。

@@ -145,6 +145,38 @@ class BasicAuthIntegrationTests {
         });
     }
 
+    // 管理员能够读取全公司申请，Staff 入口即使拥有 Admin 角色也不能访问。
+    // Admin can read all applications; the Staff entrance remains denied even for an account with an Admin role.
+    @Test
+    void organisationApplicationsAreAdminOnlyAndReadOnly() throws Exception {
+        MockHttpSession staff = loginSession("staff");
+        MockHttpSession dual = loginSession("dual");
+        submitApplication(staff); submitApplication(dual);
+        mvc.perform(get("/api/course-applications")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/course-applications").session(staff)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/course-applications").session(dual)).andExpect(status().isForbidden());
+        MockHttpSession admin = loginSession("admin", LoginMode.ADMIN);
+        mvc.perform(get("/api/course-applications").session(admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2)).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(content().string(not(containsString(passwordHash))));
+        mvc.perform(get("/api/course-applications").session(admin)).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    // 固定分类初始化可重复调用，只补缺失值并保留已有 EXT 代码。
+    // Fixed category initialization is repeatable, adds only missing values and retains the existing EXT code.
+    @Test
+    void categoryInitializationRequiresAdminAndPreservesExistingRecords() throws Exception {
+        MockHttpSession staff = loginSession("staff");
+        mvc.perform(post("/api/course-categories/initialize").session(staff)).andExpect(status().isForbidden());
+        MockHttpSession admin = loginSession("admin", LoginMode.ADMIN);
+        mvc.perform(post("/api/course-categories/initialize").session(admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(3)).andExpect(content().string(containsString("EXT")));
+        mvc.perform(post("/api/course-categories/initialize").session(admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(get("/api/course-categories").session(staff)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(3));
+    }
+
     // 正确凭证建立新会话并保存员工 ID 和入口；匿名会话被替换，资料查询不暴露密码。
     // Valid credentials replace an anonymous session with employee ID and entrance, and profile reads expose no password.
     @Test
@@ -476,13 +508,187 @@ class BasicAuthIntegrationTests {
         MockHttpSession legacy = new MockHttpSession();
         legacy.setAttribute(SessionCurrentEmployeeProvider.EMPLOYEE_ID_ATTRIBUTE, staffId);
         mvc.perform(get("/api/auth/me").session(legacy)).andExpect(status().isUnauthorized());
-        legacy.setAttribute(SessionCurrentEmployeeProvider.LOGIN_MODE_ATTRIBUTE, "ADMIN");
-        mvc.perform(get("/api/auth/me").session(legacy)).andExpect(status().isUnauthorized());
+        assertTrue(legacy.isInvalid());
+        // 无效会话已被销毁，另建一个会话测试错误的入口类型。
+        // The invalid session has been destroyed; use another session to test a malformed entrance type.
+        MockHttpSession malformed = new MockHttpSession();
+        malformed.setAttribute(SessionCurrentEmployeeProvider.EMPLOYEE_ID_ATTRIBUTE, staffId);
+        malformed.setAttribute(SessionCurrentEmployeeProvider.LOGIN_MODE_ATTRIBUTE, "ADMIN");
+        mvc.perform(get("/api/auth/me").session(malformed)).andExpect(status().isUnauthorized());
+        assertTrue(malformed.isInvalid());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
     }
 
     // 从指定真实登录会话提交课程申请。
     // Submit a course application using the specified real login session.
+    // 当前密码错误时拒绝修改，保留会话和原凭证，不泄露密码。
+    // Reject an incorrect current password while retaining the session and original credentials without leaking passwords.
+    @Test
+    void wrongCurrentPasswordCannotChangeCredentials() throws Exception {
+        MockHttpSession session = loginSession("staff");
+        mvc.perform(post("/api/auth/change-password").session(session).contentType(MediaType.APPLICATION_JSON)
+            .content(passwordChange("Incorrect123!", "ChangedPassword123!", "ChangedPassword123!")))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Current password is incorrect."))
+            .andExpect(content().string(not(containsString("Incorrect123!"))))
+            .andExpect(content().string(not(containsString("ChangedPassword123!"))));
+        assertFalse(session.isInvalid());
+        mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isOk());
+        assertTrue(authService.verifyCredentials("staff", TEST_PASSWORD, LoginMode.STAFF).isPresent());
+        assertTrue(authService.verifyCredentials("staff", "ChangedPassword123!", LoginMode.STAFF).isEmpty());
+    }
+
+    // 成功后仅当前会话失效，新密码的空格被保留，其他员工密码不变。
+    // Invalidate the current session on success, preserve spaces in the new password and leave other employees unchanged.
+    @Test
+    void passwordChangeStoresHashAndRequiresNewLogin() throws Exception {
+        MockHttpSession session = loginSession("staff");
+        String replacement = "  ChangedPassword123!  ";
+        mvc.perform(post("/api/auth/change-password").session(session).contentType(MediaType.APPLICATION_JSON)
+            .content(passwordChange(TEST_PASSWORD, replacement, replacement)))
+            .andExpect(status().isNoContent()).andExpect(header().string("Cache-Control", containsString("no-store")))
+            .andExpect(content().string(""));
+        assertTrue(session.isInvalid());
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+        assertTrue(authService.verifyCredentials("staff", TEST_PASSWORD, LoginMode.STAFF).isEmpty());
+        assertTrue(authService.verifyCredentials("staff", replacement.trim(), LoginMode.STAFF).isEmpty());
+        assertTrue(authService.verifyCredentials("staff", replacement, LoginMode.STAFF).isPresent());
+        assertTrue(authService.verifyCredentials("manager", TEST_PASSWORD, LoginMode.STAFF).isPresent());
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 数据库存储新 BCrypt 哈希，不保存任何明文密码。
+            // Store the new BCrypt hash in the database rather than either plaintext password.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                String stored = em.find(Employee.class, staffId).getPasswordHash();
+                assertNotEquals(replacement, stored); assertNotEquals(passwordHash, stored);
+                assertTrue(passwordEncoder.matches(replacement, stored)); return null;
+            }
+        });
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(credentials("staff", replacement)))
+            .andExpect(status().isOk());
+    }
+
+    // 后端独立验证确认密码、相同密码、空白和 UTF-8 字节上限，不依赖前端。
+    // Independently check confirmation, unchanged passwords, blank input and UTF-8 limits without relying on the frontend.
+    @Test
+    void passwordChangeValidatesAllInputsAndRequiresLogin() throws Exception {
+        mvc.perform(post("/api/auth/change-password").contentType(MediaType.APPLICATION_JSON)
+            .content(passwordChange(TEST_PASSWORD, "ChangedPassword123!", "ChangedPassword123!")))
+            .andExpect(status().isUnauthorized());
+        MockHttpSession session = loginSession("staff");
+        List<String> invalid = List.of(
+            passwordChange(TEST_PASSWORD, "ChangedPassword123!", "Mismatch123!"),
+            passwordChange(TEST_PASSWORD, TEST_PASSWORD, TEST_PASSWORD),
+            passwordChange(TEST_PASSWORD, "   ", "   "),
+            passwordChange(TEST_PASSWORD, "密".repeat(25), "密".repeat(25)));
+        for (String body : invalid) {
+            mvc.perform(post("/api/auth/change-password").session(session).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+            assertFalse(session.isInvalid());
+        }
+        assertTrue(authService.verifyCredentials("staff", TEST_PASSWORD, LoginMode.STAFF).isPresent());
+        assertEquals("ChangePasswordRequest[passwords=REDACTED]",
+            new sg.edu.nus.iss.cats.dto.request.ChangePasswordRequest(TEST_PASSWORD, "Secret", "Secret").toString());
+    }
+
+    // Admin 入口使用相同的本人密码流程，不修改角色或用户名。
+    // The Admin entrance uses the same own-password workflow without changing roles or usernames.
+    @Test
+    void adminCanChangeOwnPassword() throws Exception {
+        MockHttpSession session = loginSession("admin");
+        mvc.perform(post("/api/auth/change-password").session(session).contentType(MediaType.APPLICATION_JSON)
+            .content(passwordChange(TEST_PASSWORD, "AdminChanged123!", "AdminChanged123!"))).andExpect(status().isNoContent());
+        assertTrue(session.isInvalid());
+        assertTrue(authService.verifyCredentials("admin", "AdminChanged123!", LoginMode.ADMIN).isPresent());
+    }
+
+    // 使用固定测试密码构建请求，不打印请求正文。
+    // Build requests using fixed test passwords without printing request bodies.
+    private String passwordChange(String current, String replacement, String confirmation) {
+        return """
+            {"currentPassword":"%s","newPassword":"%s","confirmPassword":"%s"}
+            """.formatted(current, replacement, confirmation);
+    }
+
+    // 停用不删除申请及预占余额；旧会话失效，重新登录也被拒绝。
+    // Deactivation retains applications and reserved balances, invalidates old sessions and rejects fresh sign-in.
+    @Test
+    void deactivationPreservesHistoryAndRejectsExistingAndNewSessions() throws Exception {
+        MockHttpSession staff = loginSession("staff");
+        MockHttpSession another = loginSession("staff");
+        MvcResult application = submitApplication(staff);
+        long applicationId = number(application, "$.applicationId");
+        MockHttpSession admin = loginSession("admin");
+        mvc.perform(get("/api/employees/" + staffId).session(admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.isActive").value(true));
+        mvc.perform(post("/api/employees/" + staffId + "/deactivate").session(admin)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/employees/" + staffId + "/deactivate").session(admin)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/employees/" + staffId).session(admin))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.isActive").value(false));
+        mvc.perform(get("/api/course-applications/" + applicationId).session(admin)).andExpect(status().isOk());
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 核实没有删除角色、申请、余额，也没有自动退回预占资金。
+            // Verify roles, applications and balances remain without silently refunding reservations.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                assertFalse(em.find(Employee.class, staffId).getIsActive());
+                assertFalse(em.find(Employee.class, staffId).getRoles().isEmpty());
+                assertNotNull(em.find(CourseApplication.class, applicationId));
+                assertEquals(0, em.find(EmployeeTrainingBalance.class, staffId).getRemainingBalance().compareTo(new BigDecimal("900")));
+                return null;
+            }
+        });
+        mvc.perform(get("/api/auth/me").session(staff)).andExpect(status().isUnauthorized());
+        assertTrue(staff.isInvalid());
+        mvc.perform(get("/api/employees/me").session(another)).andExpect(status().isUnauthorized());
+        assertTrue(another.isInvalid());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+            .content(credentials("staff", TEST_PASSWORD))).andExpect(status().isUnauthorized());
+    }
+
+    // 两个入口使用同一停用状态，不能从 Admin 或 Staff 入口绕过。
+    // Both entrances share activation state, preventing bypass through either Admin or Staff.
+    @Test
+    void inactiveDualRoleCannotUseEitherEntranceOrChangePassword() throws Exception {
+        MockHttpSession staff = loginSession("dual", LoginMode.STAFF);
+        MockHttpSession adminEntrance = loginSession("dual", LoginMode.ADMIN);
+        MockHttpSession oldLogin = loginSession("dual", LoginMode.STAFF);
+        MockHttpSession admin = loginSession("admin");
+        mvc.perform(post("/api/employees/" + dualId + "/deactivate").session(admin)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/auth/change-password").session(staff).contentType(MediaType.APPLICATION_JSON)
+            .content(passwordChange(TEST_PASSWORD, "ChangedPassword123!", "ChangedPassword123!"))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/employees").session(adminEntrance)).andExpect(status().isUnauthorized());
+        assertTrue(staff.isInvalid()); assertTrue(adminEntrance.isInvalid());
+        for (LoginMode mode : LoginMode.values()) {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(credentials("dual", TEST_PASSWORD, mode))).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/auth/login").session(oldLogin).contentType(MediaType.APPLICATION_JSON)
+            .content(credentials("dual", TEST_PASSWORD))).andExpect(status().isUnauthorized());
+        assertTrue(oldLogin.isInvalid());
+    }
+
+    // 限定 Admin 入口，防止自停用；经理转移在职下属后才可停用。
+    // Require Admin entrance, prevent self-deactivation and require reassignment before deactivating managers.
+    @Test
+    void deactivationRequiresAdminAndReassignment() throws Exception {
+        mvc.perform(post("/api/employees/" + staffId + "/deactivate")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/employees/" + staffId + "/deactivate").session(loginSession("manager")))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/api/employees/" + staffId + "/deactivate").session(loginSession("dual", LoginMode.STAFF)))
+            .andExpect(status().isForbidden());
+        MockHttpSession admin = loginSession("admin");
+        mvc.perform(post("/api/employees/" + adminId + "/deactivate").session(admin)).andExpect(status().isConflict());
+        mvc.perform(post("/api/employees/" + managerId + "/deactivate").session(admin)).andExpect(status().isConflict());
+        mvc.perform(post("/api/employees/999999/deactivate").session(admin)).andExpect(status().isNotFound());
+        for (Long id : List.of(staffId, dualId)) {
+            mvc.perform(put("/api/employees/" + id + "/reporting-manager").session(admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reportingManagerId\":null}"))
+                .andExpect(status().isNoContent());
+        }
+        mvc.perform(post("/api/employees/" + managerId + "/deactivate").session(admin)).andExpect(status().isNoContent());
+        mvc.perform(put("/api/employees/" + staffId + "/reporting-manager").session(admin)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"reportingManagerId\":" + managerId + "}"))
+            .andExpect(status().isBadRequest());
+    }
+
     private MvcResult submitApplication(MockHttpSession session) throws Exception {
         return mvc.perform(post("/api/course-applications").session(session).contentType(MediaType.APPLICATION_JSON)
             .content("{\"batchId\":" + batchId + ",\"justification\":\"Relevant training\"}"))

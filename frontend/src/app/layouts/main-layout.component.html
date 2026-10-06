@@ -1,0 +1,21 @@
+@if (isLoading()) {
+  <p role="status">
+    Loading your workspace...
+  </p>
+}
+
+@if (errorMessage()) {
+  <div role="alert">
+    <p>{{ errorMessage() }}</p>
+
+    <app-retry-button (retry)="loadSession()" [disabled]="isLoading()" />
+  </div>
+}
+
+@if (session(); as currentSession) {
+  <app-top-navigation [session]="currentSession" />
+
+  <main id="main-content">
+    <router-outlet />
+  </main>
+}

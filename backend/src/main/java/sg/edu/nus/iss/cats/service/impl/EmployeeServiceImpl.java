@@ -119,6 +119,24 @@ public class EmployeeServiceImpl implements EmployeeService {
             throw new IllegalStateException("An admin cannot remove their own admin role");
         employee.removeRole(role);
     }
+    // 禁止停用自己；先转移在职下属，停用不删除或自动结算任何历史业务。
+    // Prevent self-deactivation and require active reports to be reassigned; retain all records without automatic settlement.
+    @Override
+    @Transactional
+    public void deactivateEmployee(Long employeeId) {
+        Employee actor = access.admin();
+        employees.lockHierarchy();
+        Employee employee = find(employeeId);
+        if (actor.getEmployeeId().equals(employeeId))
+            throw new IllegalStateException("An admin cannot deactivate their own account");
+        if (!employee.getIsActive()) return;
+        for (Employee subordinate : employees.findByReportingManager_EmployeeId(employeeId)) {
+            if (subordinate.getIsActive())
+                throw new IllegalStateException("Reassign active direct reports before deactivating this employee");
+        }
+        employee.deactivate();
+    }
+
     // 校验员工 ID 并读取员工记录，不存在时抛出异常；具体操作权限由外层业务方法检查。
     // Validate the employee ID and load the employee or fail if missing; the outer business method checks operation permissions.
     private Employee find(Long id) {
@@ -129,6 +147,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     private Employee findManager(Long id) {
         if (id == null) return null;
         Employee manager = find(id);
+        if (!manager.getIsActive()) throw new IllegalArgumentException("Reporting manager must be active");
         if (!access.hasRole(manager, "MANAGER")) throw new IllegalArgumentException("Reporting manager must have the manager role");
         return manager;
     }

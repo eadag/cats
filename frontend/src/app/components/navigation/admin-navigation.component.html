@@ -1,0 +1,25 @@
+<nav class="admin-navigation" aria-label="Admin navigation">
+  @for (item of items; track item.path) {
+    @if (item.children; as children) {
+      <div class="navigation-group" (keydown.escape)="escape($event, groupButton)">
+        <button #groupButton type="button" class="navigation-link group-trigger"
+          [class.active]="isActive(item)" [class.expanded]="openGroup() === item.path"
+          [attr.aria-expanded]="openGroup() === item.path"
+          [attr.aria-controls]="'admin-nav-' + item.path" (click)="toggle(item.path)">
+          {{ item.label }}
+          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+        </button>
+        <div class="dropdown" [id]="'admin-nav-' + item.path" [hidden]="openGroup() !== item.path">
+          @for (child of children; track child.path) {
+            <a [routerLink]="child.path" routerLinkActive="selected" ariaCurrentWhenActive="page"
+              (click)="close()">{{ child.label }}</a>
+          }
+        </div>
+      </div>
+    } @else {
+      <a class="navigation-link" [routerLink]="item.path" routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: item.path === '/admin' }"
+        ariaCurrentWhenActive="page" (click)="close()">{{ item.label }}</a>
+    }
+  }
+</nav>

@@ -1,0 +1,74 @@
+<main class="home" aria-labelledby="manager-home-title">
+  <header class="welcome">
+    <div><p class="eyebrow">TEAM OVERVIEW</p><h1 id="manager-home-title">Welcome back{{ data() ? ', ' + data()!.fullName : '' }}</h1>
+      <p>Manage approvals and keep track of your team's training.</p></div>
+    <time [attr.datetime]="today">{{ today | date:'EEEE, d MMMM yyyy' }}</time>
+  </header>
+  @if (loading()) { <p class="notice" role="status">Loading your team dashboard…</p> }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }} <app-retry-button (retry)="loadDashboard()" /></p> }
+
+  <section class="stats" aria-label="Team summary">
+    <a class="stat applications" routerLink="/staff/manager/application-approvals"><span>Pending Applications</span>
+      <strong>{{ data() ? pendingApplications : '—' }}</strong><small>Awaiting your review <span aria-hidden="true">↗</span></small></a>
+    <a class="stat claims" routerLink="/staff/manager/claim-approvals"><span>Pending Claims</span>
+      <strong>{{ data() ? data()!.pendingClaims : '—' }}</strong><small>Awaiting your review <span aria-hidden="true">↗</span></small></a>
+    <a class="stat upcoming" routerLink="/staff/manager/team-training"><span>Upcoming Training</span>
+      <strong>{{ data() ? upcomingTraining.length : '—' }}</strong><small>Approved · Next 30 days <span aria-hidden="true">↗</span></small></a>
+  </section>
+
+  <div class="overview">
+    <section class="panel calendar" aria-labelledby="calendar-title">
+      <header class="panel-heading"><div><h2 id="calendar-title">Team Training Calendar</h2><p>Training schedules for your direct reports</p></div>
+        <div class="calendar-controls"><button type="button" aria-label="Previous month" (click)="changeMonth(-1)">‹</button>
+          <strong aria-live="polite">{{ month() | date:'MMMM yyyy' }}</strong>
+          <button type="button" aria-label="Next month" (click)="changeMonth(1)">›</button><button type="button" (click)="goToToday()">Today</button></div>
+      </header>
+      @if (holidayLoading()) { <p class="notice" role="status">Loading calendar dates…</p> }
+      @if (holidayError()) { <p class="notice error" role="alert">{{ holidayError() }} <app-retry-button (retry)="loadHolidays()" /></p> }
+      <div class="weekdays" aria-hidden="true">@for (day of weekdays; track day) { <span>{{ day }}</span> }</div>
+      <div class="calendar-grid" [attr.aria-busy]="loading() || holidayLoading()">
+        @for (day of calendarDays; track day.key) {
+          <div class="day" [class.weekend]="day.weekend" [class.outside]="!day.inMonth" [class.current]="day.today">
+            <time class="day-number" [attr.datetime]="day.key" [attr.aria-label]="day.key + (day.today ? ', Today' : '')">{{ day.day }}</time>
+            @for (event of day.events.slice(0, 2); track event.key) {
+              <button type="button" class="event" [class]="'event ' + event.kind" [title]="event.detail"
+                [attr.aria-label]="day.key + ': ' + event.detail" (click)="selectDay(day.key)">{{ event.name }}</button>
+            }
+            @if (day.events.length > 2) { <button type="button" class="more" (click)="selectDay(day.key)" [attr.aria-label]="'View all events for ' + day.key">+{{ day.events.length - 2 }} more</button> }
+          </div>
+        }
+      </div>
+      <div class="legend"><span><i class="pending"></i>Pending</span><span><i class="approved"></i>Approved</span>
+        <span><i class="holiday"></i>Public holiday</span><span><i class="today-dot"></i>Today</span></div>
+      <p class="caption">Training excludes weekends and public holidays. Select an event to view details.</p>
+      @if (selectedDay()) {
+        <section class="day-details" aria-label="Selected day details">
+          <header><h3>{{ selectedDay() | date:'EEEE, d MMMM yyyy' }}</h3><button type="button" class="text-button" (click)="selectedDay.set(null)">Close</button></header>
+          @for (event of visibleDayEvents; track event.key) { <p><i [class]="event.kind"></i>{{ event.detail }}</p> }
+          <app-pagination label="Daily events" [totalItems]="selectedEvents.length" [pageSize]="pageSize" [page]="dayPage()" (pageChange)="dayPage.set($event)" />
+        </section>
+      }
+    </section>
+
+    <section class="panel upcoming-list" aria-labelledby="upcoming-title">
+      <header><h2 id="upcoming-title">Upcoming Team Training</h2><p>Approved · Next 30 days</p></header>
+      <table><colgroup><col class="employee-col"><col class="course-col"><col class="date-col"></colgroup>
+        <thead><tr><th>Employee</th><th>Course</th><th>Start date</th></tr></thead>
+        <tbody>
+          @if (loading()) { <tr><td colspan="3" class="empty">Loading upcoming training…</td></tr> }
+          @else if (error()) { <tr><td colspan="3" class="empty">Team training could not be loaded.</td></tr> }
+          @else {
+            @for (item of visibleUpcoming; track item.applicationId) {
+              <tr><td [title]="item.employeeName">{{ item.employeeName }}</td><td [title]="item.courseName">{{ item.courseName }}</td>
+                <td [title]="item.startDate">{{ item.startDate | date:'dd MMM' }}</td></tr>
+            } @empty { <tr><td colspan="3" class="empty">No approved training starts in the next 30 days.</td></tr> }
+          }
+        </tbody>
+      </table>
+      <app-pagination label="Upcoming team training" [totalItems]="upcomingTraining.length" [pageSize]="pageSize"
+        [page]="currentUpcomingPage" [disabled]="loading() || !!error()" (pageChange)="upcomingPage.set($event)" />
+      <p class="caption">Each employee's approved application is counted separately.</p>
+      <a class="view-all" routerLink="/staff/manager/team-training">View team training <span aria-hidden="true">→</span></a>
+    </section>
+  </div>
+</main>

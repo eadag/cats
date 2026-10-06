@@ -1,0 +1,27 @@
+<section class="profile-page" aria-labelledby="profile-title">
+  <header><h1 id="profile-title">My Profile</h1><p>View your username and manage your password.</p></header>
+  @if (loading()) { <p class="notice" role="status">Loading your profile…</p> }
+  @if (loadError()) { <div class="notice error" role="alert">{{ loadError() }} <app-retry-button (retry)="load()" /></div> }
+  <section class="profile-card" aria-label="Account details">
+    <div class="account-row"><div><span class="label">Username</span><strong>{{ loading() || loadError() ? '—' : username() }}</strong></div>
+      @if (!editing() && !changed()) { <button class="primary" type="button" (click)="startEditing()" [disabled]="loading() || !!loadError()">Change Password</button> }
+    </div>
+    @if (changed()) {
+      <div class="notice success" role="status">Your password has been changed. Please sign in again with your new password.</div>
+      <a class="primary login-link" [routerLink]="loginPath">Sign In</a>
+    }
+    @if (editing()) {
+      <form (ngSubmit)="save()" novalidate [attr.aria-busy]="busy()">
+        <h2>Change Password</h2><p>Verify your current password to set a new one.</p>
+        @if (message()) { <div class="notice error" role="alert">{{ message() }}</div> }
+        <fieldset [disabled]="busy() || uncertain()">
+          <label for="current-password">Current password *</label><input id="current-password" name="currentPassword" type="password" autocomplete="current-password" [(ngModel)]="currentPassword" required maxlength="72">
+          <label for="new-password">New password *</label><input id="new-password" name="newPassword" type="password" autocomplete="new-password" [(ngModel)]="newPassword" required maxlength="72">
+          <label for="confirm-password">Confirm new password *</label><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" [(ngModel)]="confirmPassword" required maxlength="72">
+        </fieldset>
+        <p class="help">After saving, you will need to sign in again.</p>
+        <footer><button class="primary" type="submit" [disabled]="busy() || uncertain()">{{ busy() ? 'Saving…' : 'Save Password' }}</button><button type="button" (click)="cancel()" [disabled]="busy()">Cancel</button></footer>
+      </form>
+    }
+  </section>
+</section>

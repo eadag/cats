@@ -1,0 +1,101 @@
+import { Component, ElementRef, HostListener, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+interface AdminNavigationLink {
+  label: string;
+  path: string;
+}
+interface AdminNavigationItem extends AdminNavigationLink {
+  children?: AdminNavigationLink[];
+}
+
+// 管理入口单独维护导航，避免影响 Staff 和 Manager 的菜单。
+// Maintain navigation separately for Admin without changing Staff or Manager menus.
+@Component({
+  selector: 'app-admin-navigation',
+  standalone: true,
+  imports: [RouterLink, RouterLinkActive],
+  templateUrl: './admin-navigation.component.html',
+  styleUrl: './admin-navigation.component.scss'
+})
+export class AdminNavigationComponent {
+  readonly openGroup = signal('');
+  readonly currentUrl = signal('');
+  readonly items: AdminNavigationItem[] = [
+    { label: 'Home', path: '/admin' },
+    { label: 'People', path: 'people', children: [
+      { label: 'Employees & Entitlement', path: '/admin/employees' },
+      { label: 'Approval Hierarchy', path: '/admin/hierarchy' },
+      { label: 'Designations', path: '/admin/designations' }
+    ] },
+    { label: 'Course Catalogue', path: 'catalogue', children: [
+      { label: 'Courses & Batches', path: '/admin/courses' },
+      { label: 'Categories & Domains', path: '/admin/categories' },
+      { label: 'Training Providers', path: '/admin/providers' }
+    ] },
+    { label: 'Public Holidays', path: '/admin/public-holidays' },
+    { label: 'Applications', path: '/admin/applications' },
+    { label: 'Claims', path: '/admin/claims' },
+    { label: 'Training Calendar', path: '/admin/calendar' }
+  ];
+
+  // 监听已完成的导航，关闭下拉框并同步当前分组的高亮。
+  // Observe completed navigation to close dropdowns and update the active group.
+  constructor(private readonly router: Router, private readonly host: ElementRef<HTMLElement>) {
+    this.currentUrl.set(router.url);
+    const navigation = this;
+    router.events.pipe(takeUntilDestroyed()).subscribe({
+      next(event): void {
+        if (event instanceof NavigationEnd) {
+          navigation.currentUrl.set(event.urlAfterRedirects);
+          navigation.close();
+        }
+      }
+    });
+  }
+
+  // 同一时刻只展开一组，再次点击当前分组即可收起。
+  // Expand only one group at a time and collapse it when clicked again.
+  toggle(group: string): void {
+    this.openGroup.set(this.openGroup() === group ? '' : group);
+  }
+
+  // 统一关闭下拉框，供导航和外部点击复用。
+  // Close the dropdown for navigation and outside-click handling.
+  close(): void {
+    this.openGroup.set('');
+  }
+
+  // 根据子页面网址高亮所属分组，支持刷新、返回和详情子路由。
+  // Highlight the owning group from its child URL, including refreshes, history and detail routes.
+  isActive(item: AdminNavigationItem): boolean {
+    const path = this.currentUrl().split('?')[0].split('#')[0];
+    for (const child of item.children ?? []) {
+      if (path === child.path || path.startsWith(child.path + '/')) return true;
+    }
+    return false;
+  }
+
+  // 按 Escape 收起下拉框，并将键盘焦点交还给分组按钮。
+  // Close the dropdown on Escape and return keyboard focus to its trigger.
+  escape(event: Event, trigger: HTMLButtonElement): void {
+    event.stopPropagation();
+    this.close();
+    trigger.focus();
+  }
+
+  // 点击导航之外的位置时收起分组，包括点击头像菜单。
+  // Close the group when clicking outside navigation, including the account menu.
+  @HostListener('document:click', ['$event'])
+  onOutsideClick(event: MouseEvent): void {
+    if (event.target instanceof Node && !this.host.nativeElement.contains(event.target)) this.close();
+  }
+
+  // 使用 Tab 离开整个导航时收起下拉框，保留组内键盘操作。
+  // Close on Tab leaving navigation while retaining keyboard access within the group.
+  @HostListener('focusout', ['$event'])
+  onFocusOut(event: FocusEvent): void {
+    if (!(event.relatedTarget instanceof Node) || !this.host.nativeElement.contains(event.relatedTarget)) this.close();
+  }
+}

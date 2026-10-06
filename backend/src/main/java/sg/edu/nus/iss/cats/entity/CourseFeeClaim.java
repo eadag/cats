@@ -11,7 +11,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.Version;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -46,6 +46,34 @@ public class CourseFeeClaim {
     @Column (name = "update_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    // 记录版本防止旧页面覆盖较新的报销修改。
+    // Track the version so stale pages cannot overwrite newer claim changes.
+    @Version
+    @Column(name = "version", nullable = false)
+    private Integer version = 0;
+
+    // 返回页面进行并发检查所需的版本号。
+    // Return the version required for concurrent-edit checks.
+    public Integer getVersion() { return version; }
+
+    // 只允许修改待审批报销的金额，并保留原课程申请。
+    // Allow amount changes only while pending, retaining the original course application.
+    public void updateAmount(BigDecimal amount) {
+        if (!isPending()) throw new IllegalStateException("Only pending claims can be edited");
+        BigDecimal checked = DomainChecks.positiveDecimal(amount, "Claim amount");
+        if (checked.compareTo(courseApplication.getCourseBatch().getCourseFee()) > 0)
+            throw new IllegalArgumentException("Claim amount cannot exceed the course fee");
+        this.claimAmount = checked;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    // 撤回待审批报销，保留记录和附件，不改变已完成的课程或培训额度。
+    // Withdraw a pending claim while retaining its record and evidence, without changing completed training or allowance.
+    public void withdraw() {
+        if (!isPending()) throw new IllegalStateException("Only pending claims can be withdrawn");
+        this.status = ClaimStatus.WITHDRAWN;
+    }
+
     @PrePersist 
     private void prePersist() {
         LocalDateTime now = LocalDateTime.now();
@@ -57,8 +85,8 @@ public class CourseFeeClaim {
         this.updatedAt = LocalDateTime.now();
     }
 
-    @OneToOne (fetch = jakarta.persistence.FetchType.LAZY, optional = false)
-    @JoinColumn (name = "application_id", nullable = false, unique = true)
+    @ManyToOne (fetch = jakarta.persistence.FetchType.LAZY, optional = false)
+    @JoinColumn (name = "application_id", nullable = false)
     private CourseApplication courseApplication;
 
     @ManyToOne (fetch = jakarta.persistence.FetchType.LAZY, optional = true)
