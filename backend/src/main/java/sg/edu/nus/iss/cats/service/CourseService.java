@@ -8,6 +8,24 @@ import sg.edu.nus.iss.cats.entity.CourseCategory;
 import sg.edu.nus.iss.cats.entity.CourseDomain;
 
 public interface CourseService {
+    // 登录后按四条一页读取已完成课程的实名评价。
+    // Read completed-course named reviews in pages of four after authentication.
+    sg.edu.nus.iss.cats.service.model.CourseReviewPage getCourseReviews(Long courseId, int page);
+
+    // 查询已完成培训的课程满意度汇总。
+    // Read course satisfaction summaries from completed training.
+    List<sg.edu.nus.iss.cats.service.model.CourseRating> getCourseRatings();
+
+    // 在一个事务中创建课程及卡片资料。
+    // Create a course and its card metadata in one transaction.
+    Course createCourse(String name, Long categoryId, Long domainId, Long providerId,
+        String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, java.math.BigDecimal days, java.math.BigDecimal courseFee, java.math.BigDecimal duration);
+
+    // 在一个事务中更新课程及卡片资料，保留未替换的图片。
+    // Update course and card metadata atomically, retaining any unreplaced image.
+    Course updateCourse(Long id, String name, Long categoryId, Long domainId, Long providerId,
+        String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, java.math.BigDecimal days, java.math.BigDecimal courseFee, java.math.BigDecimal duration);
+
 
     // 登录后查询所有已启用的课程，供课程列表展示。
     // Return all active courses for the course catalogue after requiring authentication.
@@ -39,7 +57,9 @@ public interface CourseService {
         String courseName,
         Long categoryId,
         Long domainId,
-        Long providerId
+        Long providerId,
+        java.math.BigDecimal courseFee,
+        java.math.BigDecimal duration
     );
 
     // 管理员更新课程资料及关联；新换入的领域、机构须启用，有申请历史的课程不能改变类别。
@@ -49,7 +69,9 @@ public interface CourseService {
         String courseName,
         Long categoryId,
         Long domainId,
-        Long providerId
+        Long providerId,
+        java.math.BigDecimal courseFee,
+        java.math.BigDecimal duration
     );
 
     // 管理员启用课程；先确认对应领域和培训机构均已启用。

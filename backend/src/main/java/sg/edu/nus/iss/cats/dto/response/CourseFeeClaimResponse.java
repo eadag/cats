@@ -1,5 +1,7 @@
 package sg.edu.nus.iss.cats.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import sg.edu.nus.iss.cats.support.BusinessNumber;
 import sg.edu.nus.iss.cats.entity.CourseFeeClaim;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +12,7 @@ import sg.edu.nus.iss.cats.enums.ClaimStatus;
 // 返回公开字段，不直接序列化 JPA 实体或关联对象图。
 // Expose selected fields without serializing JPA entities or their object graphs.
 public record CourseFeeClaimResponse(
-    Long claimId, 
+    Long claimId,
     Long applicationId, 
     BigDecimal claimAmount, 
     ClaimStatus status, 
@@ -40,4 +42,15 @@ public record CourseFeeClaimResponse(
         }
         return responses;
     }
+
+
+    // 根据主键返回申请编号，不增加数据库字段。
+    // Derive the application number from its key without adding a database column.
+    @JsonProperty("applicationNumber")
+    public String applicationNumber() { return BusinessNumber.application(applicationId); }
+
+    // 根据主键返回报销编号，不增加数据库字段。
+    // Derive the claim number from its key without adding a database column.
+    @JsonProperty("claimNumber")
+    public String claimNumber() { return BusinessNumber.claim(claimId); }
 }

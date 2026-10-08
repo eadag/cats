@@ -6,7 +6,8 @@ import type { HomeHoliday, TrainingStatus } from './staff-dashboard.model';
 // Admin pages use public DTOs and resolve display names through related IDs.
 export interface AdminApplication {
   applicationId: number;
-  employeeId: number;
+  applicationNumber: string;
+  employeeId: number; employeeNumber: string;
   batchId: number;
   applicationStatus: TrainingStatus;
   justification: string;
@@ -48,6 +49,8 @@ export interface ReferenceConfig {
   status: boolean;
 }
 export interface AdminCalendarEvent {
+  courseId?: number;
+  courseCode?: string;
   key: string;
   title: string;
   start: string;

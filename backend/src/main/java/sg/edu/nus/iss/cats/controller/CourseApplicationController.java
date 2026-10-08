@@ -35,6 +35,14 @@ public class CourseApplicationController {
                 .body(CourseApplicationResponse.fromList(service.getAllApplications()));
     }
 
+    // 仅查询会话本人奖励并禁止缓存，退出或切换账号后不会复用旧数据。
+    // Read session-owned rewards only and disable caching to avoid reuse after logout or account changes.
+    @GetMapping("/me/earned-lightning")
+    public ResponseEntity<EarnedLightningResponse> getMyEarnedLightning() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new EarnedLightningResponse(service.getMyEarnedLightning()));
+    }
+
     // 查询当前员工自己的申请。
     // List the current employee's applications.
     @GetMapping("/me")
@@ -142,7 +150,7 @@ public class CourseApplicationController {
     // Let the owner submit feedback and complete the application.
     @PostMapping("/{applicationId}/complete")
     public CourseApplicationResponse completeApplication(@PathVariable @Positive Long applicationId, @Valid @RequestBody CompleteCourseApplicationRequest request) {
-        return CourseApplicationResponse.from(service.completeApplication(applicationId, request.experienceComments(), request.expectedVersion()));
+        return CourseApplicationResponse.from(service.completeApplication(applicationId, request.experienceComments(), request.satisfactionRating().intValueExact(), request.expectedVersion()));
     }
 
 }

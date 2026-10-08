@@ -1,3 +1,4 @@
+import { ApplyCourseState } from './pages/staff/courses/apply-course-state';
 import { MyProfileComponent } from './pages/profile/my-profile.component';
 import { MyClaimsComponent } from './pages/staff/claims/my-claims.component';
 import { SubmitClaimComponent } from './pages/staff/claims/submit-claim.component';
@@ -93,7 +94,14 @@ export const routes: Routes = [
       // Display the course application page inside the shared layout.
       {
         path: 'apply-course',
-        component: ApplyCourseComponent,
+        providers: [ApplyCourseState],
+        children: [
+          { path: '', pathMatch: 'full', component: ApplyCourseComponent },
+          // 课程详情与申请表均为当前标签页内的独立页面，沿用 Staff 登录守卫。
+          // Course details and the application form are separate same-tab pages protected by the Staff guard.
+          { path: ':courseId/apply', component: ApplyCourseComponent, data: { applicationForm: true } },
+          { path: ':courseId', component: ApplyCourseComponent },
+        ],
       },
     ],
   },

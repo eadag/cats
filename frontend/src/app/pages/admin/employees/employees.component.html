@@ -34,11 +34,11 @@
         </div>
         <table aria-label="Employees and training balances">
           <colgroup><col class="employee-col"><col><col><col class="roles-col"><col><col class="budget-col"><col class="status-col"><col class="action-col"></colgroup>
-          <thead><tr><th appSortHeader [sorter]="listSort" sortKey="employee.fullName" (sortChange)="page = 1">Employee</th><th appSortHeader [sorter]="listSort" sortKey="designation" (sortChange)="page = 1">Designation</th><th appSortHeader [sorter]="listSort" sortKey="manager" (sortChange)="page = 1">Manager</th><th appSortHeader [sorter]="listSort" sortKey="roles" (sortChange)="page = 1">Roles</th><th appSortHeader [sorter]="listSort" sortKey="balance.remainingDays" (sortChange)="page = 1">Days left</th><th appSortHeader [sorter]="listSort" sortKey="balance.remainingBalance" (sortChange)="page = 1">Budget left</th><th appSortHeader [sorter]="listSort" sortKey="status" (sortChange)="page = 1">Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th scope="col" class="employee-id-column" appSortHeader [sorter]="listSort" sortKey="employee.employeeId" (sortChange)="page = 1">Employee ID</th><th appSortHeader [sorter]="listSort" sortKey="employee.fullName" (sortChange)="page = 1">Employee</th><th appSortHeader [sorter]="listSort" sortKey="designation" (sortChange)="page = 1">Designation</th><th appSortHeader [sorter]="listSort" sortKey="manager" (sortChange)="page = 1">Manager</th><th appSortHeader [sorter]="listSort" sortKey="roles" (sortChange)="page = 1">Roles</th><th appSortHeader [sorter]="listSort" sortKey="balance.remainingDays" (sortChange)="page = 1">Days left</th><th appSortHeader [sorter]="listSort" sortKey="balance.remainingBalance" (sortChange)="page = 1">Budget left</th><th appSortHeader [sorter]="listSort" sortKey="status" (sortChange)="page = 1">Status</th><th>Actions</th></tr></thead>
           <tbody>
           @for (row of visibleRows; track row.employee.employeeId) {
             <tr>
-              <td><strong [title]="row.employee.fullName">{{ row.employee.fullName }}</strong><small [title]="row.employee.username">{{ row.employee.username }}</small></td>
+              <td class="business-number" [title]="row.employee.employeeNumber">{{ row.employee.employeeNumber }}</td><td><strong [title]="row.employee.fullName">{{ row.employee.fullName }}</strong><small [title]="row.employee.username">{{ row.employee.username }}</small></td>
               <td [title]="designation(row.employee.designationId)?.designationName ?? 'Unavailable'">{{ designation(row.employee.designationId)?.designationName ?? 'Unavailable' }}</td>
               <td [title]="managerName(row.employee.reportingManagerId)">{{ managerName(row.employee.reportingManagerId) }}</td>
               <td><span class="role-names" [title]="'Assigned roles'">@for (role of row.employee.roles; track role.roleId) { <span class="role">{{ role.roleName | titlecase }}</span> }</span></td>
@@ -51,7 +51,7 @@
               <td><span class="badge" [class.inactive]="!row.employee.isActive">{{ row.employee.isActive ? 'Active' : 'Inactive' }}</span></td>
               <td><button class="link" [disabled]="busy() || loading()" (click)="open(row, false)" [attr.aria-label]="'View ' + row.employee.fullName">View</button><span class="separator">·</span><button class="link" [disabled]="busy() || loading()" (click)="open(row, true)" [attr.aria-label]="'Edit ' + row.employee.fullName">Edit</button></td>
             </tr>
-          } @empty { <tr><td colspan="8" class="empty">No employees match your filters.</td></tr> }
+          } @empty { <tr><td colspan="9" class="empty">No employees match your filters.</td></tr> }
           </tbody>
         </table>
         <div class="table-footer">
@@ -67,7 +67,7 @@
           <strong>{{ row.employee.fullName }}</strong>
           <span class="badge" [class.inactive]="!row.employee.isActive">{{ row.employee.isActive ? 'Active' : 'Inactive' }}</span>
           @if (mode() === 'view') { <button class="primary" (click)="mode.set('edit')">Edit employee</button> }
-          @if (row.employee.isActive) { <button class="danger" [disabled]="busy() || loading() || row.employee.employeeId === directory.currentId" (click)="confirmation.set('deactivate')">Deactivate</button> }
+          @if (mode() === 'edit' && row.employee.isActive) { <button class="danger" [disabled]="busy() || loading() || row.employee.employeeId === directory.currentId" (click)="confirmation.set('deactivate')">Deactivate</button> }
         }
         <button type="button" [disabled]="busy()" (click)="back()">{{ mode() === 'view' ? 'Close' : 'Cancel' }}</button>
       </div>

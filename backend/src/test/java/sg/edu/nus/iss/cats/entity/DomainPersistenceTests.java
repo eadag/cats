@@ -61,7 +61,7 @@ class DomainPersistenceTests {
         application.getTrainingBalance().getEmployee().setDesignation(currentDesignation);
         Employee reviewer = application.getTrainingBalance().getEmployee().getReportingManager();
         application.approve(reviewer, "Approved");
-        application.complete("Training completed");
+        application.complete("Training completed", 4);
         CourseFeeClaim claim = new CourseFeeClaim(new BigDecimal("50.1000"), application);
         claim.approve(reviewer, "Evidence checked");
         claim.markReimbursed(LocalDateTime.now());
@@ -157,10 +157,9 @@ class DomainPersistenceTests {
         entityManager.persist(category);
         entityManager.persist(domain);
         entityManager.persist(provider);
-        Course course = new Course("Persistence test course", category, domain, provider);
+        Course course = new Course("Persistence test course", category, domain, provider, new BigDecimal("100"), new BigDecimal("1.5"));
         entityManager.persist(course);
-        CourseBatch batch = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 2),
-                new BigDecimal("1.50"), new BigDecimal("100"), LocalTime.of(9, 0), 20);
+        CourseBatch batch = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 2), LocalTime.of(9, 0), 20);
         entityManager.persist(batch);
         CourseApplication application = new CourseApplication("Learn relevant skills", null, balance, batch);
         entityManager.persist(application);

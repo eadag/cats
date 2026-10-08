@@ -8,13 +8,13 @@ import type { TeamMemberTraining, TeamTrainingDetail, TeamTrainingOverview, Team
 // 数据仅用于测试，包含未分配额度和真正的零余额。
 // Test-only data includes both unallocated allowance and actual zero balances.
 function member(id: number): TeamMemberTraining {
-  return { employeeId: id, fullName: 'Employee ' + String(id).padStart(2, '0'), designationName: 'Professional',
+  return { employeeNumber: 'EMP-' + String(id).padStart(6, '0'), employeeId: id, fullName: 'Employee ' + String(id).padStart(2, '0'), designationName: 'Professional',
     remainingBudget: id === 1 ? null : 0, remainingDays: id === 1 ? null : 0, reimbursedThisYear: 150.3 };
 }
 // 已批准与已完成课程都使用真实接口相同的数据结构。
 // Use the real API shape for approved and completed training fixtures.
 function training(id: number): TeamTrainingRecord {
-  return { applicationId: id, courseName: 'Course ' + id, domainName: 'TECHNOLOGY', categoryName: 'EXTERNAL', providerName: 'Provider',
+  return { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(id).padStart(6, '0'), applicationId: id, courseName: 'Course ' + id, domainName: 'TECHNOLOGY', categoryName: 'EXTERNAL', providerName: 'Provider',
     startDate: '2026-09-01', endDate: '2026-09-02', startTime: '09:00:00', trainingDays: 2, courseFee: 400,
     status: id % 2 ? 'APPROVED' : 'COMPLETED', justification: 'Learn skills', dissemination: null,
     experienceComments: id % 2 ? null : 'Useful training feedback', completedAt: id % 2 ? null : '2026-09-03T10:00:00' };

@@ -3,7 +3,10 @@ import type { TrainingStatus } from './staff-dashboard.model';
 // 个人申请及已完成课程共用的只读记录。
 // Read-only records shared by personal applications and completed course history.
 export interface PersonalApplication {
+  courseId: number;
+  courseCode: string;
   applicationId: number;
+  applicationNumber: string;
   courseName: string;
   domainName: string;
   categoryName: string;
@@ -22,6 +25,7 @@ export interface PersonalApplication {
   justification: string;
   dissemination: string | null;
   reviewComment: string | null;
+  satisfactionRating?: number | null;
   experienceComments: string | null;
   submittedAt: string;
   completedAt: string | null;
@@ -35,7 +39,9 @@ export interface PersonalApplication {
 // Completion response fields update the list while retaining the current course details.
 export interface ApplicationCompletion {
   applicationId: number;
+  applicationNumber: string;
   applicationStatus: TrainingStatus;
+  satisfactionRating?: number | null;
   experienceComments: string;
   completedAt: string;
   version: number;
@@ -45,6 +51,7 @@ export interface ApplicationCompletion {
 // Use the server-issued ID and status after submission rather than assuming persistence.
 export interface ApplicationSubmission {
   applicationId: number;
+  applicationNumber: string;
   batchId: number;
   applicationStatus: TrainingStatus;
 }

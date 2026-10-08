@@ -1,18 +1,16 @@
 <section class="hierarchy">
   <header><div><h1>Approval Hierarchy</h1><p>Reporting lines decide who reviews each employee’s applications and claims.</p></div>
-    <div class="view-switch" aria-label="Hierarchy view"><button [class.active]="view() === 'chart'" [attr.aria-pressed]="view() === 'chart'" (click)="view.set('chart')">Org chart</button><button [class.active]="view() === 'table'" [attr.aria-pressed]="view() === 'table'" (click)="view.set('table')">Table</button></div>
   </header>
   @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
   @if (notice()) { <div class="notice success" role="status">{{ notice() }}</div> }
   @if (loading()) { <p class="empty" role="status">Loading reporting lines…</p> }
   @if (!loading() && !loaded()) { <app-retry-button (retry)="load()" /> }
   @if (loaded()) {
-    @if (missingManagers) { <div class="notice warning"><span><strong>{{ missingManagers }}</strong> active {{ missingManagers === 1 ? 'employee has' : 'employees have' }} no reporting manager, including top-level staff.</span><button class="link" (click)="showMissing()">Show them</button></div> }
+    @if (missingManagers) { <div class="notice warning"><span><strong>{{ missingManagers }}</strong> active {{ missingManagers === 1 ? 'employee has' : 'employees have' }} no reporting manager, including top-level staff.</span></div> }
     @if (invalidLines) { <div class="notice error">{{ invalidLines }} reporting lines need attention: a manager is unavailable, inactive, lacks the Manager role, or belongs to a circular chain. Select the employee to repair the relationship.</div> }
     <div class="workspace">
       <section class="panel chart-panel">
-        <div class="panel-heading"><h2>{{ view() === 'chart' ? 'Organisation chart' : 'Reporting lines' }}</h2><button [disabled]="busy() || loading()" (click)="load()">Refresh</button></div>
-        @if (view() === 'chart') {
+        <div class="panel-heading"><h2>Organisation chart</h2><button [disabled]="busy() || loading()" (click)="load()">Refresh</button></div>
           <div class="chart-tools"><label>View employee / team<select [ngModel]="focusId()" (ngModelChange)="focus($event)" [disabled]="busy() || loading()"><option [ngValue]="null" disabled>Select an employee</option>@for (item of employees(); track item.employeeId) { <option [ngValue]="item.employeeId">{{ item.fullName }}{{ !item.isActive ? ' (Inactive)' : '' }}</option> }</select></label>
             <button [disabled]="!employee(focused?.reportingManagerId ?? null) || busy() || loading()" (click)="up()">↑ Up one level</button>
           </div>
@@ -38,13 +36,6 @@
             </div>
             <div class="legend"><span><i class="manager-dot"></i> Manager</span><span><i></i> Employee</span><span><i class="inactive-dot"></i> Inactive</span><small>Click a card to change its reporting manager.</small></div>
           } @else { <p class="empty">No employees have been created yet.</p> }
-        } @else {
-          <div class="filters"><label>Search employees<input type="search" placeholder="Name, username or job title" [(ngModel)]="search" (ngModelChange)="filterChanged()"></label><label>Status<select [(ngModel)]="status" (ngModelChange)="filterChanged()"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><label class="check"><input type="checkbox" [(ngModel)]="missingOnly" (ngModelChange)="filterChanged()">No manager only</label></div>
-          <table aria-label="Employee reporting lines"><thead><tr><th appSortHeader [sorter]="listSort" sortKey="fullName" (sortChange)="tablePage = 1">Employee</th><th appSortHeader [sorter]="listSort" sortKey="jobTitle" (sortChange)="tablePage = 1">Job title</th><th appSortHeader [sorter]="listSort" sortKey="manager" (sortChange)="tablePage = 1">Reports to</th><th appSortHeader [sorter]="listSort" sortKey="status" (sortChange)="tablePage = 1">Status</th><th>Action</th></tr></thead><tbody>
-            @for (item of tableRows; track item.employeeId) { <tr [class.selected-row]="selectedId() === item.employeeId"><td [title]="item.fullName"><strong>{{ item.fullName }}</strong><small>{{ item.username }}</small></td><td [title]="item.jobTitle">{{ item.jobTitle }}</td><td [title]="employee(item.reportingManagerId)?.fullName ?? 'No manager'">{{ item.reportingManagerId == null ? 'No manager' : employee(item.reportingManagerId)?.fullName ?? 'Unavailable' }}</td><td><span class="badge" [class.inactive]="!item.isActive">{{ item.isActive ? 'Active' : 'Inactive' }}</span></td><td><button class="link" [attr.aria-label]="'Edit reporting manager for ' + item.fullName" [disabled]="busy() || loading()" (click)="select(item)">Edit</button></td></tr> }
-            @empty { <tr><td colspan="5" class="empty">No employees match your filters.</td></tr> }
-          </tbody></table><app-pagination [totalItems]="filtered.length" [pageSize]="pageSize" [page]="tablePage" label="Reporting lines" [disabled]="busy() || loading()" (pageChange)="tablePage = $event" />
-        }
       </section>
       @if (managerEditor()) {
       <app-admin-dialog title="Edit Reporting Manager" [busy]="busy()" (dismiss)="managerEditor.set(false); error.set('')">

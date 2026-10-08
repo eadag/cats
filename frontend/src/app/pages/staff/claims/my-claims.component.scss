@@ -18,8 +18,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
 th { background: #f8fafc; border-block: 1px solid #e2e8f0; font-size: 12px; color: #64748b; padding: 12px; overflow-wrap: anywhere; }
-th:nth-child(1) { width: 8%; } th:nth-child(2) { width: 30%; } th:nth-child(3) { width: 15%; } th:nth-child(4) { width: 15%; } th:nth-child(5) { width: 12%; } th:nth-child(6) { width: 20%; }
-.history-table th:nth-child(2) { width: 25%; } .history-table th:nth-child(3), .history-table th:nth-child(4), .history-table th:nth-child(6) { width: 13%; } .history-table th:nth-child(7) { width: 16%; }
 td { padding: 13px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .course-name { font-weight: 600; }
 .status { font-size: 12px; font-weight: 600; } .submitted { color: #2563eb; } .approved { color: #047857; } .reimbursed { color: #0f766e; } .rejected { color: #b91c1c; } .withdrawn { color: #64748b; }
@@ -48,3 +46,21 @@ footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; 
 .danger { background: #be123c; color: white; border-color: #be123c; }
 .withdraw-note { color: #1e293b; margin-bottom: 12px; }
 @media (max-width: 700px) { .claims-page { padding: 18px 8px; } th, td { padding-inline: 5px; font-size: 11px; } .filters { flex-wrap: wrap; } .actions button { padding: 5px 3px; font-size: 10px; } .actions button + button { margin-left: 3px; } }
+
+// 为业务编号预留空间，表头可换行，数据保持单行。
+// Reserve space for business numbers; headings may wrap while values stay on one line.
+th:nth-child(1) { width: 104px; }
+th:nth-child(2) { width: 11%; }
+th:nth-child(3) { width: 25%; }
+th:nth-child(4) { width: 13%; }
+th:nth-child(5) { width: 13%; }
+th:nth-child(6) { width: 12%; }
+th:nth-child(7) { width: 15%; }
+.history-table th:nth-child(1) { width: 104px; }
+.history-table th:nth-child(2) { width: 11%; }
+.history-table th:nth-child(3) { width: 23%; }
+.history-table th:nth-child(4) { width: 11%; }
+.history-table th:nth-child(5) { width: 11%; }
+.history-table th:nth-child(6) { width: 11%; }
+.history-table th:nth-child(7) { width: 11%; }
+.history-table th:nth-child(8) { width: 11%; }

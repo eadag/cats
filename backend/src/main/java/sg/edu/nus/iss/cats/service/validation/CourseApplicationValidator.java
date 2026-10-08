@@ -28,6 +28,7 @@ public class CourseApplicationValidator {
     public void validateBatch(Course course, LocalDate start, LocalTime startTime,
             BigDecimal duration, BigDecimal fee) {
         requireActiveCourse(course);
+        Course.validateDuration(course.getCourseCategory(), duration);
         ServiceChecks.nonNegative(fee, "Course fee");
         LocalDate end = calculator.endDate(start, duration);
         if (startTime == null) throw new IllegalArgumentException("Start time is required");
@@ -37,7 +38,7 @@ public class CourseApplicationValidator {
         if (!calculator.isWorkingDay(start) || !calculator.isWorkingDay(end))
             throw new IllegalArgumentException("Course start and end dates must be working days");
         boolean internal = course.getCourseCategory().getCategoryName() == CourseCategoryName.INTERNAL;
-        if (!internal && duration.compareTo(new BigDecimal("0.5")) == 0)
+        if (!internal && duration.remainder(BigDecimal.ONE).signum() != 0)
             throw new IllegalArgumentException("Half-day sessions are only allowed for internal training");
         if (internal && fee.signum() != 0)
             throw new IllegalArgumentException("Internal training must be free");

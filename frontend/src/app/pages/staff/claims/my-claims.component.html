@@ -11,22 +11,22 @@
           </div>
         </header>
         <table [class.history-table]="section.id === 'history'" [attr.aria-label]="section.title">
-          <thead><tr><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="claimId" (sortChange)="pages[section.id].set(1)">Claim ID</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="pages[section.id].set(1)">Course</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="claimAmount" (sortChange)="pages[section.id].set(1)">Claim amount</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="submittedAt" (sortChange)="pages[section.id].set(1)">Submitted on</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="status" (sortChange)="pages[section.id].set(1)">Status</th>
+          <thead><tr><th scope="col" class="course-id-column" appSortHeader [sorter]="sorts[section.id]" sortKey="courseId" (sortChange)="pages[section.id].set(1)">Course ID</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="claimId" (sortChange)="pages[section.id].set(1)">Claim ID</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="pages[section.id].set(1)">Course</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="claimAmount" (sortChange)="pages[section.id].set(1)">Claim amount</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="submittedAt" (sortChange)="pages[section.id].set(1)">Submitted on</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="status" (sortChange)="pages[section.id].set(1)">Status</th>
             @if (section.id === 'pending') { <th scope="col">Actions</th> }
             @else { <th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="reimbursedAt" (sortChange)="pages[section.id].set(1)">Reimbursed on</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="reviewComment" (sortChange)="pages[section.id].set(1)">Review comment</th> }
           </tr></thead>
           <tbody>
             @if (loading()) {
-              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 7">Loading {{ section.title.toLowerCase() }}…</td></tr>
+              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 7 : 8">Loading {{ section.title.toLowerCase() }}…</td></tr>
             } @else if (error()) {
-              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 7">{{ section.title }} could not be loaded. Use Refresh to try again.</td></tr>
+              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 7 : 8">{{ section.title }} could not be loaded. Use Refresh to try again.</td></tr>
             } @else {
             @for (item of visible(section.id); track item.claimId) {
-              <tr><td>#{{ item.claimId }}</td><td class="course-name" [title]="item.courseName">{{ item.courseName }}</td><td [title]="item.claimAmount | currency:'SGD':'code'">{{ item.claimAmount | currency:'SGD':'code' }}</td><td [title]="item.submittedAt | date:'dd MMM yyyy, HH:mm'">{{ item.submittedAt | date:'dd MMM yyyy' }}</td><td><span class="status" [class]="'status ' + item.status.toLowerCase()">{{ label(item.status) }}</span></td>
-                @if (section.id === 'pending') { <td class="actions"><button type="button" class="edit" (click)="open(item, 'edit')" [attr.aria-label]="'Edit claim ' + item.claimId">Edit</button><button type="button" class="withdraw" (click)="open(item, 'withdraw')" [attr.aria-label]="'Withdraw claim ' + item.claimId">Withdraw</button></td> }
+              <tr><td class="business-number" [title]="item.courseCode">{{ item.courseCode }}</td><td>{{ item.claimNumber }}</td><td class="course-name" [title]="item.courseName">{{ item.courseName }}</td><td [title]="item.claimAmount | currency:'SGD':'code'">{{ item.claimAmount | currency:'SGD':'code' }}</td><td [title]="item.submittedAt | date:'dd MMM yyyy, HH:mm'">{{ item.submittedAt | date:'dd MMM yyyy' }}</td><td><span class="status" [class]="'status ' + item.status.toLowerCase()">{{ label(item.status) }}</span></td>
+                @if (section.id === 'pending') { <td class="actions"><button type="button" class="edit" (click)="open(item, 'edit')" [attr.aria-label]="'Edit claim ' + item.claimNumber">Edit</button><button type="button" class="withdraw" (click)="open(item, 'withdraw')" [attr.aria-label]="'Withdraw claim ' + item.claimNumber">Withdraw</button></td> }
                 @else { <td>{{ item.reimbursedAt ? (item.reimbursedAt | date:'dd MMM yyyy') : '—' }}</td><td [title]="item.reviewComment || 'No review comment'">{{ item.reviewComment || '—' }}</td> }
               </tr>
-            } @empty { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 7">{{ search[section.id]() || (section.id === 'history' && historyStatus()) ? 'No matching claims.' : section.id === 'pending' ? 'You have no claims awaiting approval.' : 'No claim history yet.' }}</td></tr> }
+            } @empty { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 7 : 8">{{ search[section.id]() || (section.id === 'history' && historyStatus()) ? 'No matching claims.' : section.id === 'pending' ? 'You have no claims awaiting approval.' : 'No claim history yet.' }}</td></tr> }
             }
           </tbody>
         </table>
@@ -36,7 +36,7 @@
 </section>
 <dialog #editor (cancel)="onCancel($event)" aria-labelledby="claim-dialog-title">
   @if (selected(); as item) {
-    <header class="dialog-heading"><div><h2 id="claim-dialog-title">{{ mode() === 'edit' ? 'Edit Claim' : 'Withdraw Claim' }} #{{ item.claimId }}</h2><p>{{ item.courseName }}</p></div><button type="button" class="close" (click)="close()" [disabled]="busy()" aria-label="Close">×</button></header>
+    <header class="dialog-heading"><div><h2 id="claim-dialog-title">{{ mode() === 'edit' ? 'Edit Claim' : 'Withdraw Claim' }} {{ item.claimNumber }}</h2><p>{{ item.courseName }}</p></div><button type="button" class="close" (click)="close()" [disabled]="busy()" aria-label="Close">×</button></header>
     @if (actionError()) { <p class="message error" role="alert">{{ actionError() }}</p> }
     @if (mode() === 'edit') {
       <form (ngSubmit)="save()" novalidate>

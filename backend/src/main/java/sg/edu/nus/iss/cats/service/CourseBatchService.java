@@ -26,10 +26,10 @@ public interface CourseBatchService {
     List<CourseBatch> getOpenBatchesByCourse(Long courseId);
     // 管理员校验课程、费用和日期后新建批次，默认状态为 OPEN，可立即接受申请。
     // Let an admin validate the course, fee and dates and create an OPEN batch that accepts applications immediately.
-    CourseBatch createBatch(Long courseId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee, Integer batchSize);
-    // 管理员可调整人数上限，但不得低于已占用名额；已有申请历史时，日期、时间、时长和费用保持不变。
-    // Admins may adjust capacity without going below occupied seats; any application history preserves the schedule and fee.
-    CourseBatch updateBatch(Long batchId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee, Integer batchSize);
+    CourseBatch createBatch(Long courseId, LocalDate startDate, LocalTime startTime, Integer batchSize);
+    // 管理员可调整人数上限，但不得低于已占用名额；已有申请历史时，日期、时间和时长保持不变，费用沿用课程设置。
+    // Admins may adjust capacity without going below occupied seats; application history preserves the schedule and fees come from Course.
+    CourseBatch updateBatch(Long batchId, LocalDate startDate, LocalTime startTime, Integer batchSize);
     // 管理员校验课程和日期后，将 CLOSED 批次重新开放为 OPEN。
     // Let an admin validate the course and dates and reopen a CLOSED batch as OPEN.
     void openRegistration(Long batchId);

@@ -47,7 +47,7 @@ public class CourseBatchController {
     // Let an admin create a course batch; the business layer sets its initial status to OPEN.
     @PostMapping("/courses/{courseId}/batches")
     public ResponseEntity<CourseBatchResponse> createBatch(@PathVariable @Positive Long courseId, @Valid @RequestBody CourseBatchRequest request) {
-        CourseBatchResponse response = toResponse(service.createBatch(courseId, request.startDate(), request.startTime(), request.duration(), request.courseFee(), request.batchSize()));
+        CourseBatchResponse response = toResponse(service.createBatch(courseId, request.startDate(), request.startTime(), request.batchSize()));
         return ResponseEntity.created(URI.create("/api/course-batches/" + response.batchId())).body(response);
     }
 
@@ -55,7 +55,7 @@ public class CourseBatchController {
     // Let an admin edit a batch schedule and capacity; the service checks history and occupied seats.
     @PutMapping("/course-batches/{batchId}")
     public CourseBatchResponse updateBatch(@PathVariable @Positive Long batchId, @Valid @RequestBody CourseBatchRequest request) {
-        return toResponse(service.updateBatch(batchId, request.startDate(), request.startTime(), request.duration(), request.courseFee(), request.batchSize()));
+        return toResponse(service.updateBatch(batchId, request.startDate(), request.startTime(), request.batchSize()));
     }
 
     // 管理员开放批次申请。

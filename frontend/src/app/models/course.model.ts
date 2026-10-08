@@ -2,7 +2,17 @@
 // Match every CourseResponse field, retaining related IDs for filtering and display.
 export interface CourseResponse {
   courseId: number;
+  courseCode: string;
   courseName: string;
+  courseFee: number;
+  duration: number;
+  description?: string | null;
+  difficulty?: 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | null;
+  standardTrainingDays?: number | null;
+  gemCount?: number | null;
+  averageRating?: number | null;
+  ratingCount?: number;
+  imageUrl?: string | null;
   categoryId: number;
   domainId: number;
   providerId: number;
@@ -50,11 +60,12 @@ export interface CourseFilterOption {
   label: string;
 }
 
-// 日期、费用和培训天数属于批次；trainingDays 由后端按工作日规则计算。
-// Dates, fees and training days belong to a batch; the backend calculates trainingDays using working-day rules.
+// 日期属于批次；费用和时长只读继承 Course，trainingDays 由后端计算。
+// Dates belong to the batch; fee/duration are inherited from Course and trainingDays is calculated by the backend.
 export interface CourseBatchResponse {
   batchId: number;
   courseId: number;
+  courseCode: string;
   batchStatus: 'OPEN' | 'CLOSED' | 'CANCELLED';
   batchSize: number;
   // 实际占用名额，由后端按有效申请统计。

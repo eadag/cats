@@ -19,7 +19,7 @@ type Section = 'applications' | 'history';
   templateUrl: './my-applications.component.html', styleUrl: './my-applications.component.scss'
 })
 export class MyApplicationsComponent {
-  readonly sorts = { applications: new ListSort(), history: new ListSort() };
+  readonly sorts = { applications: new ListSort('submittedAt', 'descending'), history: new ListSort('completedAt', 'descending') };
 
   private readonly service = inject(CourseApplicationService);
   private readonly destroyRef = inject(DestroyRef);
@@ -37,6 +37,8 @@ export class MyApplicationsComponent {
   justification = '';
   dissemination = '';
   feedback = '';
+  satisfactionRating: number | null = null;
+  readonly ratingOptions = [1, 2, 3, 4, 5];
   readonly pages = { applications: signal(1), history: signal(1) };
   readonly search = { applications: signal(''), history: signal('') };
   readonly status = signal('');
@@ -70,7 +72,7 @@ export class MyApplicationsComponent {
     const keyword = this.search[section]().trim().toLowerCase();
     for (const item of this.records()) {
       if ((item.status === 'COMPLETED') !== (section === 'history')) continue;
-      if (!item.courseName.toLowerCase().includes(keyword)) continue;
+      if (!(item.courseCode + " " + item.applicationNumber + " " + item.courseName).toLowerCase().includes(keyword)) continue;
       if (section === 'applications' && this.status()) {
         if (this.status() === 'PENDING') { if (item.status !== 'APPLIED' && item.status !== 'UPDATED') continue; }
         else if (item.status !== this.status()) continue;
@@ -149,14 +151,17 @@ export class MyApplicationsComponent {
     if (!item || !this.canComplete(item) || this.mode() !== 'complete' || this.busy() || this.conflict()) return;
     const feedback = this.feedback.trim();
     if (!feedback || feedback.length > 255) { this.actionError.set('Enter your training feedback (1–255 characters).'); return; }
+    if (this.satisfactionRating == null || !Number.isInteger(this.satisfactionRating) || this.satisfactionRating < 1 || this.satisfactionRating > 5) {
+      this.actionError.set('Select a satisfaction rating from 1 to 5 stars.'); return;
+    }
     this.busy.set(true); this.actionError.set(''); const page = this;
-    this.service.completeApplication(item.applicationId, feedback, item.version)
+    this.service.completeApplication(item.applicationId, feedback, this.satisfactionRating!, item.version)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: function (result) {
           const rows: PersonalApplication[] = [];
           for (const row of page.records()) {
             rows.push(row.applicationId === result.applicationId ? { ...row, status: result.applicationStatus,
-              experienceComments: result.experienceComments, completedAt: result.completedAt,
+              experienceComments: result.experienceComments, satisfactionRating: result.satisfactionRating, completedAt: result.completedAt,
               version: result.version, canEdit: false, canWithdraw: false, canComplete: false } : row);
           }
           page.records.set(rows); page.busy.set(false); page.closeDetails();
@@ -178,7 +183,7 @@ export class MyApplicationsComponent {
   // Open a native modal, populate the selected record and clear previous action messages.
   showDetails(item: PersonalApplication): void {
     this.selected.set(item); this.mode.set('view'); this.actionError.set(''); this.conflict.set(false);
-    this.justification = item.justification; this.dissemination = item.dissemination ?? ''; this.feedback = '';
+    this.justification = item.justification; this.dissemination = item.dissemination ?? ''; this.feedback = ''; this.satisfactionRating = null;
     this.details?.nativeElement.showModal();
   }
 
@@ -253,6 +258,7 @@ export class MyApplicationsComponent {
   // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
   // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
   sortValue(row: PersonalApplication, key: string): SortValue {
+    if (key === 'completedAt') return row.completedAt ?? row.startDate;
     if (key === 'capacity') return [row.enrolledCount, row.batchSize];
     if (key === 'status') return this.label(row.status);
     return valueAt(row, key);

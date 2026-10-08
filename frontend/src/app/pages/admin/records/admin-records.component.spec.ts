@@ -15,7 +15,7 @@ function component(claims = false) {
   };
   const claimApi = {
     getEvidence: vi.fn(function () {
-      return of({ claim: { claimId: 1, status: 'REIMBURSED' } as CourseFeeClaim, attachments: [] });
+      return of({ claim: { claimNumber: 'CLM-' + String(1).padStart(6, '0'), claimId: 1, status: 'REIMBURSED' } as CourseFeeClaim, attachments: [] });
     }),
   };
   const page = new AdminRecordsComponent(
@@ -28,9 +28,9 @@ function component(claims = false) {
   return { page, api, claimApi };
 }
 function row(id: number, status = 'APPLIED'): AdminRecordRow {
-  return {
+  return { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'),
     key: id,
-    application: {
+    application: { applicationNumber: 'APP-' + String(id).padStart(6, '0'), employeeNumber: 'EMP-' + String(1).padStart(6, '0'),
       applicationId: id,
       employeeId: 1,
       batchId: 1,
@@ -69,7 +69,7 @@ describe('Admin record boundaries', function () {
   it('does not offer payment when the freshly read claim has already been reimbursed', async function () {
     const { page, api, claimApi } = component(true);
     const item = row(1, 'APPROVED');
-    item.claim = { claimId: 1, status: 'APPROVED' } as CourseFeeClaim;
+    item.claim = { claimNumber: 'CLM-' + String(1).padStart(6, '0'), claimId: 1, status: 'APPROVED' } as CourseFeeClaim;
     await page.open(item, true);
     expect(claimApi.getEvidence).toHaveBeenCalledWith(1);
     expect(page.paying()).toBe(false);

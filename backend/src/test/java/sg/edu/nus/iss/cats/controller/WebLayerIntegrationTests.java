@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.*;
 import org.springframework.transaction.support.*;
 import sg.edu.nus.iss.cats.entity.*;
+import sg.edu.nus.iss.cats.support.BusinessNumber;
 import sg.edu.nus.iss.cats.enums.*;
 import sg.edu.nus.iss.cats.repository.EmployeeRepository;
 import sg.edu.nus.iss.cats.service.*;
@@ -171,6 +172,7 @@ class WebLayerIntegrationTests {
     void employeeResponsesLoadRolesWithoutLeakingHashes() throws Exception {
         mvc.perform(get("/api/employees/me"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.employeeId").value(adminId.intValue()))
+            .andExpect(jsonPath("$.employeeNumber").value(BusinessNumber.employee(adminId)))
             .andExpect(jsonPath("$.roles.length()").value(2))
             .andExpect(content().string(not(containsString("password"))));
         mvc.perform(get("/api/employees")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
@@ -236,7 +238,8 @@ class WebLayerIntegrationTests {
         mvc.perform(get("/api/training-providers")).andExpect(status().isOk());
         mvc.perform(get("/api/public-holidays").param("start", "2030-01-01").param("end", "2030-01-31"))
             .andExpect(status().isOk());
-        mvc.perform(get("/api/courses")).andExpect(status().isOk()).andExpect(jsonPath("$[0].categoryId").value(categoryId.intValue()));
+        mvc.perform(get("/api/courses")).andExpect(status().isOk()).andExpect(jsonPath("$[0].categoryId").value(categoryId.intValue()))
+            .andExpect(jsonPath("$[0].courseCode").value(BusinessNumber.course(batch.getCourse().getCourseId())));
         mvc.perform(get("/api/courses/{id}/batches", batch.getCourse().getCourseId())).andExpect(status().isOk());
         mvc.perform(get("/api/course-batches/{id}", batch.getBatchId())).andExpect(status().isOk()).andExpect(jsonPath("$.batchStatus").value("OPEN"));
         mvc.perform(post("/api/training-balances/{id}", staffId)).andExpect(status().isCreated());
@@ -255,9 +258,8 @@ class WebLayerIntegrationTests {
                 return null;
             }
         });
-        Course course = courses.createCourse("Calendar course", categoryId, domainId, providerId);
-        CourseBatch batch = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 4),
-            LocalTime.of(9, 0), new BigDecimal("5"), new BigDecimal("500"), 20);
+        Course course = courses.createCourse("Calendar course", categoryId, domainId, providerId, new BigDecimal("100"), new BigDecimal("5"));
+        CourseBatch batch = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 4), LocalTime.of(9, 0), 20);
         identity.use(staffId);
         mvc.perform(get("/api/courses/{id}/batches", course.getCourseId()))
             .andExpect(status().isOk())
@@ -349,6 +351,8 @@ class WebLayerIntegrationTests {
         mvc.perform(get("/api/course-applications/me/records"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.records.length()").value(1))
             .andExpect(jsonPath("$.records[0].courseName").value("Java"))
+            .andExpect(jsonPath("$.records[0].courseId").value(batch.getCourse().getCourseId().intValue()))
+            .andExpect(jsonPath("$.records[0].courseCode").value(BusinessNumber.course(batch.getCourse().getCourseId())))
             .andExpect(jsonPath("$.records[0].categoryName").value("EXTERNAL"))
             .andExpect(jsonPath("$.records[0].trainingDays").value(1))
             .andExpect(jsonPath("$.records[0].batchSize").value(20))
@@ -400,6 +404,14 @@ class WebLayerIntegrationTests {
     @Test
     void completingAnEndedCourseRequiresFeedbackAndMovesItToHistory() throws Exception {
         CourseBatch batch = newBatch(); balances.initializeBalance(staffId); identity.use(staffId);
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 用已知等级验证完成接口与累计接口的真实持久化流程。
+            // Use a known level to verify persistence from completion through the total endpoint.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                em.find(Course.class, batch.getCourse().getCourseId()).updatePresentation("Learn", CourseDifficulty.INTERMEDIATE, new BigDecimal("2"));
+                return null;
+            }
+        });
         CourseApplication application = applications.submitApplication(batch.getBatchId(), "Learn", null);
         mvc.perform(get("/api/course-applications/me/records")).andExpect(status().isOk())
             .andExpect(jsonPath("$.records[0].canComplete").value(false));
@@ -407,7 +419,7 @@ class WebLayerIntegrationTests {
         application = applications.approveApplication(application.getApplicationId(), "Relevant", application.getVersion());
         identity.use(staffId); time.use(batch.getStartDate());
         String feedback = """
-            {"experienceComments":"  Useful skills for my work  ","expectedVersion":%d}
+            {"experienceComments":"  Useful skills for my work  ","satisfactionRating":4,"expectedVersion":%d}
             """.formatted(application.getVersion());
         mvc.perform(get("/api/course-applications/me/records")).andExpect(status().isOk())
             .andExpect(jsonPath("$.records[0].canComplete").value(false));
@@ -419,21 +431,37 @@ class WebLayerIntegrationTests {
             .andExpect(jsonPath("$.records[0].status").value("APPROVED"));
         mvc.perform(post("/api/course-applications/{id}/complete", application.getApplicationId()).contentType(MediaType.APPLICATION_JSON)
             .content("""
-                {"experienceComments":"   ","expectedVersion":%d}
+                {"experienceComments":"   ","satisfactionRating":4,"expectedVersion":%d}
                 """.formatted(application.getVersion())))
             .andExpect(status().isBadRequest());
+        // 评分必填且只能是 1–5，非法请求不能提前完成课程。
+        // Ratings are required and limited to 1–5; invalid input must not complete training.
+        for (String score : new String[] {"null", "0", "6", "3.5"}) {
+            mvc.perform(post("/api/course-applications/{id}/complete", application.getApplicationId())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"experienceComments\":\"Useful\",\"satisfactionRating\":" + score + ",\"expectedVersion\":" + application.getVersion() + "}"))
+                .andExpect(status().isBadRequest());
+        }
         identity.use(outsiderId);
         mvc.perform(post("/api/course-applications/{id}/complete", application.getApplicationId()).contentType(MediaType.APPLICATION_JSON).content(feedback))
             .andExpect(status().isForbidden());
+        mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(jsonPath("$.total").value(0));
         identity.use(staffId);
+        mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(jsonPath("$.total").value(0));
         mvc.perform(post("/api/course-applications/{id}/complete", application.getApplicationId()).contentType(MediaType.APPLICATION_JSON).content(feedback))
             .andExpect(status().isOk()).andExpect(jsonPath("$.applicationStatus").value("COMPLETED"))
-            .andExpect(jsonPath("$.experienceComments").value("Useful skills for my work"));
+            .andExpect(jsonPath("$.experienceComments").value("Useful skills for my work"))
+            .andExpect(jsonPath("$.satisfactionRating").value(4));
+        mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(3));
+        mvc.perform(get("/api/course-ratings")).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].averageRating").value(4.0)).andExpect(jsonPath("$[0].ratingCount").value(1));
         mvc.perform(get("/api/course-applications/me/records")).andExpect(status().isOk())
             .andExpect(jsonPath("$.records[0].canComplete").value(false))
             .andExpect(jsonPath("$.records[0].status").value("COMPLETED"));
         mvc.perform(post("/api/course-applications/{id}/complete", application.getApplicationId()).contentType(MediaType.APPLICATION_JSON).content(feedback))
             .andExpect(status().isConflict());
+        mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(jsonPath("$.total").value(3));
+        identity.use(outsiderId);
+        mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(jsonPath("$.total").value(0));
     }
 
     // 校验路径、日期参数、枚举、JSON 格式，以及框架的 404、405、415 状态。
@@ -640,6 +668,10 @@ class WebLayerIntegrationTests {
             .file(pdf("receipt", "receipt.pdf")).file(pdf("certificate", "certificate.pdf")))
             .andExpect(status().isCreated()).andReturn();
         long id = number(created, "$.claimId"); long version = number(created, "$.version");
+        // 业务编号仅供展示，后续编辑和撤回仍传递原数字 ID。
+        // Display numbers do not replace the numeric IDs used by subsequent edits and withdrawals.
+        assertEquals(BusinessNumber.claim(id), JsonPath.read(created.getResponse().getContentAsString(), "$.claimNumber"));
+        assertEquals(BusinessNumber.application(application.getApplicationId()), JsonPath.read(created.getResponse().getContentAsString(), "$.applicationNumber"));
         MockMultipartFile edit = new MockMultipartFile("claim", "", "application/json",
             ("{\"claimAmount\":400,\"expectedVersion\":" + version + "}").getBytes(StandardCharsets.UTF_8));
         identity.use(outsiderId);
@@ -681,6 +713,9 @@ class WebLayerIntegrationTests {
             .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
             .andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].applicationId").value(ownTeam.getApplicationId().intValue()))
+            .andExpect(jsonPath("$[0].applicationNumber").value(BusinessNumber.application(ownTeam.getApplicationId())))
+            .andExpect(jsonPath("$[0].employeeNumber").value(BusinessNumber.employee(staffId)))
+            .andExpect(jsonPath("$[0].courseCode").value(BusinessNumber.course(batch.getCourse().getCourseId())))
             .andExpect(jsonPath("$[0].employeeName").value("Staff"))
             .andExpect(jsonPath("$[0].courseName").value("Java"))
             .andExpect(jsonPath("$[0].domainName").value("TECHNOLOGY"))
@@ -878,9 +913,9 @@ class WebLayerIntegrationTests {
     void teamTrainingShowsApprovedCompletedAndFeedbackWithoutPendingRequests() throws Exception {
         CourseApplication completed = completedApplication();
         identity.use(adminId, LoginMode.ADMIN);
-        Course course = courses.createCourse("Future Java", categoryId, domainId, providerId);
-        CourseBatch first = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 14), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("100"), 20);
-        CourseBatch second = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 15), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("100"), 20);
+        Course course = courses.createCourse("Future Java", categoryId, domainId, providerId, new BigDecimal("100"), java.math.BigDecimal.ONE);
+        CourseBatch first = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 14), LocalTime.of(9, 0), 20);
+        CourseBatch second = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 15), LocalTime.of(9, 0), 20);
         identity.use(staffId); CourseApplication approved = applications.submitApplication(first.getBatchId(), "Learn", "Emily covers support");
         applications.submitApplication(second.getBatchId(), "Pending request", null);
         identity.use(adminId, LoginMode.STAFF); applications.approveApplication(approved.getApplicationId(), "Relevant", approved.getVersion());
@@ -913,7 +948,7 @@ class WebLayerIntegrationTests {
                 String[] amounts = {"100.10", "50.20", "75", "200", "250", "300", "400"};
                 for (int index = 0; index < amounts.length; index++) {
                     CourseApplication application = new CourseApplication("Training", null, original.getTrainingBalance(), original.getCourseBatch());
-                    application.approve(manager, "Relevant"); application.complete("Useful"); em.persist(application);
+                    application.approve(manager, "Relevant"); application.complete("Useful", 4); em.persist(application);
                     CourseFeeClaim claim = new CourseFeeClaim(new BigDecimal(amounts[index]), application);
                     if (index <= 3) claim.approve(manager, "Checked");
                     if (index <= 2) claim.markReimbursed(LocalDateTime.of(index == 2 ? 2029 : 2030, 1, 2, 9, 0));
@@ -1027,7 +1062,7 @@ class WebLayerIntegrationTests {
                 Employee manager = em.find(Employee.class, adminId);
                 for (int i = 0; i < 5; i++) {
                     CourseApplication application = new CourseApplication("Learning", null, original.getTrainingBalance(), original.getCourseBatch());
-                    application.approve(manager, "Relevant"); application.complete("Useful"); em.persist(application);
+                    application.approve(manager, "Relevant"); application.complete("Useful", 4); em.persist(application);
                     CourseFeeClaim claim = new CourseFeeClaim(new BigDecimal("100.10"), application);
                     if (i < 2) claim.approve(manager, "Checked");
                     if (i == 1) claim.markReimbursed(LocalDateTime.of(2030, 1, 8, 10, 0));
@@ -1052,8 +1087,8 @@ class WebLayerIntegrationTests {
     // Prepare an external batch scheduled in the future using real services.
     private CourseBatch newBatch() {
         identity.use(adminId, LoginMode.ADMIN);
-        Course course = courses.createCourse("Java", categoryId, domainId, providerId);
-        return batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("500"), 20);
+        Course course = courses.createCourse("Java", categoryId, domainId, providerId, new BigDecimal("500"), java.math.BigDecimal.ONE);
+        return batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), 20);
     }
 
     // 准备已完成申请，同时保持调用者为申请员工。
@@ -1065,7 +1100,7 @@ class WebLayerIntegrationTests {
         identity.use(adminId, LoginMode.STAFF);
         application = applications.approveApplication(application.getApplicationId(), "Relevant", application.getVersion());
         time.use(LocalDate.of(2030, 1, 8)); identity.use(staffId);
-        return applications.completeApplication(application.getApplicationId(), "Useful training", application.getVersion());
+        return applications.completeApplication(application.getApplicationId(), "Useful training", 4, application.getVersion());
     }
 
     // 从 JSON 响应读取数值标识或版本，兼容不同整数表示。
@@ -1087,4 +1122,49 @@ class WebLayerIntegrationTests {
         String json = "{\"applicationId\":" + applicationId + ",\"claimAmount\":" + amount + ",\"personallyPaid\":true}";
         return new MockMultipartFile("claim", "", "application/json", json.getBytes(StandardCharsets.UTF_8));
     }
+    // 卡片数据保存在课程上，1–5 级由服务端计算，非法天数不能写入。
+    // Persist course card metadata, calculate 1–5 gems on the server and reject invalid rating days.
+    @Test
+    void courseCardMetadataRoundTripsAndValidates() throws Exception {
+        String body = """
+            {"duration":4,"courseFee":100,"courseName":"Gem course","categoryId":%d,"domainId":%d,"providerId":%d,
+            "description":"Hands-on development.","difficulty":"ADVANCED","standardTrainingDays":4}
+            """.formatted(categoryId, domainId, providerId);
+        MvcResult result = mvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.gemCount").value(5))
+            .andExpect(jsonPath("$.description").value("Hands-on development.")).andReturn();
+        Long id = ((Number)JsonPath.read(result.getResponse().getContentAsString(), "$.courseId")).longValue();
+        mvc.perform(put("/api/courses/{id}", id).contentType(MediaType.APPLICATION_JSON)
+            .content(body.replace("ADVANCED", "BASIC").replace(":4}", ":0.5}")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.gemCount").value(1));
+        mvc.perform(put("/api/courses/{id}", id).contentType(MediaType.APPLICATION_JSON)
+            .content(body.replace(":4}", ":1.2}"))).andExpect(status().isBadRequest());
+        identity.use(staffId);
+        mvc.perform(get("/api/courses/{id}", id)).andExpect(status().isOk()).andExpect(jsonPath("$.gemCount").value(1));
+        mvc.perform(put("/api/courses/{id}", id).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+    }
+
+    // 上传实际图片后可由员工读取；伪造文件及员工写入被拒绝，删除后恢复无图片状态。
+    // Staff may read uploaded images, but disguised files and unauthorized writes fail; removal restores the default state.
+    @Test
+    void courseCoversRequireAdminAndValidImageContent() throws Exception {
+        Course course = courses.createCourse("Cover course", categoryId, domainId, providerId, new BigDecimal("100"), java.math.BigDecimal.ONE);
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(3, 3, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", bytes);
+        MockMultipartFile file = new MockMultipartFile("image", "cover.png", "image/png", bytes.toByteArray());
+        String path = "/api/courses/" + course.getCourseId() + "/image";
+        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, path).file(file)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/courses/{id}", course.getCourseId())).andExpect(jsonPath("$.imageUrl").value(containsString(path)));
+        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, path)
+            .file(new MockMultipartFile("image", "fake.png", "image/png", "not an image".getBytes())))
+            .andExpect(status().isBadRequest());
+        identity.use(staffId);
+        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG));
+        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, path).file(file)).andExpect(status().isForbidden());
+        mvc.perform(delete(path)).andExpect(status().isForbidden());
+        identity.use(adminId, LoginMode.ADMIN);
+        mvc.perform(delete(path)).andExpect(status().isNoContent());
+        mvc.perform(get(path)).andExpect(status().isNotFound());
+    }
+
 }

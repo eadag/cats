@@ -16,8 +16,6 @@ input, select, textarea { font: inherit; font-size: 12px; border: 1px solid #dbe
 input { width: 230px; background: #f8fafc; } select { background: #f8fafc; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
 th { background: #f8fafc; color: #64748b; font-size: 11px; padding: 12px; border-block: 1px solid #e2e8f0; overflow-wrap: anywhere; }
-th:nth-child(1) { width: 20%; } th:nth-child(2) { width: 30%; } th:nth-child(3) { width: 16%; }
-th:nth-child(4), th:nth-child(5) { width: 17%; }
 
 // 数据保持单行，长名称在悬停和详情窗口中完整展示。
 // Keep values on one line and expose long names through hover text and the details dialog.
@@ -56,3 +54,12 @@ footer { justify-content: flex-end; margin-top: 20px; }
 // Keep English download buttons and prevent long filenames from widening the dialog.
 .evidence { border-block: 1px solid #e2e8f0; padding: 12px 0; margin-bottom: 16px; }
 h3 { font-size: 14px; margin: 0; }.document { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; }.document > div { min-width: 0; }.document strong { font-size: 12px; }.document p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.amount dd { font-weight: 700; font-size: 18px; color: #234f87; }
+
+// 为业务编号预留空间，表头可换行，数据保持单行。
+// Reserve space for business numbers; headings may wrap while values stay on one line.
+th:nth-child(1) { width: 13%; }
+th:nth-child(2) { width: 21%; }
+th:nth-child(3) { width: 27%; }
+th:nth-child(4) { width: 13%; }
+th:nth-child(5) { width: 13%; }
+th:nth-child(6) { width: 13%; }

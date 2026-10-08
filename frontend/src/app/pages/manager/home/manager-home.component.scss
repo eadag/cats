@@ -22,7 +22,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #60a5fa; outline-offs
 .stat > span { font-size: 14px; font-weight: 600; }
 .stat strong { display: block; font-size: 34px; margin: 10px 0; }
 .stat small { display: flex; justify-content: space-between; color: #64748b; font-size: 12px; }
-.overview { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px; align-items: start; }
+.overview { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 22px; align-items: start; }
 .panel { padding: 20px; min-width: 0; }
 .panel-heading { flex-wrap: wrap; margin-bottom: 20px; }
 .panel header p { margin-top: 7px; }
@@ -55,7 +55,7 @@ i { display: inline-block; width: 9px; height: 9px; }
 // 表格固定宽度，属性值保持单行；长内容可通过悬停查看完整文字。
 // Use a fixed-width table with single-line values and full text available on hover.
 table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 22px; font-size: 12px; }
-.employee-col { width: 32%; }.course-col { width: 43%; }.date-col { width: 25%; }
+.employee-col { width: 25%; }.course-col { width: 31%; }.date-col { width: 20%; }
 th { text-align: left; padding: 10px 5px; background: #f6f8fb; color: #64748b; font-size: 11px; }
 td { padding: 17px 5px; border-bottom: 1px solid #eef2f7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 td.empty { white-space: normal; text-align: center; color: #64748b; padding: 32px 10px; line-height: 1.6; }

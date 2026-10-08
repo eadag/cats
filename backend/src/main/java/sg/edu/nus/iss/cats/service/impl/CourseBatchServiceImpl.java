@@ -96,37 +96,36 @@ public class CourseBatchServiceImpl implements CourseBatchService {
     // Let an admin validate the course, fee and dates and create an OPEN batch that accepts applications immediately.
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
-    public CourseBatch createBatch(Long courseId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee, Integer batchSize) {
-        access.admin(); Course course = findCourse(courseId);
-        validator.validateBatch(course, startDate, startTime, duration, courseFee);
+    public CourseBatch createBatch(Long courseId, LocalDate startDate, LocalTime startTime, Integer batchSize) {
+        access.admin(); ServiceChecks.id(courseId, "Course ID");
+        Course course = ServiceChecks.found(courses.findForUpdate(courseId), "Course");
+        validator.validateBatch(course, startDate, startTime, course.getDuration(), course.getCourseFee());
         // 使用现有 OPEN 状态表示批次已开放，可以接受申请。
         // OPEN is the existing enum value for an active batch accepting applications.
-        return batches.save(new CourseBatch(course, CourseBatchStatus.OPEN, startDate, duration, courseFee, startTime, batchSize));
+        return batches.save(new CourseBatch(course, CourseBatchStatus.OPEN, startDate, startTime, batchSize));
     }
 
-    // 管理员可调整人数上限，但不得低于已占用名额；已有申请历史时，日期、时间、时长和费用保持不变。
-    // Admins may adjust capacity without going below occupied seats; any application history preserves the schedule and fee.
+    // 管理员可调整人数上限，但不得低于已占用名额；已有申请历史时，日期、时间和时长保持不变，费用沿用课程设置。
+    // Admins may adjust capacity without going below occupied seats; application history preserves the schedule and fees come from Course.
     @Override
     // 等待批次锁后读取最新已提交人数，避免旧事务快照遗漏刚成功的申请。
     // Read the latest committed count after acquiring the batch lock, avoiding a stale transaction snapshot.
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public CourseBatch updateBatch(Long batchId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee, Integer batchSize) {
+    public CourseBatch updateBatch(Long batchId, LocalDate startDate, LocalTime startTime, Integer batchSize) {
         access.admin(); CourseBatch batch = lock(batchId);
         if (batch.getBatchStatus() == CourseBatchStatus.CANCELLED) throw new IllegalStateException("Cancelled batches cannot be changed");
-        validator.validateBatch(batch.getCourse(), startDate, startTime, duration, courseFee);
-        boolean changed = !batch.getStartDate().equals(startDate) || !batch.getStartTime().equals(startTime)
-                || batch.getDuration().compareTo(duration) != 0 || batch.getCourseFee().compareTo(courseFee) != 0;
-        // 未保存预占快照，因此即使只剩历史申请，也必须保留原批次的费用和日期。
+        validator.validateBatch(batch.getCourse(), startDate, startTime, batch.getDuration(), batch.getCourseFee());
+        boolean changed = !batch.getStartDate().equals(startDate) || !batch.getStartTime().equals(startTime);
+        // 未保存预占快照，因此即使只剩历史申请，也必须保留原批次日期，课程费用由课程服务保护。
         // There is no reservation snapshot. Preserve the original facts even for historical applications.
         if (changed && applications.existsByCourseBatch_BatchId(batchId))
-            throw new IllegalStateException("A batch with application history cannot change its dates, duration or fee; create another batch instead");
+            throw new IllegalStateException("A batch with application history cannot change its dates or duration; create another batch instead");
         // 与报名共用批次写锁，避免降低上限时与新申请竞争。
         // Share the submission batch lock so lowering capacity cannot race with new applications.
         batch.setBatchSize(batchSize);
         if (batchSize < applications.countOccupiedSeats(batchId))
             throw new IllegalStateException("Batch size cannot be lower than the number of occupied seats");
         batch.setStartDate(startDate); batch.setStartTime(startTime);
-        batch.setDuration(duration); batch.setCourseFee(courseFee);
         return batches.save(batch);
     }
 

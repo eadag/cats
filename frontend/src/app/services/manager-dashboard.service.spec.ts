@@ -25,9 +25,9 @@ describe('Manager dashboard HTTP integration', function () {
     const request = http.expectOne(environment.apiBaseUrl + '/manager/dashboard');
     expect(request.request.method).toBe('GET'); expect(request.request.params.keys()).toEqual([]);
     request.flush({ fullName: 'Team Manager', pendingClaims: 2, applications: [
-      { applicationId: 1, employeeId: 10, employeeName: 'Direct Report', courseName: 'API Course', status: 'APPROVED',
+      { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(1).padStart(6, '0'), employeeNumber: 'EMP-' + String(10).padStart(6, '0'), applicationId: 1, employeeId: 10, employeeName: 'Direct Report', courseName: 'API Course', status: 'APPROVED',
         startDate: page.today, endDate: page.today, startTime: '09:00:00', duration: 1 },
-      { applicationId: 2, employeeId: 11, employeeName: 'Second Report', courseName: 'Pending Course', status: 'UPDATED',
+      { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(2).padStart(6, '0'), employeeNumber: 'EMP-' + String(11).padStart(6, '0'), applicationId: 2, employeeId: 11, employeeName: 'Second Report', courseName: 'Pending Course', status: 'UPDATED',
         startDate: page.today, endDate: page.today, startTime: '13:00:00', duration: 0.5 }
     ] });
     const holidays = http.expectOne(function (request) { return request.url === environment.apiBaseUrl + '/public-holidays'; });

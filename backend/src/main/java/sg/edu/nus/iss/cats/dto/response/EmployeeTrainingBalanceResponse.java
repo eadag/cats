@@ -1,5 +1,7 @@
 package sg.edu.nus.iss.cats.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import sg.edu.nus.iss.cats.support.BusinessNumber;
 import sg.edu.nus.iss.cats.entity.EmployeeTrainingBalance;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,4 +34,9 @@ public record EmployeeTrainingBalanceResponse(
         }
         return responses;
     }
+
+    // 展示员工编号，关联查询继续使用数字主键。
+    // Expose the employee number while keeping numeric keys for associations.
+    @JsonProperty("employeeNumber")
+    public String employeeNumber() { return BusinessNumber.employee(employeeId); }
 }

@@ -72,6 +72,7 @@
     </div>
   </div>
 
+  <div class="navigation-row">
   @if (session.loginMode === 'ADMIN') {
     @defer (when session.loginMode === 'ADMIN') {
       <app-admin-navigation [pendingClaims]="pendingCounts()['/admin/claims']" />
@@ -93,6 +94,15 @@
     }
   </nav>
   }
+    @if (session.loginMode === 'STAFF' && !accountMenuOpen()) {
+    <div class="earned-lightning" role="status"
+      [attr.aria-label]="earnedLightning() === null ? 'Earned lightning unavailable' : earnedLightning() + ' lightning earned'"
+      [title]="earnedLightning() === null ? 'Unable to load earned lightning' : 'Total lightning earned from completed courses'">
+      <app-course-level [count]="1" [decorative]="true" aria-hidden="true" />
+      <span>{{ earnedLightning() === null ? '—' : earnedLightning() }}</span>
+    </div>
+    }
+  </div>
 </header>
 
 @if (errorMessage()) {

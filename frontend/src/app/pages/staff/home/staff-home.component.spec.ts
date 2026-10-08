@@ -12,9 +12,9 @@ const dashboard: StaffDashboard = {
   fullName: 'Alex Liao', jobTitle: 'Developer', designationName: 'Professional',
   allowance: { remainingBudget: 800, totalBudget: 2000, remainingDays: 6.5, totalDays: 10 },
   applications: [
-    { applicationId: 1, courseName: 'Spanning course', status: 'APPROVED', startDate: '2026-10-02', startTime: '09:00:00', duration: 5 },
-    { applicationId: 2, courseName: 'Half day', status: 'UPDATED', startDate: '2026-10-07', startTime: '13:00:00', duration: 0.5 },
-    { applicationId: 3, courseName: 'Withdrawn course', status: 'DELETED', startDate: '2026-10-08', startTime: '09:00:00', duration: 1 }
+    { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(1).padStart(6, '0'), applicationId: 1, courseName: 'Spanning course', status: 'APPROVED', startDate: '2026-10-02', startTime: '09:00:00', duration: 5 },
+    { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(2).padStart(6, '0'), applicationId: 2, courseName: 'Half day', status: 'UPDATED', startDate: '2026-10-07', startTime: '13:00:00', duration: 0.5 },
+    { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(3).padStart(6, '0'), applicationId: 3, courseName: 'Withdrawn course', status: 'DELETED', startDate: '2026-10-08', startTime: '09:00:00', duration: 1 }
   ],
   claims: []
 };
@@ -77,10 +77,10 @@ describe('Staff home', function () {
   it('counts statuses and reimbursed money accurately', function () {
     const page = TestBed.createComponent(StaffHomeComponent).componentInstance;
     page.data.set({ ...dashboard, claims: [
-      { claimId: 1, courseName: 'A', status: 'REIMBURSED', amount: 100.1, reimbursedAt: page.year + '-01-01T10:00:00' },
-      { claimId: 2, courseName: 'B', status: 'REIMBURSED', amount: 50.2, reimbursedAt: page.year + '-02-01T10:00:00' },
-      { claimId: 3, courseName: 'C', status: 'REIMBURSED', amount: 700, reimbursedAt: (page.year - 1) + '-02-01T10:00:00' },
-      { claimId: 4, courseName: 'D', status: 'APPROVED', amount: 300, reimbursedAt: null }
+      { courseId: 1, courseCode: 'CRS-000001', claimNumber: 'CLM-' + String(1).padStart(6, '0'), claimId: 1, courseName: 'A', status: 'REIMBURSED', amount: 100.1, reimbursedAt: page.year + '-01-01T10:00:00' },
+      { courseId: 1, courseCode: 'CRS-000001', claimNumber: 'CLM-' + String(2).padStart(6, '0'), claimId: 2, courseName: 'B', status: 'REIMBURSED', amount: 50.2, reimbursedAt: page.year + '-02-01T10:00:00' },
+      { courseId: 1, courseCode: 'CRS-000001', claimNumber: 'CLM-' + String(3).padStart(6, '0'), claimId: 3, courseName: 'C', status: 'REIMBURSED', amount: 700, reimbursedAt: (page.year - 1) + '-02-01T10:00:00' },
+      { courseId: 1, courseCode: 'CRS-000001', claimNumber: 'CLM-' + String(4).padStart(6, '0'), claimId: 4, courseName: 'D', status: 'APPROVED', amount: 300, reimbursedAt: null }
     ] });
     expect(page.reimbursedThisYear).toBe(150.3);
     expect(page.applicationCount(['APPLIED', 'UPDATED'])).toBe(1);

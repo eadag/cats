@@ -42,6 +42,24 @@ public class CourseApplication {
     @Column (name = "experience_comments", nullable = true, length = 255)
     private String experienceComment;
 
+    // 满意度由员工完成课程时填写；旧记录在尚未评价时保持为空。
+    // Staff provide satisfaction on completion; unrated historical records remain null.
+    @Column(name = "satisfaction_rating")
+    private Integer satisfactionRating;
+
+    // 返回该次培训的个人评分，不是课程平均分。
+    // Return this attendance's individual score, not the course average.
+    public Integer getSatisfactionRating() { return satisfactionRating; }
+
+    // 保存完成时的奖励快照；未完成或未评级课程为零，不随课程等级变化。
+    // Snapshot the reward on completion; incomplete or unrated courses earn zero, unaffected by later level changes.
+    @Column(name = "earned_lightning", nullable = false)
+    private int earnedLightning = 0;
+
+    // 返回本次申请实际获得的奖励，不重新计算当前课程等级。
+    // Return the reward earned by this application without recalculating the current course level.
+    public int getEarnedLightning() { return earnedLightning; }
+
     @Column (name = "complete_at", nullable = true)
     private LocalDateTime completedAt;
 
@@ -243,12 +261,20 @@ public class CourseApplication {
 
     // 必填培训反馈通过校验后才标记完成，同时保留原审批记录。
     // Mark completion only after validating required training feedback, retaining the original review record.
-    public void complete(String comment){
+    public void complete(String comment, Integer rating){
         if(applicationStatus != ApplicationStatus.APPROVED){
             throw new IllegalStateException("Only approved application can be completed");
         }
 
         String feedback = DomainChecks.requiredText(comment, "Training feedback", 255);
+        if (rating == null || rating < 1 || rating > 5) {
+            throw new IllegalArgumentException("Select a satisfaction rating from 1 to 5");
+        }
+        // 状态检查阻止重复完成，奖励与反馈在同一次事务中保存。
+        // The status guard prevents repeat completion; save the reward and feedback in the same transaction.
+        Integer level = courseBatch.getCourse().getGemCount();
+        this.earnedLightning = level == null ? 0 : level;
+        this.satisfactionRating = rating;
         this.applicationStatus = ApplicationStatus.COMPLETED;
         this.experienceComment = feedback;
         this.completedAt = LocalDateTime.now();

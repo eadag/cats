@@ -1,6 +1,9 @@
+import { ViewportScroller } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { ApplyCourseState } from './apply-course-state';
 import { CourseApplicationService } from '../../../services/course-application.service';
 import type { ApplicationSubmission } from '../../../models/personal-application.model';
 import { of, throwError, Observable, Subject } from 'rxjs';
@@ -12,13 +15,13 @@ import type { CourseCatalogue } from '../../../models/course.model';
 // These fixtures exist only in tests and never enter the database or live page.
 const catalogue: CourseCatalogue = {
   courses: [
-    { courseId: 1, courseName: 'Java Basics', categoryId: 1, domainId: 10, providerId: 20, active: true, createdAt: '2026-10-01T09:00:00', updatedAt: '2026-10-02T10:00:00' },
-    { courseId: 2, courseName: 'Java Leadership', categoryId: 2, domainId: 11, providerId: 20, active: true, createdAt: null, updatedAt: null },
-    { courseId: 3, courseName: 'Data Basics', categoryId: 2, domainId: 10, providerId: 20, active: true, createdAt: null, updatedAt: null }
+    { courseCode: 'CRS-' + String(1).padStart(6, '0'), courseId: 1, duration: 5, courseName: 'Java Basics', courseFee: 125, categoryId: 1, domainId: 10, providerId: 20, active: true, createdAt: '2026-10-01T09:00:00', updatedAt: '2026-10-02T10:00:00' },
+    { courseCode: 'CRS-' + String(2).padStart(6, '0'), courseId: 2, duration: 5, courseName: 'Java Leadership', courseFee: 20, categoryId: 2, domainId: 11, providerId: 20, active: true, createdAt: null, updatedAt: null },
+    { courseCode: 'CRS-' + String(3).padStart(6, '0'), courseId: 3, duration: 5, courseName: 'Data Basics', courseFee: 250, categoryId: 2, domainId: 10, providerId: 20, active: true, createdAt: null, updatedAt: null }
   ],
   batches: [
-    { batchId: 100, courseId: 1, batchStatus: 'OPEN', batchSize: 20, enrolledCount: 3, startDate: '2026-10-12', startTime: '09:00:00', duration: 5, trainingDays: 3, courseFee: 250, createdAt: null, updatedAt: null },
-    { batchId: 101, courseId: 1, batchStatus: 'OPEN', batchSize: 20, enrolledCount: 3, startDate: '2026-10-19', startTime: '13:00:00', duration: 0.5, trainingDays: 0.5, courseFee: 125, createdAt: null, updatedAt: null }
+    { courseCode: 'CRS-' + String(1).padStart(6, '0'), batchId: 100, courseId: 1, batchStatus: 'OPEN', batchSize: 20, enrolledCount: 3, startDate: '2026-10-12', startTime: '09:00:00', duration: 5, trainingDays: 3, courseFee: 250, createdAt: null, updatedAt: null },
+    { courseCode: 'CRS-' + String(1).padStart(6, '0'), batchId: 101, courseId: 1, batchStatus: 'OPEN', batchSize: 20, enrolledCount: 3, startDate: '2026-10-19', startTime: '13:00:00', duration: 0.5, trainingDays: 0.5, courseFee: 125, createdAt: null, updatedAt: null }
   ],
   categories: [ { categoryId: 1, categoryCode: 'INT', categoryName: 'INTERNAL' }, { categoryId: 2, categoryCode: 'EXT', categoryName: 'EXTERNAL' } ],
   domains: [ { domainId: 10, domainCode: 'TECH', domainName: 'TECHNOLOGY', active: true }, { domainId: 11, domainCode: 'BUS', domainName: 'BUSINESS', active: true } ],
@@ -26,6 +29,10 @@ const catalogue: CourseCatalogue = {
 };
 
 class CatalogueStub {
+  // 独立模拟评价分页，课程目录不包含个人反馈。
+  // Stub review pages separately from the course catalogue.
+  getReviews(courseId: number, page: number): Observable<import('../../../models/course-review.model').CourseReviewPage> { return of({items: [], totalItems: 0, page, pageSize: 4}); }
+
   fail = false;
   // 模拟成功或失败的网络响应，验证页面行为。
   // Simulate successful or failed responses to verify page behavior.
@@ -46,288 +53,235 @@ class ApplicationStub {
   }
 }
 
-describe('Course catalogue', function () {
+describe('Course catalogue and routed application pages', function () {
   let service: CatalogueStub;
   let applications: ApplicationStub;
-  // 每个测试独立创建服务替身，避免共享失败状态。
-  // Create a fresh service stub for every test to avoid sharing failure state.
+
+  // 使用真实路由验证页面跳转、刷新入口和返回状态，不模拟弹窗。
+  // Use real routes to verify navigation, direct entry and return state without mocking dialogs.
   beforeEach(async function () {
     service = new CatalogueStub();
     applications = new ApplicationStub();
     await TestBed.configureTestingModule({
       imports: [ApplyCourseComponent],
-      providers: [provideRouter([]), { provide: CourseService, useValue: service }, { provide: CourseApplicationService, useValue: applications }]
+      providers: [provideRouter([
+        {path: 'staff/apply-course', providers: [ApplyCourseState], children: [
+          {path: '', pathMatch: 'full', component: ApplyCourseComponent},
+          {path: ':courseId/apply', component: ApplyCourseComponent, data: {applicationForm: true}},
+          {path: ':courseId', component: ApplyCourseComponent}
+        ]}
+      ]), {provide: ViewportScroller, useValue: {scrollToPosition: function () {}}}, {provide: CourseService, useValue: service}, {provide: CourseApplicationService, useValue: applications}]
     }).compileComponents();
   });
 
-  // 名称、分类和领域必须共同满足，清空后恢复所有记录。
-  // Require all three filters to match and restore all records when cleared.
-  it('combines filters and clears them', async function () {
-    const fixture = TestBed.createComponent(ApplyCourseComponent);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const page = fixture.componentInstance;
-    page.search.set('  JAVA  ');
-    page.domainId.set('10');
-    expect(page.filteredCourses.length).toBe(1);
-    expect(page.filteredCourses[0].courseId).toBe(1);
-    page.categoryId.set('2');
-    expect(page.filteredCourses.length).toBe(0);
-    page.clearFilters();
-    expect(page.filteredCourses.length).toBe(3);
-  });
-
-  // 验证员工所需字段、批次分行、实际天数和可用的提交按钮。
-  // Verify staff fields, separate batch rows, actual training days and the available submission action.
-  it('renders staff batch details without administrative fields', async function () {
-    const fixture = TestBed.createComponent(ApplyCourseComponent);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const element: HTMLElement = fixture.nativeElement;
-    const headings: string[] = [];
-    for (const heading of element.querySelectorAll('th')) headings.push(heading.textContent!.trim());
-    expect(headings).toEqual(['Course Name', 'Domain', 'Category', 'Batch ID', 'Start Date', 'Start Time', 'Training Days', 'Course Fee', 'Batch Size', 'Apply']);
-    const rows = element.querySelectorAll('tbody tr');
-    expect(rows.length).toBe(4);
-    const cells = rows[0].querySelectorAll('td');
-    expect(cells[0].textContent).toContain('Java Basics');
-    expect(cells[1].textContent).toContain('TECHNOLOGY');
-    expect(cells[2].textContent).toContain('INTERNAL');
-    expect(cells[4].textContent).toContain('12 Oct 2026');
-    expect(cells[3].textContent!.trim()).toBe('100');
-    expect(cells[5].textContent!.trim()).toBe('09:00');
-    expect(cells[6].textContent!.trim()).toBe('3');
-    expect(cells[7].textContent).toContain('250.00');
-    expect(cells[8].textContent!.trim()).toBe('3 / 20');
-    expect(rows[1].textContent).toContain('19 Oct 2026');
-    expect(rows[1].textContent).toContain('125.00');
-    expect(rows[2].querySelector('td')!.title).toContain('No open batches');
-    expect(rows[0].querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(false);
-    expect(rows[2].querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(true);
-    expect(element.querySelector('.balance-section')).toBeNull();
-    fixture.componentInstance.domainId.set('10');
-    fixture.componentInstance.search.set('java');
-    expect(fixture.componentInstance.courseRows.length).toBe(2);
-  });
-
-  // 请求失败显示错误和重试，不能误报没有课程。
-  // Report request failures with retry rather than incorrectly claiming no courses exist.
-  it('allows retry after a failed request', async function () {
-    service.fail = true;
-    const fixture = TestBed.createComponent(ApplyCourseComponent);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const page = fixture.componentInstance;
-    expect(page.errorMessage()).toContain('Unable to load');
-    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
-    service.fail = false;
-    page.loadCourses();
-    await fixture.whenStable();
-    expect(page.errorMessage()).toBe('');
-    expect(page.filteredCourses.length).toBe(3);
-  });
-
-  // 当前课程引用的领域缺少名称时，仍可通过 ID 筛选且不虚构名称。
-  // Keep ID-based filtering available when a referenced domain name is unavailable.
-  it('retains a filter option for a missing domain reference', function () {
-    const page = TestBed.createComponent(ApplyCourseComponent).componentInstance;
-    page.catalogue.set({ ...catalogue, domains: [] });
-    expect(page.domainOptions[0]).toEqual({ id: 10, label: 'Domain #10' });
-    page.domainId.set('10');
-    expect(page.filteredCourses.length).toBe(2);
-  });
-  // 同一课程的多个批次分别占一行，筛选缩小结果后仍显示有效页。
-  // Paginate multiple offerings as separate rows and keep a valid page when filters shrink results.
-  it('paginates offerings rather than course definitions', function () {
-    const page = TestBed.createComponent(ApplyCourseComponent).componentInstance;
-    const batches = [];
-    for (let i = 0; i < 7; i++) batches.push({ ...catalogue.batches[0], batchId: 100 + i });
-    page.catalogue.set({ ...catalogue, courses: [catalogue.courses[0]], batches });
-    expect(page.visibleRows.length).toBe(5);
-    page.page.set(2); expect(page.visibleRows.length).toBe(2);
-    expect(page.visibleRows[0].batch!.batchId).toBe(105);
-    page.search.set('No match'); expect(page.currentPage).toBe(1);
-    expect(page.visibleRows.length).toBe(0);
-    page.clearFilters(); expect(page.page()).toBe(1);
-  });
-
-  // 点击对应批次打开表单，填写期间不发送申请；原生弹窗方法仅在测试环境替代。
-  // Open the selected batch without submitting; substitute native dialog methods only in the test DOM.
-  async function createApplicationForm() {
-    const fixture = TestBed.createComponent(ApplyCourseComponent);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
-    dialog.showModal = function () { dialog.setAttribute('open', ''); };
-    dialog.close = function () { dialog.removeAttribute('open'); };
-    const buttons = fixture.nativeElement.querySelectorAll('tbody .submit-button');
-    buttons[1].click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    return { fixture, page: fixture.componentInstance, dialog };
+  // 等待路由与表单稳定后再检查实际页面内容。
+  // Wait for routing and forms to settle before inspecting rendered content.
+  async function settle(harness: RouterTestingHarness) {
+    await harness.fixture.whenStable();
+    harness.detectChanges();
   }
 
-  // 表单必须来自点击的批次，并显示必填和选填内容。
-  // The form must use the clicked batch and expose required and optional fields.
-  it('opens the selected batch without sending a request', async function () {
-    const { fixture, page, dialog } = await createApplicationForm();
-    expect(page.selected()!.batch!.batchId).toBe(101);
-    expect(dialog.hasAttribute('open')).toBe(true);
-    expect(dialog.textContent).toContain('19 Oct 2026');
-    expect(dialog.textContent).toContain('3 / 20 (enrolled / maximum)');
-    expect(dialog.querySelector('textarea[required]')).not.toBeNull();
-    expect(dialog.textContent).toContain('Work Coverage / Dissemination');
-    expect(applications.requests.length).toBe(0);
-    page.closeApplication(); fixture.detectChanges();
-    expect(page.selected()).toBeNull();
+  // 直接打开申请网址，验证批次可从 URL 恢复。
+  // Open the form URL directly to verify that the chosen batch can be restored from its URL.
+  async function applicationForm() {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/staff/apply-course/1/apply?batch=101', ApplyCourseComponent);
+    await settle(harness);
+    return {harness, page};
+  }
+
+  it('renders cards and pagination without any dialogs', async function () {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/staff/apply-course', ApplyCourseComponent);
+    const cards = harness.routeNativeElement!.querySelectorAll('.course-card');
+    expect(cards.length).toBe(3);
+    expect(cards[0].textContent).toContain('125');
+    expect(cards[0].textContent).not.toContain('From');
+    expect(harness.routeNativeElement!.querySelector('dialog')).toBeNull();
+    expect(harness.routeNativeElement!.querySelector('app-pagination')).not.toBeNull();
+    expect(cards[0].querySelector('img')).not.toBeNull();
   });
 
-  // 空白理由和超长输入不会发送请求。
-  // Blank reasons and excessive text must never reach the API.
-  it('validates required and maximum lengths before submitting', async function () {
-    const { page } = await createApplicationForm();
-    page.justification = '   '; page.submitApplication();
+  it('opens a detail URL and restores filters and sorting on Back', async function () {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/staff/apply-course', ApplyCourseComponent);
+    page.search.set('Java'); page.domainId.set('10'); page.categoryId.set('1');
+    page.listSort.select('price'); page.listSort.reverse();
+    await page.openDetails(page.visibleRows[0]); await settle(harness);
+    expect(TestBed.inject(Router).url).toContain('/staff/apply-course/1?');
+    expect(harness.routeNativeElement!.querySelector('dialog')).toBeNull();
+    expect(harness.routeNativeElement!.querySelector('h1')!.textContent).toContain('Java Basics');
+    expect(harness.routeNativeElement!.textContent).toContain('Test Provider');
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('.back-button')!.click();
+    await settle(harness);
+    const current = harness.routeDebugElement!.componentInstance as ApplyCourseComponent;
+    expect(current.view()).toBe('catalogue');
+    expect(current.search()).toBe('Java'); expect(current.domainId()).toBe('10');
+    expect(current.categoryId()).toBe('1'); expect(current.listSort.key()).toBe('price');
+    expect(current.listSort.direction()).toBe('descending');
+    expect(applications.requests.length).toBe(0);
+  });
+
+  it('restores the second catalogue page after visiting details', async function () {
+    service.getCatalogue = function () {return of({...catalogue, courses: Array.from({length: 12}, function (_, i) {
+      return {...catalogue.courses[0], courseId: i + 1};
+    })});};
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/staff/apply-course?page=2', ApplyCourseComponent);
+    expect(page.visibleRows.length).toBe(3);
+    await page.openDetails(page.visibleRows[0]); await settle(harness);
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('.back-button')!.click(); await settle(harness);
+    const current = harness.routeDebugElement!.componentInstance as ApplyCourseComponent;
+    expect(current.currentPage).toBe(2); expect(current.visibleRows[0].course.courseId).toBe(10);
+  });
+
+  it('keeps the selected batch when moving to the form and back', async function () {
+    const harness = await RouterTestingHarness.create();
+    const detail = await harness.navigateByUrl('/staff/apply-course/1', ApplyCourseComponent);
+    expect(harness.routeNativeElement!.querySelector('#application-batch')).toBeNull();
+    expect(harness.routeNativeElement!.textContent).not.toContain('Batch Details');
+    detail.applyFromDetails(); await settle(harness);
+    expect(TestBed.inject(Router).url).toContain('/1/apply?');
+    expect(TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams['batch']).toBe('100');
+    const form = harness.routeDebugElement!.componentInstance as ApplyCourseComponent;
+    form.justification = 'Keep this reason'; form.dissemination = 'Keep coverage';
+    form.selectBatch('101'); await settle(harness);
+    expect(form.justification).toBe('Keep this reason'); expect(form.dissemination).toBe('Keep coverage');
+    expect(form.selected()!.batch!.batchId).toBe(101);
+    expect(harness.routeNativeElement!.textContent).toContain('19 Oct 2026');
+    expect(harness.routeNativeElement!.textContent).toContain('3 / 20');
+    expect(harness.routeNativeElement!.querySelector('textarea[required]')).not.toBeNull();
+    expect(harness.routeNativeElement!.querySelector('dialog')).toBeNull();
+    form.back(); await settle(harness);
+    expect(TestBed.inject(Router).url).toContain('/1?');
+    expect(TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams['batch']).toBe('101');
+    expect(applications.requests.length).toBe(0);
+  });
+
+  it('shows unavailable courses and never accepts unrelated batch IDs', async function () {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/staff/apply-course/999', ApplyCourseComponent);
+    expect(harness.routeNativeElement!.textContent).toContain('Course unavailable');
+    const page = await harness.navigateByUrl('/staff/apply-course/2/apply?batch=101', ApplyCourseComponent);
+    expect(page.selected()!.batch).toBeNull(); expect(page.details()!.batch).toBeNull();
+    expect(harness.routeNativeElement!.textContent).toContain('No batch has been selected');
+    expect(harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
+    expect(applications.requests.length).toBe(0);
+  });
+
+  it('shows courses without open batches but disables Apply', async function () {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/staff/apply-course/3', ApplyCourseComponent);
+    expect(harness.routeNativeElement!.textContent).toContain('No open batches');
+    expect(harness.routeNativeElement!.querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(true);
+    page.applyFromDetails(); expect(applications.requests.length).toBe(0);
+  });
+
+  it('retries failed direct detail loading', async function () {
+    service.fail = true;
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/staff/apply-course/1', ApplyCourseComponent);
+    expect(harness.routeNativeElement!.querySelector('[role="alert"]')).not.toBeNull();
+    service.fail = false; page.loadCourses(); await settle(harness);
+    expect(page.details()!.course.courseId).toBe(1); expect(page.errorMessage()).toBe('');
+  });
+
+  it('rejects blank and overlong form fields without calling the API', async function () {
+    const {page} = await applicationForm();
+    page.justification = ' '; page.submitApplication();
     page.justification = 'x'.repeat(256); page.submitApplication();
-    page.justification = 'Useful training'; page.dissemination = 'x'.repeat(1001); page.submitApplication();
-    expect(applications.requests.length).toBe(0);
-    expect(page.submitError()).toContain('255');
+    page.justification = 'Useful'; page.dissemination = 'x'.repeat(1001); page.submitApplication();
+    expect(applications.requests.length).toBe(0); expect(page.submitError()).toContain('255');
   });
 
-  // 通过真实表单事件提交，等待期间防止双击，成功后显示确认和列表链接。
-  // Submit through the form event, block duplicates while pending and show confirmation with a list link on success.
-  it('submits once and confirms only after the API succeeds', async function () {
-    const { fixture, page, dialog } = await createApplicationForm();
-    const reason: HTMLTextAreaElement = dialog.querySelector('#application-reason')!;
+  it('submits once, blocks Back while pending and confirms server success', async function () {
+    const {page, harness} = await applicationForm();
+    const element = harness.routeNativeElement!;
+    const reason = element.querySelector<HTMLTextAreaElement>('#application-reason')!;
     reason.value = '  Improve Java skills  '; reason.dispatchEvent(new Event('input'));
-    const coverage: HTMLTextAreaElement = dialog.querySelector('#application-dissemination')!;
+    const coverage = element.querySelector<HTMLTextAreaElement>('#application-dissemination')!;
     coverage.value = '  Team will cover support  '; coverage.dispatchEvent(new Event('input'));
-    fixture.detectChanges(); await fixture.whenStable();
-    dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    page.submitApplication(); page.closeApplication();
-    expect(applications.requests).toEqual([{ batchId: 101, justification: 'Improve Java skills', dissemination: 'Team will cover support' }]);
-    expect(page.submitting()).toBe(true); expect(page.selected()).not.toBeNull();
-    const escape = new Event('cancel', { cancelable: true }); page.onDialogCancel(escape);
-    expect(escape.defaultPrevented).toBe(true); expect(dialog.hasAttribute('open')).toBe(true);
+    await settle(harness);
+    element.querySelector('form')!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    page.submitApplication(); page.back(); await settle(harness);
+    expect(applications.requests).toEqual([{batchId: 101, justification: 'Improve Java skills', dissemination: 'Team will cover support'}]);
+    expect(page.submitting()).toBe(true);
+    expect(element.querySelector<HTMLButtonElement>('.back-button')!.disabled).toBe(true);
     expect(page.successMessage()).toBe('');
-    applications.response.next({ applicationId: 77, batchId: 101, applicationStatus: 'APPLIED' });
-    fixture.detectChanges();
-    expect(page.successMessage()).toContain('#77'); expect(page.submitting()).toBe(false);
-    expect(page.selected()).toBeNull(); expect(dialog.hasAttribute('open')).toBe(false);
-    expect(page.justification).toBe('');
-    expect(fixture.nativeElement.querySelector('.submission-success a').getAttribute('href')).toBe('/staff/applications');
-    expect(page.canApply(page.courseRows[1])).toBe(false);
+    applications.response.next({applicationNumber: 'APP-000077', applicationId: 77, batchId: 101, applicationStatus: 'APPLIED'});
+    await settle(harness);
+    expect(page.submitting()).toBe(false); expect(page.selected()).toBeNull();
+    expect(element.textContent).toContain('APP-000077'); expect(page.justification).toBe('');
+    page.back(); await settle(harness);
+    expect(harness.routeNativeElement!.querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(false);
   });
 
-  // 业务拒绝保留填写内容，空白交接内容作为 null 提交。
-  // Preserve input after business rejection and send blank optional coverage as null.
-  it('preserves input after rejection and allows correction', async function () {
-    const { page } = await createApplicationForm();
-    page.justification = 'Improve skills'; page.dissemination = '  '; page.submitApplication();
+  it('retains editable input after a business rejection', async function () {
+    const {page} = await applicationForm();
+    page.justification = 'Improve skills'; page.dissemination = ' '; page.submitApplication();
     expect(applications.requests[0].dissemination).toBeNull();
-    applications.response.error(new HttpErrorResponse({ status: 400, error: { message: 'Insufficient training days.' } }));
+    applications.response.error(new HttpErrorResponse({status: 400, error: {message: 'Insufficient training days.'}}));
     expect(page.justification).toBe('Improve skills'); expect(page.selected()).not.toBeNull();
     expect(page.submitError()).toBe('Insufficient training days.');
     expect(page.canApply(page.selected()!)).toBe(true);
   });
 
-  // 网络中断可能发生在保存以后，禁止盲目重发并提供核对入口。
-  // A network failure may happen after saving, so block blind retries and offer a verification link.
-  it('blocks resubmission when the write outcome is unknown', async function () {
-    const { page, fixture, dialog } = await createApplicationForm();
+  it('retains uncertain-outcome protection across routed pages', async function () {
+    const {page, harness} = await applicationForm();
     page.justification = 'Improve skills'; page.submitApplication();
-    applications.response.error(new HttpErrorResponse({ status: 0 }));
-    page.submitApplication(); fixture.detectChanges();
-    expect(applications.requests.length).toBe(1);
-    expect(page.submitError()).toContain('Check My Applications');
-    expect(dialog.querySelector('a')!.getAttribute('href')).toBe('/staff/applications');
-    page.closeApplication(); page.openApplication(page.courseRows[1]);
-    expect(page.selected()).toBeNull();
+    applications.response.error(new HttpErrorResponse({status: 0}));
+    page.submitApplication(); await settle(harness);
+    expect(applications.requests.length).toBe(1); expect(page.submitError()).toContain('Check My Applications');
+    page.back(); await settle(harness);
+    expect(harness.routeNativeElement!.querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(false);
+    const reopened = await harness.navigateByUrl('/staff/apply-course/1/apply?batch=101', ApplyCourseComponent);
+    expect(reopened.canApply(reopened.selected()!)).toBe(false);
   });
 
-  // 验证同名课程的第二期详情与申请表使用相同批次，查看本身不写入数据。
-  // Verify that details and the application form use the same second batch without writing during viewing.
-  it('opens course details and transitions to the matching application form', async function () {
-    const fixture = TestBed.createComponent(ApplyCourseComponent);
-    fixture.detectChanges(); await fixture.whenStable();
-    for (const dialog of fixture.nativeElement.querySelectorAll('dialog') as NodeListOf<HTMLDialogElement>) {
-      dialog.showModal = function () { dialog.setAttribute('open', ''); };
-      dialog.close = function () { dialog.removeAttribute('open'); };
-    }
-    fixture.nativeElement.querySelectorAll('.course-link')[1].click();
-    fixture.detectChanges();
-    const details: HTMLDialogElement = fixture.nativeElement.querySelector('.details-dialog');
-    expect(details.open).toBe(true);
-    expect(details.textContent).toContain('19 Oct 2026');
-    expect(details.textContent).toContain('13:00');
-    expect(details.textContent).toContain('125.00');
-    expect(details.textContent).toContain('Test Provider');
-    expect(details.textContent).toContain('3 / 20');
-    expect(applications.requests.length).toBe(0);
-    details.querySelector<HTMLButtonElement>('.submit-button')!.click();
-    fixture.detectChanges();
-    expect(details.open).toBe(false);
-    expect(fixture.componentInstance.details()).toBeNull();
-    expect(fixture.componentInstance.selected()!.batch!.batchId).toBe(101);
-    expect(fixture.nativeElement.querySelector('dialog.application-dialog').open).toBe(true);
-    expect(applications.requests.length).toBe(0);
+  it('blocks full batches even when entering the application URL directly', async function () {
+    service.getCatalogue = function () {return of({...catalogue, batches: [{...catalogue.batches[0], enrolledCount: 20}]});};
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/staff/apply-course/1/apply?batch=100', ApplyCourseComponent);
+    expect(page.canApply(page.selected()!)).toBe(false);
+    expect(harness.routeNativeElement!.querySelector('#application-batch')).not.toBeNull();
+    expect(harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
   });
 
-  // 无开放批次的课程仍可查看，禁用申请并支持 Escape 关闭。
-  // Allow viewing courses without open batches while disabling Apply and supporting Escape.
-  it('shows unavailable course details and clears them on Escape', async function () {
-    const fixture = TestBed.createComponent(ApplyCourseComponent);
-    fixture.detectChanges(); await fixture.whenStable();
-    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('.details-dialog');
-    dialog.showModal = function () { dialog.setAttribute('open', ''); };
-    dialog.close = function () { dialog.removeAttribute('open'); };
-    fixture.nativeElement.querySelectorAll('.course-link')[2].click();
-    fixture.detectChanges();
-    expect(dialog.textContent).toContain('No open batches');
-    expect(dialog.querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(true);
-    fixture.componentInstance.applyFromDetails();
-    expect(fixture.componentInstance.selected()).toBeNull();
-    const event = new Event('cancel', { cancelable: true });
-    dialog.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(true);
-    expect(dialog.open).toBe(false);
-    expect(fixture.componentInstance.details()).toBeNull();
-    expect(applications.requests.length).toBe(0);
+  // 四条一页展示实名、星级和反馈；接口失败可重试且不会影响申请入口。
+  // Show four named reviews per page with ratings and feedback; retry failures without blocking Apply.
+  it('loads named reviews only in details and paginates four cards at a time', async function () {
+    const all = [1, 2, 3, 4, 5].map(function (id) { return {employeeName: 'Learner ' + id, rating: id, feedback: 'Feedback ' + id, completedAt: '2026-10-01T10:00:00'}; });
+    const getReviews = vi.spyOn(service, 'getReviews').mockImplementation(function (_, page) {
+      return of({items: all.slice((page - 1) * 4, page * 4), totalItems: 5, page, pageSize: 4});
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/staff/apply-course', ApplyCourseComponent);
+    expect(getReviews).not.toHaveBeenCalled();
+    const page = await harness.navigateByUrl('/staff/apply-course/1', ApplyCourseComponent); await settle(harness);
+    expect(harness.routeNativeElement!.querySelectorAll('.review-card').length).toBe(4);
+    expect(harness.routeNativeElement!.textContent).toContain('Learner 1');
+    expect(harness.routeNativeElement!.textContent).toContain('Feedback 4');
+    expect(harness.routeNativeElement!.querySelector('.course-reviews time')).toBeNull();
+    expect(harness.routeNativeElement!.querySelectorAll('.review-card app-course-rating').length).toBe(4);
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!.click(); await settle(harness);
+    expect(harness.routeNativeElement!.querySelectorAll('.review-card').length).toBe(1);
+    expect(harness.routeNativeElement!.textContent).toContain('Learner 5');
+    getReviews.mockReturnValueOnce(throwError(function () { return new Error('Offline'); }));
+    page.loadReviews(1); await settle(harness); expect(page.reviewsError()).toContain('Unable to load');
+    expect(harness.routeNativeElement!.querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(false);
+    page.loadReviews(1); await settle(harness); expect(page.reviewsError()).toBe('');
   });
 
-  // 已提交或结果未知的批次在详情中也不能重复申请。
-  // Prevent repeat applications from details for submitted batches or uncertain submission outcomes.
-  it('retains duplicate-submission protection inside details', async function () {
-    const fixture = TestBed.createComponent(ApplyCourseComponent);
-    fixture.detectChanges(); await fixture.whenStable();
-    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('.details-dialog');
-    dialog.showModal = function () { dialog.setAttribute('open', ''); };
-    fixture.componentInstance.blockedBatches.set(new Set([100]));
-    fixture.nativeElement.querySelector('.course-link').click();
-    fixture.detectChanges();
-    expect(dialog.querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(true);
-    expect(dialog.textContent).toContain('Check My Applications');
-    fixture.componentInstance.applyFromDetails();
-    expect(fixture.componentInstance.selected()).toBeNull();
-    expect(applications.requests.length).toBe(0);
+  it('combines filters, sorts prices numerically and clamps invalid pages', async function () {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/staff/apply-course?page=-5', ApplyCourseComponent);
+    expect(page.currentPage).toBe(1);
+    page.search.set('Java'); page.domainId.set('10'); page.categoryId.set('1');
+    expect(page.visibleRows.length).toBe(1);
+    page.clearFilters(); page.listSort.select('price');
+    expect(page.visibleRows[0].course.courseId).toBe(2);
+    page.listSort.reverse(); expect(page.visibleRows[0].course.courseId).toBe(3);
+    page.search.set('CRS-000001'); expect(page.visibleRows.length).toBe(1);
+    page.catalogue.set({...catalogue, domains: []}); expect(page.domainOptions[0].label).toBe('Domain #10');
   });
-  // 点击表头对全部批次排序后再分页，不会提交申请；费用按数字比较。
-  // Header clicks sort all batches before paging and never submit applications; fees compare numerically.
-  it('sorts every batch before pagination and resets the page through header clicks', async function () {
-    const fixture = TestBed.createComponent(ApplyCourseComponent);
-    fixture.detectChanges(); await fixture.whenStable();
-    const page = fixture.componentInstance;
-    page.catalogue.set({ ...catalogue, courses: [catalogue.courses[0]], batches: [100, 2, 40, 10, 0, 300, 5].map(function (fee, index) {
-      return { ...catalogue.batches[0], batchId: 100 + index, courseFee: fee };
-    }) });
-    page.page.set(2); fixture.detectChanges();
-    const header: HTMLTableCellElement = fixture.nativeElement.querySelector('th[sortKey="batch.courseFee"]');
-    header.querySelector('button')!.click(); fixture.detectChanges();
-    expect(page.page()).toBe(1); expect(header.getAttribute('aria-sort')).toBe('ascending');
-    expect(page.visibleRows.map(function (r) { return r.batch!.courseFee; })).toEqual([0, 2, 5, 10, 40]);
-    header.querySelector('button')!.click(); fixture.detectChanges();
-    expect(header.getAttribute('aria-sort')).toBe('descending');
-    expect(page.visibleRows.map(function (r) { return r.batch!.courseFee; })).toEqual([300, 100, 40, 10, 5]);
-    expect(applications.requests.length).toBe(0);
-  });
-
 });

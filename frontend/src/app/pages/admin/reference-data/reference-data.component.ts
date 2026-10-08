@@ -34,7 +34,6 @@ import { AdminMonthComponent } from '../shared/admin-month.component';
 })
 export class ReferenceDataComponent implements OnInit {
   readonly listSort = new ListSort();
-  readonly categorySort = new ListSort();
 
   readonly pageSize = LIST_PAGE_SIZE;
   readonly kind: ReferenceKind;
@@ -43,7 +42,6 @@ export class ReferenceDataComponent implements OnInit {
   readonly year = new Date().getFullYear();
   rows = signal<ReferenceRecord[]>([]);
   related = signal<ReferenceRecord[]>([]);
-  categories = signal<ReferenceRecord[]>([]);
   loading = signal(false);
   busy = signal(false);
   loaded = signal(false);
@@ -57,7 +55,7 @@ export class ReferenceDataComponent implements OnInit {
   status = '';
   yearFilter = '';
   calendar = false;
-  pending = signal<{ item: ReferenceRecord; action: string } | null>(null);
+  pending = signal<{ item: ReferenceRecord; action: 'activate' | 'deactivate' | 'delete' } | null>(null);
   // 路由决定本页维护哪类资料，共享表单保持操作一致。
   // The route selects the reference type while shared forms keep interactions consistent.
   constructor(
@@ -66,6 +64,7 @@ export class ReferenceDataComponent implements OnInit {
   ) {
     this.kind = route.snapshot.data['referenceKind'];
     this.config = REFERENCE_CONFIG[this.kind];
+    this.listSort.setDefault(this.kind === 'holidays' ? 'holidayStartDate' : this.config.fields[0].key);
   }
   // 进入页面读取真实资料。
   // Load actual reference records on entry.
@@ -89,10 +88,6 @@ export class ReferenceDataComponent implements OnInit {
               : this.api.records(
                   this.kind === 'designations' ? '/employees' : '/courses?includeInactive=true',
                 ),
-          categories:
-            this.kind === 'domains'
-              ? this.api.records('/course-categories')
-              : of([] as ReferenceRecord[]),
         }),
       );
       if (this.kind === 'holidays')
@@ -101,7 +96,6 @@ export class ReferenceDataComponent implements OnInit {
         });
       this.rows.set(data.rows);
       this.related.set(data.related);
-      this.categories.set(data.categories);
       this.loaded.set(true);
       this.page = Math.max(1, Math.min(this.page, Math.ceil(this.filtered.length / this.pageSize)));
     } catch (error) {
@@ -199,8 +193,8 @@ export class ReferenceDataComponent implements OnInit {
       this.busy.set(false);
     }
   }
-  // 启停和删除前要求确认；初始化只补建缺失的固定分类。
-  // Confirm status changes and deletion; initialization only adds missing fixed categories.
+  // 启停和删除前要求确认，保留其他共享参考资料的处理规则。
+  // Confirm status changes and deletion while preserving rules for the other shared reference types.
   async confirm(): Promise<void> {
     const pending = this.pending();
     if (!pending || this.busy()) return;
@@ -209,8 +203,6 @@ export class ReferenceDataComponent implements OnInit {
     try {
       const id = Number(pending.item[this.config.id]);
       if (pending.action === 'delete') await firstValueFrom(this.api.deleteHoliday(id));
-      else if (pending.action === 'initialize')
-        await firstValueFrom(this.api.action('/course-categories/initialize'));
       else
         await firstValueFrom(this.api.action(this.config.path + '/' + id + '/' + pending.action));
       this.pending.set(null);
@@ -243,11 +235,7 @@ export class ReferenceDataComponent implements OnInit {
   sortValue(row: ReferenceRecord, key: string): SortValue {
     if (key === 'count') return this.count(row);
     if (key === 'status') return row['active'] ? 'Active' : 'Inactive';
-    if (key === 'halfDay') return row['categoryName'] === 'INTERNAL' ? 'Yes' : 'No';
     return valueAt(row, key);
   }
 
-  // 固定分类虽没有分页，也与其他表格共用排序规则。
-  // Apply the same sorting rules to the small unpaginated fixed-category table.
-  get sortedCategories(): ReferenceRecord[] { return this.categorySort.apply(this.categories(), this.sortValue.bind(this)); }
 }

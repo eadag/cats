@@ -8,7 +8,7 @@ import type { AdminEmployee } from '../../../models/admin-employee.model';
 // 构造仅用于测试的多层组织，不插入真实数据库。
 // Build a multi-level test organisation without inserting records into the real database.
 function employee(id: number, name: string, managerId: number | null, manager = false, active = true): AdminEmployee {
-  return { employeeId: id, fullName: name, username: 'user' + id, email: 'u' + id + '@example.com', jobTitle: manager ? 'Team Lead' : 'Engineer',
+  return { employeeNumber: 'EMP-' + String(id).padStart(6, '0'), employeeId: id, fullName: name, username: 'user' + id, email: 'u' + id + '@example.com', jobTitle: manager ? 'Team Lead' : 'Engineer',
     reportingManagerId: managerId, isActive: active, designationId: 1, createdAt: '', updatedAt: '', roles: [{ roleId: 's', roleName: 'STAFF' }, ...(manager ? [{ roleId: 'm', roleName: 'MANAGER' }] : [])] };
 }
 // 多个根节点、停用员工和超过一页的团队用于验证边界。
@@ -52,14 +52,22 @@ describe('Approval hierarchy', function () {
     await component.saveManager(); expect(service.manager).toHaveBeenCalledWith(4, 3); expect(component.selected?.reportingManagerId).toBe(3);
     component.managerId = null; await component.saveManager(); expect(component.selected?.reportingManagerId).toBeNull();
   });
-  it('filters missing managers, retains inactive staff and paginates the table', async function () {
-    const fixture = TestBed.createComponent(ApprovalHierarchyComponent); fixture.detectChanges(); await fixture.whenStable();
-    const component = fixture.componentInstance; component.view.set('table'); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(5);
-    fixture.nativeElement.querySelector('button[aria-label="Page 3"]').click(); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(1);
-    component.showMissing(); fixture.detectChanges(); expect(component.filtered.length).toBe(2); expect(component.tablePage).toBe(1);
-    component.missingOnly = false; component.status = 'inactive'; expect(component.filtered[0].fullName).toBe('G Inactive');
+  // 页面只保留组织图，独立根节点和停用员工仍可通过员工选择器访问。
+  // Keep only the organisation chart while retaining access to independent roots and inactive employees through selection.
+  it('shows only the org chart and still allows viewing independent and inactive employees', async function () {
+    const fixture = TestBed.createComponent(ApprovalHierarchyComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const component = fixture.componentInstance; const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('table')).toBeNull(); expect(root.querySelector('.view-switch')).toBeNull();
+    expect(root.querySelector('.org-chart')).not.toBeNull();
+    expect(root.querySelector('.panel-heading h2')!.textContent).toBe('Organisation chart');
+    expect(root.querySelector('.chart-tools select')!.textContent).toContain('G Inactive (Inactive)');
+    expect(component.missingManagers).toBe(2);
+    component.focus(10); fixture.detectChanges();
+    expect(root.querySelector('.root-node')!.textContent).toContain('J Independent');
+    expect(root.querySelector('.chart-context')!.textContent).toContain('independent root');
+    component.focus(7); fixture.detectChanges();
+    expect(root.querySelector('.root-node .offline')!.textContent).toContain('G Inactive');
+    expect(service.manager).not.toHaveBeenCalled();
   });
   it('exposes broken and circular chains without infinite loops or losing every root', async function () {
     data = [employee(1, 'A', 2, true), employee(2, 'B', 1, true), employee(3, 'C', 99), employee(4, 'D', null, true)];

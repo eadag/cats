@@ -9,7 +9,7 @@ import type { PersonalApplication } from '../../../models/personal-application.m
 // 使用隔离数据验证资格规则，不创建真实报销。
 // Verify eligibility using isolated data without creating real claims.
 function record(id: number): PersonalApplication {
-  return { applicationId: id, courseName: 'Course ' + id, domainName: 'TECHNOLOGY', categoryName: 'EXTERNAL', providerName: 'Provider', startDate: '2026-01-05', startTime: '09:00:00', trainingDays: 1, batchSize: 20, enrolledCount: 3, courseFee: 100, status: 'COMPLETED', justification: 'Learn', dissemination: null, reviewComment: null, experienceComments: null, submittedAt: '2026-01-01T10:00:00', completedAt: '2026-01-06T10:00:00', version: 1, canEdit: false, canWithdraw: false, canComplete: false };
+  return { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(id).padStart(6, '0'), applicationId: id, courseName: 'Course ' + id, domainName: 'TECHNOLOGY', categoryName: 'EXTERNAL', providerName: 'Provider', startDate: '2026-01-05', startTime: '09:00:00', trainingDays: 1, batchSize: 20, enrolledCount: 3, courseFee: 100, status: 'COMPLETED', justification: 'Learn', dissemination: null, reviewComment: null, experienceComments: null, submittedAt: '2026-01-01T10:00:00', completedAt: '2026-01-06T10:00:00', version: 1, canEdit: false, canWithdraw: false, canComplete: false };
 }
 class ClaimStub {
   response = new Subject<any>();
@@ -64,8 +64,8 @@ describe('Submit Claim', function () {
     fill(page); page.submit(); page.submit(); page.reset();
     expect(claims.calls.length).toBe(1); expect(claims.calls[0].slice(0, 3)).toEqual([1, 80.5, true]);
     expect(page.applicationId).toBe('1'); expect(page.submitting()).toBe(true);
-    claims.response.next({ claimId: 7 }); claims.response.complete();
-    expect(page.success()).toContain('Claim #7'); expect(page.receipt).toBeNull();
+    claims.response.next({ claimId: 7, claimNumber: 'CLM-000007' }); claims.response.complete();
+    expect(page.success()).toContain('Claim CLM-000007'); expect(page.receipt).toBeNull();
     expect(page.applicationId).toBe(''); expect(page.eligibleCourses().length).toBe(0);
   });
   it('resets entered values and validation through the visible Reset button', async function () {

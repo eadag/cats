@@ -92,7 +92,7 @@ public class TeamTrainingServiceImpl implements TeamTrainingService {
             ApplicationStatus status = application.getApplicationStatus();
             if (status != ApplicationStatus.APPROVED && status != ApplicationStatus.COMPLETED) continue;
             CourseBatch batch = application.getCourseBatch(); Course course = batch.getCourse();
-            records.add(new TeamTraining.Training(application.getApplicationId(), course.getCourseName(),
+            records.add(new TeamTraining.Training(application.getApplicationId(), course.getCourseId(), course.getCourseName(),
                 course.getCourseDomain().getDomainName().name(), course.getCourseCategory().getCategoryName().name(),
                 course.getTrainingProvider().getProviderName(), batch.getStartDate(), calculator.endDate(batch), batch.getStartTime(),
                 calculator.trainingDays(batch), batch.getCourseFee(), status, application.getJustification(), application.getDissemination(),

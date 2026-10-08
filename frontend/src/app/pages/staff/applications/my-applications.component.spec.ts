@@ -13,7 +13,7 @@ import type { PersonalApplication } from '../../../models/personal-application.m
 function fixtures(): PersonalApplication[] {
   const rows: PersonalApplication[] = [];
   for (let id = 1; id <= 17; id++) {
-    rows.push({ applicationId: id, courseName: 'Course ' + id, domainName: 'TECHNOLOGY', categoryName: 'INTERNAL', providerName: 'Test Provider',
+    rows.push({ courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(id).padStart(6, '0'), applicationId: id, courseName: 'Course ' + id, domainName: 'TECHNOLOGY', categoryName: 'INTERNAL', providerName: 'Test Provider',
       startDate: '2026-01-05', startTime: '09:00:00', trainingDays: 0.5, batchSize: 20, enrolledCount: 3, courseFee: 100, status: id <= 7 ? 'APPROVED' : id <= 14 ? 'COMPLETED' : id === 15 ? 'REJECTED' : id === 16 ? 'CANCELLED' : 'DELETED',
       justification: 'Learn', dissemination: null, reviewComment: null, experienceComments: null,
       version: 0, canEdit: id <= 2, canWithdraw: id <= 7, canComplete: false, submittedAt: '2026-01-01T10:00:00', completedAt: id > 7 && id <= 14 ? '2026-01-06T10:00:00' : null });
@@ -29,7 +29,7 @@ class RecordsStub {
   completions: unknown[][] = [];
   // 捕获完成参数并延迟响应，验证反馈与归档只在成功后生效。
   // Capture completion arguments and delay the response to verify feedback and archiving only on success.
-  completeApplication(id: number, feedback: string, version: number) { this.completions.push([id, feedback, version]); return this.response; }
+  completeApplication(id: number, feedback: string, rating: number, version: number) { this.completions.push([id, feedback, rating, version]); return this.response; }
   // 记录请求参数并延迟返回，验证提交期间的重复操作保护。
   // Record parameters and delay responses to verify duplicate-submission protection.
   updateApplication(id: number, justification: string, dissemination: string | null, version: number) {
@@ -76,8 +76,8 @@ describe('My Applications pagination', function () {
     fixture.detectChanges(); await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
     for (const table of element.querySelectorAll('table')) {
-      expect(table.querySelectorAll('th')[6].textContent).toBe('Batch Size');
-      expect(table.querySelectorAll('tbody tr')[0].querySelectorAll('td')[6].textContent?.trim()).toBe('3 / 20');
+      expect(table.querySelectorAll('th')[7].textContent).toBe('Batch Size');
+      expect(table.querySelectorAll('tbody tr')[0].querySelectorAll('td')[7].textContent?.trim()).toBe('3 / 20');
     }
     const dialog = element.querySelector('dialog')!;
     dialog.showModal = function () { dialog.setAttribute('open', ''); };
@@ -198,6 +198,11 @@ describe('My Applications pagination', function () {
     expect(service.completions.length).toBe(0); expect(page.actionError()).toContain('feedback');
     expect(page.filtered('history').length).toBe(0);
     page.feedback = 'x'.repeat(256); page.complete(); expect(service.completions.length).toBe(0);
+    page.feedback = 'Useful';
+    for (const rating of [null, 0, 6, 3.5]) {
+      page.satisfactionRating = rating; page.complete();
+      expect(page.actionError()).toContain('rating'); expect(service.completions.length).toBe(0);
+    }
   });
 
   // 提交携带显示版本，只成功一次后才更新状态、反馈和历史列表。
@@ -205,11 +210,11 @@ describe('My Applications pagination', function () {
   it('moves a course to history only after the server accepts its feedback', function () {
     const page = TestBed.createComponent(MyApplicationsComponent).componentInstance;
     const item = { ...fixtures()[2], version: 5, canComplete: true, canWithdraw: false };
-    page.records.set([item]); page.openCompletion(item); page.feedback = '  I can apply these skills at work.  ';
+    page.records.set([item]); page.openCompletion(item); page.feedback = '  I can apply these skills at work.  '; page.satisfactionRating = 4;
     page.complete(); page.complete();
-    expect(service.completions).toEqual([[item.applicationId, 'I can apply these skills at work.', 5]]);
+    expect(service.completions).toEqual([[item.applicationId, 'I can apply these skills at work.', 4, 5]]);
     expect(page.filtered('applications').length).toBe(1); expect(page.filtered('history').length).toBe(0);
-    service.response.next({ applicationId: item.applicationId, applicationStatus: 'COMPLETED', experienceComments: 'I can apply these skills at work.', completedAt: '2026-10-06T10:00:00', version: 6 });
+    service.response.next({ applicationNumber: 'APP-' + String(item.applicationId).padStart(6, '0'), applicationId: item.applicationId, applicationStatus: 'COMPLETED', experienceComments: 'I can apply these skills at work.', satisfactionRating: 4, completedAt: '2026-10-06T10:00:00', version: 6 });
     expect(page.filtered('applications').length).toBe(0); expect(page.filtered('history').length).toBe(1);
     expect(page.filtered('history')[0].experienceComments).toBe('I can apply these skills at work.');
     expect(page.canComplete(page.filtered('history')[0])).toBe(false); expect(page.selected()).toBeNull();
@@ -220,7 +225,7 @@ describe('My Applications pagination', function () {
   it('preserves feedback and does not archive a failed completion', function () {
     const page = TestBed.createComponent(MyApplicationsComponent).componentInstance;
     const item = { ...fixtures()[2], canComplete: true, canWithdraw: false };
-    page.records.set([item]); page.openCompletion(item); page.feedback = 'Useful course'; page.complete();
+    page.records.set([item]); page.openCompletion(item); page.feedback = 'Useful course'; page.satisfactionRating = 4; page.complete();
     service.response.error(new HttpErrorResponse({ status: 409 }));
     expect(page.feedback).toBe('Useful course'); expect(page.filtered('history').length).toBe(0);
     expect(page.conflict()).toBe(true); page.complete(); expect(service.completions.length).toBe(1);
@@ -239,6 +244,12 @@ describe('My Applications pagination', function () {
     dialog.close = function () { dialog.removeAttribute('open'); };
     fixture.nativeElement.querySelector('button[aria-label="Complete Course 3"]').click(); fixture.detectChanges(); await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('#completion-feedback').required).toBe(true);
+    const options: HTMLInputElement[] = Array.from(fixture.nativeElement.querySelectorAll('input[name="satisfactionRating"]'));
+    expect(options.length).toBe(5);
+    options[3].click(); fixture.detectChanges(); await fixture.whenStable();
+    expect(page.satisfactionRating).toBe(4);
+    expect(fixture.nativeElement.querySelectorAll('.rating-options label.lit').length).toBe(4);
+
     expect(fixture.nativeElement.querySelector('button[form="application-complete"]').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('table.history-table thead').textContent).not.toContain('Actions');
   });
@@ -253,7 +264,7 @@ describe('My Applications pagination', function () {
     header.querySelector('button')!.click(); fixture.detectChanges();
     expect(page.pages.applications()).toBe(1); expect(page.pages.history()).toBe(2);
     expect(page.visible('applications').map(function (r) { return r.courseName; })).toEqual(['Course 1', 'Course 2', 'Course 3', 'Course 4', 'Course 5']);
-    expect(page.sorts.history.key()).toBe('');
+    expect(page.sorts.history.key()).toBe('completedAt');
     page.search.applications.set('Course 1'); page.resetPage('applications');
     expect(page.visible('applications').map(function (r) { return r.courseName; })).toEqual(['Course 1', 'Course 15', 'Course 16', 'Course 17']);
     header.querySelector('button')!.click(); fixture.detectChanges();

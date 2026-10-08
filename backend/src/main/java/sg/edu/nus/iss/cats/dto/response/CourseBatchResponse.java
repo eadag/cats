@@ -1,5 +1,7 @@
 package sg.edu.nus.iss.cats.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import sg.edu.nus.iss.cats.support.BusinessNumber;
 import sg.edu.nus.iss.cats.entity.CourseBatch;
 import java.math.BigDecimal;
 import java.time.*;
@@ -28,4 +30,9 @@ public record CourseBatchResponse(
             item.getStartTime(), item.getDuration(), trainingDays, item.getCourseFee(), item.getBatchSize(), enrolledCount, item.getCreateAt(), item.getUpdateAt());
     }
 
+
+    // 根据主键返回课程编号，不增加数据库字段。
+    // Derive the course number from its key without adding a database column.
+    @JsonProperty("courseCode")
+    public String courseCode() { return BusinessNumber.course(courseId); }
 }

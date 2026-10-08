@@ -50,9 +50,51 @@ class RepositoryQueryTests {
         CourseCategory category = persist(new CourseCategory(CourseCategoryName.EXTERNAL, "EXTERNAL"));
         CourseDomain domain = persist(new CourseDomain("TECH", CourseDomainName.TECHNOLOGY, true));
         TrainingProvider provider = persist(new TrainingProvider("Provider", "p@example.com", "12345678", "https://example.com"));
-        course = persist(new Course("Java Development", category, domain, provider));
-        batch = persist(new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 7),
-                BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(9, 0), 20));
+        course = persist(new Course("Java Development", category, domain, provider, new BigDecimal("100"), java.math.BigDecimal.ONE));
+        batch = persist(new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), 20));
+    }
+
+    // 汇总奖励按员工隔离，包含停用课程且不随等级修改改变。
+    // Isolate totals by employee, retain inactive-course rewards and ignore later level changes.
+    @Test
+    void earnedLightningUsesPersistedPersonalCompletedRewards() {
+        EmployeeTrainingBalance balance = persist(new EmployeeTrainingBalance(staff, new BigDecimal("2000"), new BigDecimal("10"), designation));
+        EmployeeTrainingBalance other = persist(new EmployeeTrainingBalance(outsider, new BigDecimal("2000"), new BigDecimal("10"), designation));
+        course.updatePresentation("Learn", CourseDifficulty.ADVANCED, new BigDecimal("4"));
+        CourseApplication first = new CourseApplication("Learn", null, balance, batch);
+        first.approve(manager, "Approved"); first.complete("Useful", 1); persist(first);
+        CourseApplication second = new CourseApplication("Learn", null, other, batch);
+        second.approve(manager, "Approved"); second.complete("Useful", 5); persist(second);
+        persist(new CourseApplication("Pending", null, balance, batch));
+        course.updatePresentation("Learn", CourseDifficulty.BASIC, BigDecimal.ONE);
+        course.deactivate(); em.flush(); em.clear();
+        assertEquals(5L, applications.sumEarnedLightning(staff.getEmployeeId()));
+        assertEquals(5L, applications.sumEarnedLightning(outsider.getEmployeeId()));
+        assertEquals(0L, applications.sumEarnedLightning(manager.getEmployeeId()));
+    }
+
+    // 按个人评分跨批次汇总，未评价和未完成记录不进入分母。
+    // Aggregate individual scores across batches, excluding unrated and incomplete records.
+    @Test
+    void ratingsAggregateAcrossBatchesAndExcludeUnratedApplications() {
+        EmployeeTrainingBalance balance = persist(new EmployeeTrainingBalance(staff, new BigDecimal("2000"), new BigDecimal("10"), designation));
+        CourseBatch second = persist(new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 2, 4), LocalTime.of(9, 0), 20));
+        int[] scores = {4, 4, 5};
+        for (int i = 0; i < scores.length; i++) {
+            CourseApplication item = new CourseApplication("Learn", null, balance, i == 2 ? second : batch);
+            item.approve(manager, "Relevant"); item.complete("Useful", scores[i]); persist(item);
+        }
+        persist(new CourseApplication("Pending", null, balance, second));
+        CourseApplication unrated = new CourseApplication("Legacy", null, balance, batch);
+        unrated.approve(manager, "Relevant"); unrated.complete("Historical", 4); persist(unrated);
+        em.flush();
+        em.createNativeQuery("update course_application set satisfaction_rating = null where application_id = :id")
+            .setParameter("id", unrated.getApplicationId()).executeUpdate();
+        em.clear();
+        var ratings = applications.summarizeRatings();
+        assertEquals(1, ratings.size());
+        assertEquals(3L, ratings.get(0).getRatingCount());
+        assertEquals(13.0 / 3, ratings.get(0).getAverageRating(), 0.0001);
     }
 
     @Test
@@ -67,12 +109,10 @@ class RepositoryQueryTests {
 
     @Test
     void catalogQueriesExcludeInactiveCoursesAndOrderBatchTimes() {
-        Course inactive = persist(new Course("Java Archived", course.getCourseCategory(), course.getCourseDomain(), course.getTrainingProvider()));
+        Course inactive = persist(new Course("Java Archived", course.getCourseCategory(), course.getCourseDomain(), course.getTrainingProvider(), new BigDecimal("100"), java.math.BigDecimal.ONE));
         inactive.deactivate();
-        CourseBatch later = persist(new CourseBatch(course, CourseBatchStatus.OPEN, batch.getStartDate(),
-                BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(14, 0), 20));
-        persist(new CourseBatch(course, CourseBatchStatus.CLOSED, batch.getStartDate(),
-                BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(8, 0), 20));
+        CourseBatch later = persist(new CourseBatch(course, CourseBatchStatus.OPEN, batch.getStartDate(), LocalTime.of(14, 0), 20));
+        persist(new CourseBatch(course, CourseBatchStatus.CLOSED, batch.getStartDate(), LocalTime.of(8, 0), 20));
         assertEquals(List.of(course), courses.findByCourseNameContainingIgnoreCaseAndIsActiveTrue("JAVA"));
         assertEquals(List.of(course), courses.findByCourseCategory_CategoryIdAndIsActiveTrue(course.getCourseCategory().getCategoryId()));
         assertEquals(List.of(course), courses.findByCourseDomain_DomainIdAndIsActiveTrue(course.getCourseDomain().getDomainId()));
@@ -98,7 +138,7 @@ class RepositoryQueryTests {
     void claimAndAttachmentQueriesKeepDifferentEmployeesRecordsSeparate() {
         CourseApplication ownApplication = application(staff);
         ownApplication.approve(manager, "Relevant training");
-        ownApplication.complete("Completed training");
+        ownApplication.complete("Completed training", 4);
         CourseFeeClaim own = persist(new CourseFeeClaim(new BigDecimal("50"), ownApplication));
         CourseApplication otherApplication = application(outsider);
         CourseFeeClaim other = persist(new CourseFeeClaim(new BigDecimal("50"), otherApplication));

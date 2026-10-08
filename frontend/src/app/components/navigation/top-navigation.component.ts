@@ -2,7 +2,9 @@ import { Component, HostListener, Input, OnChanges, signal } from '@angular/core
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { Subject, switchMap, timer } from 'rxjs';
+import { of, Subject, switchMap, timer } from 'rxjs';
+import { EarnedLightningService } from '../../services/earned-lightning.service';
+import { CourseLevelComponent } from '../course-level/course-level.component';
 import { PendingTasksService, PendingTaskCounts, PendingWorkspace } from '../../services/pending-tasks.service';
 import { PendingCountComponent } from './pending-count.component';
 
@@ -23,11 +25,13 @@ interface NavigationItem {
 @Component({
   selector: 'app-top-navigation',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, AdminNavigationComponent, PendingCountComponent],
+  imports: [RouterLink, RouterLinkActive, AdminNavigationComponent, PendingCountComponent, CourseLevelComponent],
   templateUrl: './top-navigation.component.html',
   styleUrl: './top-navigation.component.scss'
 })
 export class TopNavigationComponent implements OnChanges {
+  readonly earnedLightning = signal<number | null>(null);
+  private readonly lightningRefresh = new Subject<void>();
   readonly pendingCounts = signal<PendingTaskCounts>({});
   private readonly refreshRequests = new Subject<PendingWorkspace>();
   private lastWorkspace: PendingWorkspace | null = null;
@@ -52,10 +56,19 @@ export class TopNavigationComponent implements OnChanges {
   constructor(
     private readonly authService: AuthService,
     private readonly router: Router,
-    private readonly pendingTasks: PendingTasksService
+    private readonly pendingTasks: PendingTasksService,
+    private readonly lightningService: EarnedLightningService
   ) {
     this.currentUrl.set(this.router.url);
     const page = this;
+    // 复用导航的刷新时机，完成课程后立即重读；取消旧请求以防账号切换后串值。
+    // Reuse navigation refreshes, re-read immediately after completion, and cancel stale account requests.
+    this.lightningRefresh.pipe(switchMap(function () {
+      // Admin 不读取个人奖励；切换入口时也取消此前尚未完成的请求。
+      // Admin does not load personal rewards; entrance changes also cancel pending reads.
+      return page.session?.loginMode === 'STAFF' ? page.lightningService.load() : of(null);
+    }), takeUntilDestroyed())
+      .subscribe(function (total) { page.earnedLightning.set(total); });
     this.router.events.pipe(takeUntilDestroyed()).subscribe({
       // 导航成功后才更新当前视图，不提前显示未获准进入的菜单。
       // Update the workspace only after successful navigation, never before access is granted.
@@ -81,6 +94,7 @@ export class TopNavigationComponent implements OnChanges {
   // 会话变化时先清除旧账号数字，再按当前入口重新读取。
   // Clear the previous account's counts before reading for a changed session.
   ngOnChanges(): void {
+    this.earnedLightning.set(null);
     this.lastWorkspace = null;
     this.pendingCounts.set({});
     this.refreshPendingCounts();
@@ -94,6 +108,7 @@ export class TopNavigationComponent implements OnChanges {
     if (workspace !== this.lastWorkspace) this.pendingCounts.set({});
     this.lastWorkspace = workspace;
     this.refreshRequests.next(workspace);
+    this.lightningRefresh.next();
   }
 
   // 回到浏览器或标签页时同步其他用户已经处理的数量。

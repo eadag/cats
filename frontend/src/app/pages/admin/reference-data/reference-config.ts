@@ -44,9 +44,9 @@ export const REFERENCE_CONFIG: Record<ReferenceKind, ReferenceConfig> = {
     ],
   },
   domains: {
-    title: 'Categories & Domains',
+    title: 'Course Domains',
     singular: 'Domain',
-    description: 'How courses are grouped and what rules apply to each group',
+    description: 'Manage course domains and their availability',
     path: '/course-domains',
     id: 'domainId',
     status: true,

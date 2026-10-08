@@ -22,8 +22,8 @@ type Section = 'pending' | 'history';
   templateUrl: './claim-approvals.component.html', styleUrl: './claim-approvals.component.scss'
 })
 export class ClaimApprovalsComponent {
-  readonly sorts = { pending: new ListSort(), history: new ListSort() };
-  readonly documentSort = new ListSort();
+  readonly sorts = { pending: new ListSort('submittedAt'), history: new ListSort('reviewedAt', 'descending') };
+  readonly documentSort = new ListSort('uploadedAt');
 
   private readonly service = inject(ClaimApprovalService);
   private readonly destroyRef = inject(DestroyRef);
@@ -89,7 +89,7 @@ export class ClaimApprovalsComponent {
     const keyword = this.search[section]().trim().toLowerCase(); const result: TeamClaim[] = [];
     for (const item of this.records()) {
       if (section === 'pending' ? !this.isPending(item) : !item.decision) continue;
-      if (!item.application.employeeName.toLowerCase().includes(keyword) && !item.application.courseName.toLowerCase().includes(keyword)) continue;
+      if (!item.application.employeeName.toLowerCase().includes(keyword) && !(item.application.courseCode + " " + item.claimNumber + " " + item.application.applicationNumber + " " + item.application.employeeNumber + " " + item.application.courseName).toLowerCase().includes(keyword)) continue;
       if (section === 'history' && this.decisionFilter() && item.decision !== this.decisionFilter()) continue;
       result.push(item);
     }

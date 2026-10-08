@@ -22,6 +22,8 @@ create table claim_attachment (
 ) engine=InnoDB default charset=utf8mb4;
 
 create table course (
+    duration decimal(10,2) not null,
+    course_fee decimal(10,2) not null,
     is_active bit not null,
     category_id bigint not null,
     course_id bigint not null auto_increment,
@@ -30,6 +32,10 @@ create table course (
     provider_id bigint not null,
     update_time datetime(6) not null,
     course_name varchar(255) not null,
+    description varchar(2000),
+    difficulty varchar(20),
+    standard_training_days decimal(5,1),
+    image_storage_key varchar(100),
     primary key (course_id)
 ) engine=InnoDB default charset=utf8mb4;
 
@@ -44,6 +50,8 @@ create table course_application (
     reviewed_by bigint,
     submitted_at datetime(6) not null,
     updated_at datetime(6) not null,
+    earned_lightning INT NOT NULL DEFAULT 0 CHECK (earned_lightning BETWEEN 0 AND 5),
+    satisfaction_rating INT NULL CHECK (satisfaction_rating BETWEEN 1 AND 5),
     experience_comments varchar(255),
     justification varchar(255) not null,
     dissemination varchar(1000),
@@ -54,8 +62,6 @@ create table course_application (
 
 create table course_batch (
     batch_size integer not null default 20,
-    course_fee decimal(10,2) not null,
-    duration decimal(10,2) not null,
     start_date date not null,
     start_time time(0) not null,
     batch_id bigint not null auto_increment,

@@ -2,24 +2,31 @@
   @if (selectedMember()) { <button type="button" class="back" (click)="back()">← Back to Team Training</button> }
   <header class="page-heading"><div><h1 id="page-title" #pageTitle tabindex="-1">{{ selectedMember() ? (detail()?.member?.fullName ?? selectedMember()!.fullName) : 'Team Training' }}</h1>
     <p>{{ selectedMember() ? (detail()?.member?.designationName ?? selectedMember()!.designationName) : 'View training balances and course records for your direct reports.' }}</p></div>
-    @if (!selectedMember()) { <button type="button" class="view" [disabled]="loading()" (click)="load()">Refresh</button> }</header>
+    @if (!selectedMember() && section === 'members') { <button type="button" class="view" [disabled]="loading()" (click)="load()">Refresh</button> }</header>
+  @if (!selectedMember()) {
+    <nav class="section-tabs" aria-label="Team Training sections">
+      <button type="button" [class.active]="section === 'members'" [attr.aria-pressed]="section === 'members'" (click)="section = 'members'">Team Members</button>
+      <button type="button" [class.active]="section === 'reports'" [attr.aria-pressed]="section === 'reports'" (click)="section = 'reports'">Reports</button>
+    </nav>
+  }
+  @if (section === 'reports' && !selectedMember()) { <app-manager-reports /> } @else {
   @if (!selectedMember()) {
     @if (error()) { <p class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></p> }
     <section class="list-card" aria-labelledby="employees-title" [attr.aria-busy]="loading()">
       <header class="list-heading"><div><h2 id="employees-title">Team Members</h2><p>Reimbursements count payments made in {{ overview()?.year ?? 'the current year' }}. Balances show currently available allowance.</p></div>
         <label><span class="sr-only">Search employee</span><input type="search" placeholder="Search employee…" [ngModel]="employeeSearch()" (ngModelChange)="employeeSearch.set($event); employeePage.set(1)" [disabled]="loading() || !!error()"></label></header>
-      <table class="members-table" aria-label="Team members"><thead><tr><th appSortHeader [sorter]="memberSort" sortKey="fullName" (sortChange)="employeePage.set(1)">Employee</th><th appSortHeader [sorter]="memberSort" sortKey="designationName" (sortChange)="employeePage.set(1)">Designation</th><th appSortHeader [sorter]="memberSort" sortKey="remainingBudget" (sortChange)="employeePage.set(1)">Remaining Budget (SGD)</th><th appSortHeader [sorter]="memberSort" sortKey="remainingDays" (sortChange)="employeePage.set(1)">Remaining Days</th><th appSortHeader [sorter]="memberSort" sortKey="reimbursedThisYear" (sortChange)="employeePage.set(1)">Reimbursed This Year (SGD)</th><th>Action</th></tr></thead>
+      <table class="members-table" aria-label="Team members"><thead><tr><th scope="col" class="employee-id-column" appSortHeader [sorter]="memberSort" sortKey="employeeId" (sortChange)="employeePage.set(1)">Employee ID</th><th appSortHeader [sorter]="memberSort" sortKey="fullName" (sortChange)="employeePage.set(1)">Employee</th><th appSortHeader [sorter]="memberSort" sortKey="designationName" (sortChange)="employeePage.set(1)">Designation</th><th appSortHeader [sorter]="memberSort" sortKey="remainingBudget" (sortChange)="employeePage.set(1)">Remaining Budget (SGD)</th><th appSortHeader [sorter]="memberSort" sortKey="remainingDays" (sortChange)="employeePage.set(1)">Remaining Days</th><th appSortHeader [sorter]="memberSort" sortKey="reimbursedThisYear" (sortChange)="employeePage.set(1)">Reimbursed This Year (SGD)</th><th>Action</th></tr></thead>
         <tbody>
-          @if (loading()) { <tr><td class="empty" colspan="6">Loading team members…</td></tr> }
-          @else if (error()) { <tr><td class="empty" colspan="6">Team members could not be loaded. Use Try Again above.</td></tr> }
+          @if (loading()) { <tr><td class="empty" colspan="7">Loading team members…</td></tr> }
+          @else if (error()) { <tr><td class="empty" colspan="7">Team members could not be loaded. Use Try Again above.</td></tr> }
           @else {
             @for (member of visibleMembers; track member.employeeId) {
-              <tr><td class="name" [title]="member.fullName">{{ member.fullName }}</td><td [title]="member.designationName">{{ member.designationName }}</td>
+              <tr><td class="business-number" [title]="member.employeeNumber">{{ member.employeeNumber }}</td><td class="name" [title]="member.fullName">{{ member.fullName }}</td><td [title]="member.designationName">{{ member.designationName }}</td>
                 <td>{{ member.remainingBudget === null ? 'Not allocated' : (member.remainingBudget | currency:'SGD':'symbol-narrow') }}</td>
                 <td>{{ member.remainingDays === null ? 'Not allocated' : member.remainingDays }}</td>
                 <td>{{ member.reimbursedThisYear | currency:'SGD':'symbol-narrow' }}</td>
                 <td><button type="button" class="view" [attr.aria-label]="'View training for ' + member.fullName" (click)="openMember(member)">Details</button></td></tr>
-            } @empty { <tr><td class="empty" colspan="6">{{ employeeSearch() ? 'No employees match your search.' : 'You have no direct reports yet.' }}</td></tr> }
+            } @empty { <tr><td class="empty" colspan="7">{{ employeeSearch() ? 'No employees match your search.' : 'You have no direct reports yet.' }}</td></tr> }
           }
         </tbody>
       </table>
@@ -36,27 +43,28 @@
       <header class="list-heading"><div><h2 id="records-title">Training Records</h2><p>Approved and completed courses. Select a course to view its details and feedback.</p></div>
         <div class="filters"><label><span class="sr-only">Search course</span><input type="search" placeholder="Search course…" [ngModel]="courseSearch()" (ngModelChange)="courseSearch.set($event); coursePage.set(1)" [disabled]="detailLoading() || !!detailError()"></label>
           <label><span class="sr-only">Filter training status</span><select [ngModel]="courseStatus()" (ngModelChange)="courseStatus.set($event); coursePage.set(1)" [disabled]="detailLoading() || !!detailError()"><option value="">All Statuses</option><option value="APPROVED">Approved</option><option value="COMPLETED">Completed</option></select></label></div></header>
-      <table class="records-table" aria-label="Employee training records"><thead><tr><th appSortHeader [sorter]="recordSort" sortKey="courseName" (sortChange)="coursePage.set(1)">Course</th><th appSortHeader [sorter]="recordSort" sortKey="startDate" (sortChange)="coursePage.set(1)">Start Date</th><th appSortHeader [sorter]="recordSort" sortKey="trainingDays" (sortChange)="coursePage.set(1)">Training Days</th><th appSortHeader [sorter]="recordSort" sortKey="courseFee" (sortChange)="coursePage.set(1)">Course Fee (SGD)</th><th appSortHeader [sorter]="recordSort" sortKey="status" (sortChange)="coursePage.set(1)">Status</th></tr></thead>
+      <table class="records-table" aria-label="Employee training records"><thead><tr><th scope="col" class="course-id-column" appSortHeader [sorter]="recordSort" sortKey="courseId" (sortChange)="coursePage.set(1)">Course ID</th><th appSortHeader [sorter]="recordSort" sortKey="courseName" (sortChange)="coursePage.set(1)">Course</th><th appSortHeader [sorter]="recordSort" sortKey="startDate" (sortChange)="coursePage.set(1)">Start Date</th><th appSortHeader [sorter]="recordSort" sortKey="trainingDays" (sortChange)="coursePage.set(1)">Training Days</th><th appSortHeader [sorter]="recordSort" sortKey="courseFee" (sortChange)="coursePage.set(1)">Course Fee (SGD)</th><th appSortHeader [sorter]="recordSort" sortKey="status" (sortChange)="coursePage.set(1)">Status</th></tr></thead>
         <tbody>
-          @if (detailLoading()) { <tr><td class="empty" colspan="5">Loading training records…</td></tr> }
-          @else if (detailError()) { <tr><td class="empty" colspan="5">Training records could not be loaded. Use Try Again above.</td></tr> }
+          @if (detailLoading()) { <tr><td class="empty" colspan="6">Loading training records…</td></tr> }
+          @else if (detailError()) { <tr><td class="empty" colspan="6">Training records could not be loaded. Use Try Again above.</td></tr> }
           @else {
             @for (record of visibleRecords; track record.applicationId) {
-              <tr><td><button type="button" class="course-link" [title]="record.courseName" [attr.aria-label]="'View details for ' + record.courseName" (click)="openCourse(record)">{{ record.courseName }}</button></td>
+              <tr><td class="business-number" [title]="record.courseCode">{{ record.courseCode }}</td><td><button type="button" class="course-link" [title]="record.courseName" [attr.aria-label]="'View details for ' + record.courseName" (click)="openCourse(record)">{{ record.courseName }}</button></td>
                 <td>{{ record.startDate | date:'dd MMM yyyy' }}</td><td>{{ record.trainingDays }}</td><td>{{ record.courseFee | currency:'SGD':'symbol-narrow' }}</td>
                 <td><span class="badge" [class.completed]="record.status === 'COMPLETED'">{{ label(record.status) }}</span></td></tr>
-            } @empty { <tr><td class="empty" colspan="5">{{ courseSearch() || courseStatus() ? 'No courses match your filters.' : 'This employee has no approved or completed training yet.' }}</td></tr> }
+            } @empty { <tr><td class="empty" colspan="6">{{ courseSearch() || courseStatus() ? 'No courses match your filters.' : 'This employee has no approved or completed training yet.' }}</td></tr> }
           }
         </tbody>
       </table>
       <app-pagination label="Training records" [totalItems]="filteredRecords.length" [pageSize]="pageSize" [page]="currentCoursePage" [disabled]="detailLoading() || !!detailError()" (pageChange)="coursePage.set($event)" />
     </section>
   }
+  }
 </main>
 <dialog #courseDialog (cancel)="onCancel($event)" aria-labelledby="course-title">
   @if (selectedCourse(); as course) {
     <header class="dialog-heading"><h2 id="course-title">Training Details</h2><button type="button" class="close" aria-label="Close training details" (click)="closeCourse()">×</button></header>
-    <dl class="details-grid">
+    <dl class="details-grid"><div><dt>Course ID</dt><dd>{{ course.courseCode }}</dd></div><div><dt>Application ID</dt><dd>{{ course.applicationNumber }}</dd></div>
       <div><dt>Employee</dt><dd>{{ detail()?.member?.fullName }}</dd></div><div><dt>Course</dt><dd>{{ course.courseName }}</dd></div>
       <div><dt>Domain</dt><dd>{{ label(course.domainName) }}</dd></div><div><dt>Category</dt><dd>{{ label(course.categoryName) }}</dd></div>
       <div class="wide"><dt>Training Provider</dt><dd>{{ course.providerName }}</dd></div>

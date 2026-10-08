@@ -1,0 +1,50 @@
+<section class="admin-page report-page" aria-labelledby="reports-title">
+  <header><div><h2 id="reports-title">Team Reports</h2><p>Read-only reports for your direct team.</p></div>
+    <div class="actions"><button [disabled]="loading()" (click)="load()">Refresh</button><button class="primary" [disabled]="loading() || !!error() || invalidRange || !total" (click)="export()">Export CSV</button></div>
+  </header>
+  <nav class="tabs" aria-label="Report type">
+    <button [class.active]="kind === 'attendance'" [attr.aria-pressed]="kind === 'attendance'" (click)="select('attendance')">Course Attendance</button>
+    <button [class.active]="kind === 'budget'" [attr.aria-pressed]="kind === 'budget'" (click)="select('budget')">Current Budget</button>
+    <button [class.active]="kind === 'claims'" [attr.aria-pressed]="kind === 'claims'" (click)="select('claims')">Fee Claims</button>
+  </nav>
+  @if (loading()) { <p class="empty" role="status">Loading team reports…</p> }
+  @if (error()) { <div class="notice error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></div> }
+  @if (data(); as records) {
+    <section class="panel">
+      <div class="filters">
+        <label class="search">Search<input type="search" [placeholder]="kind === 'budget' ? 'Employee name or ID' : 'Employee, course or ID'" [(ngModel)]="search" (ngModelChange)="resetPage()"></label>
+        <label>Employee<select [(ngModel)]="employeeId" (ngModelChange)="resetPage()"><option value="">All direct reports</option>@for (member of records.team.members; track member.employeeId) { <option [value]="member.employeeId">{{ member.fullName }} · {{ member.employeeNumber }}</option> }</select></label>
+        @if (kind === 'attendance') {
+          <label>Category<select [(ngModel)]="category" (ngModelChange)="resetPage()"><option value="">All categories</option>@for (value of ['INTERNAL', 'EXTERNAL', 'PROFESSIONALCERTIFICATION']; track value) { <option [value]="value">{{ display(value) }}</option> }</select></label>
+        }
+        @if (kind !== 'budget') {
+          <label>Status<select [(ngModel)]="status" (ngModelChange)="resetPage()"><option value="">All statuses</option>@for (value of kind === 'attendance' ? ['APPROVED', 'COMPLETED'] : ['SUBMITTED', 'APPROVED', 'REJECTED', 'REIMBURSED', 'WITHDRAWN']; track value) { <option [value]="value">{{ display(value) }}</option> }</select></label>
+          <label>{{ kind === 'attendance' ? 'Training from' : 'Submitted from' }}<app-english-date-input label="From date" [(ngModel)]="from" (ngModelChange)="resetPage()" /></label>
+          <label>To<app-english-date-input label="To date" [(ngModel)]="to" (ngModelChange)="resetPage()" /></label>
+        }
+      </div>
+      @if (invalidRange) { <p class="notice error" role="alert">From must be on or before To.</p> }
+      <p class="report-note">@if (kind === 'attendance') { Approved and completed courses overlapping the selected period. Approval does not confirm attendance. }
+        @else if (kind === 'budget') { Current available allowance. Claim amounts are grouped by their current status; reimbursed amounts include all recorded payments to date. No historical annual utilisation is calculated. }
+        @else { Claims are filtered by submission date. Payment registration is handled by Admin. }
+      </p>
+      @if (kind === 'attendance') {
+        <table aria-label="Course attendance"><thead><tr><th appSortHeader [sorter]="sort" sortKey="courseId" (sortChange)="resetPage()">Course ID</th><th appSortHeader [sorter]="sort" sortKey="employeeName" (sortChange)="resetPage()">Employee</th><th appSortHeader [sorter]="sort" sortKey="courseName" (sortChange)="resetPage()">Course</th><th appSortHeader [sorter]="sort" sortKey="categoryName" (sortChange)="resetPage()">Category</th><th appSortHeader [sorter]="sort" sortKey="startDate" (sortChange)="resetPage()">From</th><th appSortHeader [sorter]="sort" sortKey="endDate" (sortChange)="resetPage()">To</th><th appSortHeader [sorter]="sort" sortKey="trainingDays" (sortChange)="resetPage()">Days</th><th appSortHeader [sorter]="sort" sortKey="courseFee" (sortChange)="resetPage()">Fee (SGD)</th><th appSortHeader [sorter]="sort" sortKey="status" (sortChange)="resetPage()">Status</th></tr></thead><tbody>
+          @for (row of visibleAttendance; track row.applicationId) { <tr><td [title]="row.courseCode">{{ row.courseCode }}</td><td [title]="row.employeeName">{{ row.employeeName }}</td><td [title]="row.courseName">{{ row.courseName }}</td><td [title]="display(row.categoryName)">{{ display(row.categoryName) }}</td><td [title]="row.startDate | date:'dd MMM yyyy'">{{ row.startDate | date:'dd MMM yyyy' }}</td><td [title]="row.endDate | date:'dd MMM yyyy'">{{ row.endDate | date:'dd MMM yyyy' }}</td><td [title]="row.trainingDays">{{ row.trainingDays }}</td><td [title]="row.courseFee | currency:'SGD':'symbol-narrow'">{{ row.courseFee | currency:'SGD':'symbol-narrow' }}</td><td [title]="display(row.status)">{{ display(row.status) }}</td></tr> } @empty { <tr><td class="empty" colspan="9">{{ invalidRange ? 'Choose a valid date range.' : 'No records match your filters.' }}</td></tr> }
+        </tbody></table>
+      }
+      @if (kind === 'budget') {
+        <table aria-label="Current team budget"><thead><tr><th appSortHeader [sorter]="sort" sortKey="employeeId" (sortChange)="resetPage()">Employee ID</th><th appSortHeader [sorter]="sort" sortKey="fullName" (sortChange)="resetPage()">Employee</th><th appSortHeader [sorter]="sort" sortKey="remainingBudget" (sortChange)="resetPage()">Remaining Budget (SGD)</th><th appSortHeader [sorter]="sort" sortKey="remainingDays" (sortChange)="resetPage()">Remaining Days</th><th appSortHeader [sorter]="sort" sortKey="pending" (sortChange)="resetPage()">Pending Approval (SGD)</th><th appSortHeader [sorter]="sort" sortKey="awaitingPayment" (sortChange)="resetPage()">Awaiting Payment (SGD)</th><th appSortHeader [sorter]="sort" sortKey="reimbursed" (sortChange)="resetPage()">Reimbursed to Date (SGD)</th></tr></thead><tbody>
+          @for (row of visibleBudgets; track row.employeeId) { <tr><td [title]="row.employeeNumber">{{ row.employeeNumber }}</td><td [title]="row.fullName">{{ row.fullName }}</td><td [title]="row.remainingBudget === null ? 'Not allocated' : (row.remainingBudget | currency:'SGD':'symbol-narrow')">{{ row.remainingBudget === null ? 'Not allocated' : (row.remainingBudget | currency:'SGD':'symbol-narrow') }}</td><td [title]="row.remainingDays === null ? 'Not allocated' : row.remainingDays">{{ row.remainingDays === null ? 'Not allocated' : row.remainingDays }}</td><td [title]="row.pending | currency:'SGD':'symbol-narrow'">{{ row.pending | currency:'SGD':'symbol-narrow' }}</td><td [title]="row.awaitingPayment | currency:'SGD':'symbol-narrow'">{{ row.awaitingPayment | currency:'SGD':'symbol-narrow' }}</td><td [title]="row.reimbursed | currency:'SGD':'symbol-narrow'">{{ row.reimbursed | currency:'SGD':'symbol-narrow' }}</td></tr> } @empty { <tr><td class="empty" colspan="7">{{ invalidRange ? 'Choose a valid date range.' : 'No records match your filters.' }}</td></tr> }
+        </tbody></table>
+      }
+      @if (kind === 'claims') {
+        <table aria-label="Team fee claims"><thead><tr><th appSortHeader [sorter]="sort" sortKey="application.courseId" (sortChange)="resetPage()">Course ID</th><th appSortHeader [sorter]="sort" sortKey="claimId" (sortChange)="resetPage()">Claim ID</th><th appSortHeader [sorter]="sort" sortKey="application.employeeName" (sortChange)="resetPage()">Employee</th><th appSortHeader [sorter]="sort" sortKey="application.courseName" (sortChange)="resetPage()">Course</th><th appSortHeader [sorter]="sort" sortKey="claimAmount" (sortChange)="resetPage()">Amount (SGD)</th><th appSortHeader [sorter]="sort" sortKey="status" (sortChange)="resetPage()">Status</th><th appSortHeader [sorter]="sort" sortKey="submittedAt" (sortChange)="resetPage()">Submitted</th><th appSortHeader [sorter]="sort" sortKey="reimbursedAt" (sortChange)="resetPage()">Paid</th></tr></thead><tbody>
+          @for (row of visibleClaims; track row.claimId) { <tr><td [title]="row.application.courseCode">{{ row.application.courseCode }}</td><td [title]="row.claimNumber">{{ row.claimNumber }}</td><td [title]="row.application.employeeName">{{ row.application.employeeName }}</td><td [title]="row.application.courseName">{{ row.application.courseName }}</td><td [title]="row.claimAmount | currency:'SGD':'symbol-narrow'">{{ row.claimAmount | currency:'SGD':'symbol-narrow' }}</td><td [title]="display(row.status)">{{ display(row.status) }}</td><td [title]="row.submittedAt | date:'dd MMM yyyy'">{{ row.submittedAt | date:'dd MMM yyyy' }}</td><td [title]="row.reimbursedAt ? (row.reimbursedAt | date:'dd MMM yyyy') : '—'">{{ row.reimbursedAt ? (row.reimbursedAt | date:'dd MMM yyyy') : '—' }}</td></tr> } @empty { <tr><td class="empty" colspan="8">{{ invalidRange ? 'Choose a valid date range.' : 'No records match your filters.' }}</td></tr> }
+        </tbody></table>
+      }
+      <app-pagination label="Team reports" [totalItems]="total" [pageSize]="pageSize" [page]="currentPage" [disabled]="invalidRange" (pageChange)="page = $event" />
+      <p class="hint">Snapshot: {{ loadedAt() | date:'dd MMM yyyy, HH:mm:ss' }} · Export includes all {{ total }} filtered records.</p>
+    </section>
+  }
+</section>

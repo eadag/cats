@@ -18,7 +18,7 @@ describe('AdminEmployeeService', function () {
     http.expectOne('/api/designations').flush([]); http.expectOne('/api/roles').flush([]); http.expectOne('/api/employees/me').flush({ employeeId: 1 });
     http.expectOne('/api/training-balances/3').flush({}, { status: 500, statusText: 'Failed' });
     http.expectOne('/api/training-balances/2').flush({}, { status: 404, statusText: 'Missing' });
-    http.expectOne('/api/training-balances/1').flush({ employeeId: 1, remainingBalance: 100 });
+    http.expectOne('/api/training-balances/1').flush({ employeeNumber: 'EMP-' + String(1).padStart(6, '0'), employeeId: 1, remainingBalance: 100 });
     expect(result!.rows[0].balance?.remainingBalance).toBe(100);
     expect(result!.rows[1].balance).toBeNull(); expect(result!.rows[1].balanceFailed).toBe(false);
     expect(result!.rows[2].balanceFailed).toBe(true);

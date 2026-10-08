@@ -19,7 +19,7 @@ type Section = 'pending' | 'history';
   templateUrl: './application-approvals.component.html', styleUrl: './application-approvals.component.scss'
 })
 export class ApplicationApprovalsComponent {
-  readonly sorts = { pending: new ListSort(), history: new ListSort() };
+  readonly sorts = { pending: new ListSort('submittedAt'), history: new ListSort('reviewedAt', 'descending') };
 
   private readonly service = inject(ApplicationApprovalService);
   private readonly destroyRef = inject(DestroyRef);
@@ -72,7 +72,7 @@ export class ApplicationApprovalsComponent {
     const keyword = this.search[section]().trim().toLowerCase(); const result: TeamApplication[] = [];
     for (const item of this.records()) {
       if (section === 'pending' ? !this.isPending(item) : !item.decision) continue;
-      if (!item.employeeName.toLowerCase().includes(keyword) && !item.courseName.toLowerCase().includes(keyword)) continue;
+      if (!item.employeeName.toLowerCase().includes(keyword) && !(item.courseCode + " " + item.applicationNumber + " " + item.employeeNumber + " " + item.courseName).toLowerCase().includes(keyword)) continue;
       if (section === 'history' && this.decisionFilter() && item.decision !== this.decisionFilter()) continue;
       result.push(item);
     }

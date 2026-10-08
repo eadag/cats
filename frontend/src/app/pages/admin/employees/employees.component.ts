@@ -14,7 +14,7 @@ import type { AdminEmployee, CreateEmployeeInput, EmployeeDesignation, EmployeeD
 @Component({ selector: 'app-admin-employees', standalone: true,
   imports: [SortHeaderComponent, AdminDialogComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './employees.component.html', styleUrl: './employees.component.scss' })
 export class EmployeesComponent implements OnInit {
-  readonly listSort = new ListSort();
+  readonly listSort = new ListSort('employee.employeeId');
 
   data = signal<EmployeeDirectory | null>(null);
   loading = signal(false); busy = signal(false); error = signal(''); notice = signal('');
@@ -55,7 +55,7 @@ export class EmployeesComponent implements OnInit {
     const result: EmployeeRow[] = []; const text = this.search.trim().toLowerCase();
     for (const row of this.data()?.rows ?? []) {
       const item = row.employee;
-      if (text && !(item.fullName + ' ' + item.username + ' ' + item.email).toLowerCase().includes(text)) continue;
+      if (text && !(item.employeeNumber + ' ' + item.fullName + ' ' + item.username + ' ' + item.email).toLowerCase().includes(text)) continue;
       if (this.roleFilter && !this.hasRole(item, this.roleFilter)) continue;
       if (this.designationFilter && String(item.designationId) !== this.designationFilter) continue;
       if (this.statusFilter && item.isActive !== (this.statusFilter === 'active')) continue;
@@ -208,11 +208,14 @@ export class EmployeesComponent implements OnInit {
     const row = this.selected(); if (!row || this.balanceAmount == null || this.balanceDays == null) return;
     void this.save(this.service.adjust(row.employee.employeeId, this.balanceAmount, this.balanceDays), 'Remaining training balance saved.');
   }
-  // 确认后停用员工，保留申请、报销及培训历史。
-  // Deactivate after confirmation while retaining applications, claims and training history.
+  // 仅编辑模式确认后允许停用；查看详情不会触发停用，历史记录继续保留。
+  // Allow deactivation only after confirmation in Edit mode; viewing details never deactivates an account or removes history.
   deactivate(): void {
-    const row = this.selected(); this.confirmation.set(null);
-    if (row) void this.save(this.service.deactivate(row.employee.employeeId), 'Employee deactivated. Historical records have been retained.');
+    const row = this.selected();
+    if (this.mode() !== 'edit' || this.confirmation() !== 'deactivate' || this.busy() || this.loading()
+        || !row?.employee.isActive || row.employee.employeeId === this.data()?.currentId) return;
+    this.confirmation.set(null);
+    void this.save(this.service.deactivate(row.employee.employeeId), 'Employee deactivated. Historical records have been retained.');
   }
   // 批量补建逐个执行；如有失败明确报告成功数和失败人员，不重试已有余额。
   // Initialize missing balances sequentially; report successes and failures without resetting existing balances.

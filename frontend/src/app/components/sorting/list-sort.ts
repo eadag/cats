@@ -16,11 +16,23 @@ export function valueAt(row: unknown, path: string): SortValue {
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : null;
 }
 
-// 每个列表独立保存排序；默认保留原顺序，用户选择后先对完整结果排序再分页。
-// Keep independent list state; preserve default order until selection, then sort all results before pagination.
+// 每个列表独立保存默认与当前排序；先对完整结果排序再分页。
+// Keep default and selected ordering per list, sorting the full result before pagination.
 export class ListSort {
   readonly key = signal('');
   readonly direction = signal<'ascending' | 'descending'>('ascending');
+
+  // 初始化真实默认排序，让箭头与首次显示的数据顺序一致。
+  // Initialise the actual default order so the indicator matches the first rendered rows.
+  constructor(private defaultKey = '', private defaultDirection: 'ascending' | 'descending' = 'ascending') {
+    this.select('');
+  }
+
+  // 切换列表类型时更新默认规则，并清除上一类列表的排序。
+  // Reset the default rule when changing list types, discarding the previous list's selection.
+  setDefault(key: string, direction: 'ascending' | 'descending' = 'ascending'): void {
+    this.defaultKey = key; this.defaultDirection = direction; this.select('');
+  }
 
   // 同一列再次点击反转顺序，新列从升序开始。
   // Reverse the same column on another click and begin a new column in ascending order.
@@ -31,7 +43,7 @@ export class ListSort {
 
   // 下拉选择新字段时恢复升序，空字段恢复页面原有默认顺序。
   // Start ascending for a selected field; an empty field restores the page's original order.
-  select(key: string): void { this.key.set(key); this.direction.set('ascending'); }
+  select(key: string): void { this.key.set(key || this.defaultKey); this.direction.set(key ? 'ascending' : this.defaultDirection); }
 
   // 为无表头的列表反转当前排序方向。
   // Reverse the selected sort direction for lists without table headers.

@@ -44,12 +44,9 @@ class DomainAmountTests {
         assertThrows(IllegalArgumentException.class, () -> new Designation("Designation", BigDecimal.ONE, invalid));
         assertThrows(IllegalArgumentException.class, () -> new CourseFeeClaim(invalid, DomainFixtures.application()));
         CourseBatch batch = DomainFixtures.batch();
-        assertThrows(IllegalArgumentException.class, () -> batch.setCourseFee(invalid));
-        assertThrows(IllegalArgumentException.class, () -> batch.setDuration(invalid));
-        assertThrows(IllegalArgumentException.class, () -> new CourseBatch(batch.getCourse(), batch.getBatchStatus(),
-                batch.getStartDate(), invalid, batch.getCourseFee(), batch.getStartTime(), 20));
-        assertThrows(IllegalArgumentException.class, () -> new CourseBatch(batch.getCourse(), batch.getBatchStatus(),
-                batch.getStartDate(), batch.getDuration(), invalid, batch.getStartTime(), 20));
+        assertThrows(IllegalArgumentException.class, () -> batch.getCourse().setCourseFee(invalid));
+        assertThrows(IllegalArgumentException.class, () -> batch.getCourse().setDuration(invalid));
+        assertThrows(IllegalArgumentException.class, () -> new Course("Invalid fee", batch.getCourse().getCourseCategory(), batch.getCourse().getCourseDomain(), batch.getCourse().getTrainingProvider(), invalid, java.math.BigDecimal.ONE));
         Designation designation = DomainFixtures.designation();
         assertThrows(IllegalArgumentException.class, () -> designation.setAnnualEntitledBudget(invalid));
         assertThrows(IllegalArgumentException.class, () -> designation.setAnnualEntitledDays(invalid));
@@ -105,9 +102,9 @@ class DomainAmountTests {
         balance.deductDays(BigDecimal.ZERO);
         assertTrue(balance.hasEnoughBudget(BigDecimal.ZERO));
         CourseBatch batch = DomainFixtures.batch();
-        batch.setCourseFee(BigDecimal.ZERO);
+        batch.getCourse().setCourseFee(BigDecimal.ZERO);
         assertEquals(new BigDecimal("0.00"), batch.getCourseFee());
-        assertThrows(IllegalArgumentException.class, () -> batch.setDuration(BigDecimal.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> batch.getCourse().setDuration(BigDecimal.ZERO));
         assertThrows(IllegalArgumentException.class, () -> new CourseFeeClaim(BigDecimal.ZERO, DomainFixtures.application()));
     }
 }

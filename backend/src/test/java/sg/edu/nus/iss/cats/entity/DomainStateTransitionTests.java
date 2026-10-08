@@ -74,7 +74,7 @@ class DomainStateTransitionTests {
         application.approve(reviewer, "Manager comment");
         LocalDateTime reviewedAt = application.getReviewAt();
         assertThrows(IllegalStateException.class, () -> application.updateDetails("Too late", null));
-        application.complete("Shared what I learned");
+        application.complete("Shared what I learned", 4);
         assertEquals(ApplicationStatus.COMPLETED, application.getApplicationStatus());
         assertSame(reviewer, application.getReviewedBy());
         assertEquals("Manager comment", application.getReviewComment());
@@ -82,7 +82,7 @@ class DomainStateTransitionTests {
         assertEquals("Shared what I learned", application.getExperienceComment());
         assertNotNull(application.getCompletedAt());
         assertThrows(IllegalStateException.class, application::cancel);
-        assertThrows(IllegalStateException.class, () -> application.complete(null));
+        assertThrows(IllegalStateException.class, () -> application.complete(null, 4));
     }
 
     @Test

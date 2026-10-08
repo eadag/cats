@@ -1,11 +1,11 @@
 <main class="approvals-page" aria-labelledby="page-title">
-  <header class="page-heading"><h1 id="page-title">Application Approvals</h1><p>Review course applications from your direct reports.</p></header>
+  <header class="page-heading"><div><h1 id="page-title">Application Approvals</h1><p>Review course applications from your direct reports.</p></div><button class="secondary" type="button" (click)="load()" [disabled]="loading() || busy()">Refresh</button></header>
   @if (success()) { <p class="message success" role="status">{{ success() }}</p> }
   @if (error()) { <p class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></p> }
   @for (section of sections; track section.id) {
     <section class="list-card" [attr.aria-labelledby]="section.id + '-title'" [attr.aria-busy]="loading()">
       <header class="list-heading"><div><h2 [id]="section.id + '-title'">{{ section.title }}
-        @if (!loading() && !error()) { <span class="count">{{ filtered(section.id).length }}</span> }</h2><p>{{ section.description }}</p></div>
+        @if (!loading() && !error()) { <span class="count">{{ filtered(section.id).length }}</span> }</h2><p>{{ section.description }}</p>@if (section.id === 'pending') { <p>Current balances already reflect reserved training allowance.</p> }</div>
         <div class="filters"><label><span class="sr-only">Search {{ section.title }}</span>
           <input type="search" placeholder="Search employee or course…" [ngModel]="search[section.id]()"
             (ngModelChange)="search[section.id].set($event); resetPage(section.id)" [disabled]="loading() || !!error()"></label>
@@ -16,19 +16,23 @@
         </div>
       </header>
       <table [class.history-table]="section.id === 'history'" [attr.aria-label]="section.title">
-        <thead><tr><th appSortHeader [sorter]="sorts[section.id]" sortKey="employeeName" (sortChange)="pages[section.id].set(1)">Employee</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="pages[section.id].set(1)">Course</th>
-          @if (section.id === 'pending') { <th appSortHeader [sorter]="sorts[section.id]" sortKey="startDate" (sortChange)="pages[section.id].set(1)">Start Date</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="trainingDays" (sortChange)="pages[section.id].set(1)">Training Days</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseFee" (sortChange)="pages[section.id].set(1)">Fee (SGD)</th> }
+        <thead><tr><th scope="col" class="course-id-column" appSortHeader [sorter]="sorts[section.id]" sortKey="courseId" (sortChange)="pages[section.id].set(1)">Course ID</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="employeeName" (sortChange)="pages[section.id].set(1)">Employee</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="pages[section.id].set(1)">Course</th>
+          @if (section.id === 'pending') { <th appSortHeader [sorter]="sorts[section.id]" sortKey="startDate" (sortChange)="pages[section.id].set(1)">Start Date</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="trainingDays" (sortChange)="pages[section.id].set(1)">Training Days</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseFee" (sortChange)="pages[section.id].set(1)">Fee (SGD)</th>
+            <th class="balance-column" appSortHeader [sorter]="sorts[section.id]" sortKey="remainingBudget" (sortChange)="pages[section.id].set(1)">Remaining Budget (SGD)</th>
+            <th class="balance-column" appSortHeader [sorter]="sorts[section.id]" sortKey="remainingDays" (sortChange)="pages[section.id].set(1)">Remaining Training Days</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="submittedAt" (sortChange)="pages[section.id].set(1)">Submitted On</th> }
           @else { <th appSortHeader [sorter]="sorts[section.id]" sortKey="decision" (sortChange)="pages[section.id].set(1)">Decision</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="reviewedAt" (sortChange)="pages[section.id].set(1)">Reviewed On</th> }
           </tr></thead>
         <tbody>
-          @if (loading()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 5 : 4">Loading {{ section.title.toLowerCase() }}…</td></tr> }
-          @else if (error()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 5 : 4">Records could not be loaded. Use Try Again above.</td></tr> }
+          @if (loading()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 9 : 5">Loading {{ section.title.toLowerCase() }}…</td></tr> }
+          @else if (error()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 9 : 5">Records could not be loaded. Use Try Again above.</td></tr> }
           @else {
             @for (item of visible(section.id); track item.applicationId) {
-              <tr><td [title]="item.employeeName">{{ item.employeeName }}</td><td class="course-name" [title]="item.courseName"><button type="button" class="course-details-link" aria-haspopup="dialog" (click)="open(item)" [attr.aria-label]="'View details for ' + item.employeeName + ', ' + item.courseName">{{ item.courseName }}</button></td>
+              <tr><td class="business-number" [title]="item.courseCode">{{ item.courseCode }}</td><td [title]="item.employeeName">{{ item.employeeName }}<small class="record-number">{{ item.employeeNumber }}</small></td><td class="course-name" [title]="item.courseName"><button type="button" class="course-details-link" aria-haspopup="dialog" (click)="open(item)" [attr.aria-label]="'View details for ' + item.employeeName + ', ' + item.courseName">{{ item.courseName }}</button></td>
                 @if (section.id === 'pending') {
                   <td [title]="item.startDate">{{ item.startDate | date:'dd MMM yyyy' }}</td><td>{{ item.trainingDays }}</td>
                   <td [title]="(item.courseFee | currency:'SGD':'symbol-narrow') ?? ''">{{ item.courseFee | currency:'SGD':'symbol-narrow' }}</td>
+                  <td class="balance-value" [title]="item.remainingBudget == null ? 'Not available' : (item.remainingBudget | currency:'SGD':'code') ?? ''">{{ item.remainingBudget == null ? '—' : (item.remainingBudget | currency:'SGD':'symbol-narrow') }}</td>
+                  <td class="balance-value" [title]="item.remainingDays == null ? 'Not available' : item.remainingDays + ' days'">{{ item.remainingDays ?? '—' }}</td><td [title]="item.submittedAt">{{ item.submittedAt | date:'dd MMM yyyy' }}</td>
                 } @else {
                   <td><span class="badge" [class.approved]="item.decision === 'APPROVED'" [class.rejected]="item.decision === 'REJECTED'">{{ label(item.decision!) }}</span></td>
                   <td [title]="(item.reviewedAt | date:'dd MMM yyyy, HH:mm') ?? ''">{{ item.reviewedAt | date:'dd MMM yyyy' }}</td>
@@ -36,7 +40,7 @@
 
               </tr>
             } @empty {
-              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 5 : 4">
+              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 9 : 5">
                 @if (search[section.id]() || (section.id === 'history' && decisionFilter())) { No applications match your filters. }
                 @else { {{ section.id === 'pending' ? 'No applications are awaiting your review.' : 'No approval history yet.' }} }
               </td></tr>
@@ -52,9 +56,9 @@
 
 <dialog #details (cancel)="onCancel($event)" aria-labelledby="dialog-title" [attr.aria-busy]="busy()">
   @if (selected(); as item) {
-    <header class="dialog-heading"><div><p>APPLICATION #{{ item.applicationId }}</p><h2 id="dialog-title">{{ isPending(item) ? 'Review Application' : 'Application Details' }}</h2></div>
+    <header class="dialog-heading"><div><p>APPLICATION {{ item.applicationNumber }}</p><h2 id="dialog-title">{{ isPending(item) ? 'Review Application' : 'Application Details' }}</h2></div>
       <button type="button" class="close" aria-label="Close application details" [disabled]="busy()" (click)="close()">×</button></header>
-    <dl class="details-grid">
+    <dl class="details-grid"><div><dt>Course ID</dt><dd>{{ item.courseCode }}</dd></div>
       <div><dt>Employee</dt><dd>{{ item.employeeName }}</dd></div><div><dt>Course</dt><dd>{{ item.courseName }}</dd></div>
       <div><dt>Domain</dt><dd>{{ label(item.domainName) }}</dd></div><div><dt>Category</dt><dd>{{ label(item.categoryName) }}</dd></div>
       <div class="wide"><dt>Training Provider</dt><dd>{{ item.providerName }}</dd></div>
@@ -70,6 +74,14 @@
       }
     </dl>
     @if (isPending(item)) {
+      <section class="current-allowance" aria-label="Current employee training balance">
+        <h3>Current Training Balance</h3>
+        <dl class="details-grid">
+          <div><dt>Remaining Budget (SGD)</dt><dd>{{ item.remainingBudget == null ? 'Not available' : (item.remainingBudget | currency:'SGD':'code') }}</dd></div>
+          <div><dt>Remaining Training Days</dt><dd>{{ item.remainingDays == null ? 'Not available' : item.remainingDays + ' days' }}</dd></div>
+        </dl>
+        <p>These current balances already reflect reserved training allowance, including this application.</p>
+      </section>
       @if (!item.canApprove) { <p class="message">This course has already started. Approval is unavailable; you can still reject this pending application.</p> }
       <label class="comment-label" for="review-comment">Review Comment <span class="required-marker" aria-hidden="true">*</span></label>
       <textarea id="review-comment" rows="3" maxlength="255" required [(ngModel)]="comment" [disabled]="busy() || needsReload()"

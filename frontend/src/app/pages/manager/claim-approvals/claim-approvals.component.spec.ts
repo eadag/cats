@@ -9,11 +9,11 @@ import type { ClaimAttachment, CourseFeeClaim } from '../../../models/course-fee
 // 样例仅用于测试，不写入真实数据库。
 // Fixtures are test-only and never enter the real database.
 function record(id: number, status: TeamClaim['status'] = 'SUBMITTED'): TeamClaim {
-  return { claimId: id, applicationId: id, claimAmount: 350, status, submittedAt: '2030-01-09T10:00:00', version: 3,
+  return { applicationNumber: 'APP-' + String(id).padStart(6, '0'), claimNumber: 'CLM-' + String(id).padStart(6, '0'), claimId: id, applicationId: id, claimAmount: 350, status, submittedAt: '2030-01-09T10:00:00', version: 3,
     reviewedBy: status === 'SUBMITTED' ? null : 99, reviewedAt: status === 'SUBMITTED' ? null : '2030-01-10T10:00:00',
     reviewComment: 'Checked', reimbursedAt: status === 'REIMBURSED' ? '2030-01-11T10:00:00' : null, updatedAt: '2030-01-09T10:00:00',
     decision: status === 'APPROVED' || status === 'REIMBURSED' ? 'APPROVED' : status === 'REJECTED' ? 'REJECTED' : null,
-    application: { applicationId: id, employeeName: 'Employee ' + id, courseName: 'Java ' + id, domainName: 'TECHNOLOGY', categoryName: 'EXTERNAL',
+    application: { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(id).padStart(6, '0'), employeeId: 1, employeeNumber: 'EMP-' + String(1).padStart(6, '0'), applicationId: id, employeeName: 'Employee ' + id, courseName: 'Java ' + id, domainName: 'TECHNOLOGY', categoryName: 'EXTERNAL',
       providerName: 'Provider', startDate: '2030-01-07', endDate: '2030-01-08', startTime: '09:00:00', trainingDays: 2, courseFee: 400,
       status: 'COMPLETED', justification: 'Learn', dissemination: null, submittedAt: '2030-01-03T10:00:00', reviewedAt: '2030-01-04T10:00:00',
       reviewerName: 'Manager', reviewComment: 'Relevant', decision: 'APPROVED', version: 5, canApprove: false } };

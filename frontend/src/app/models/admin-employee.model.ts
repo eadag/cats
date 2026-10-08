@@ -6,12 +6,12 @@ export interface EmployeeDesignation {
   annualEntitledBudget: number; annualEntitledDays: number;
 }
 export interface AdminEmployee {
-  employeeId: number; username: string; fullName: string; email: string; jobTitle: string;
+  employeeId: number; employeeNumber: string; username: string; fullName: string; email: string; jobTitle: string;
   isActive: boolean; reportingManagerId: number | null; designationId: number;
   roles: EmployeeRole[]; createdAt: string; updatedAt: string;
 }
 export interface TrainingBalance {
-  employeeId: number; budgetDesignationId: number; remainingBalance: number; remainingDays: number;
+  employeeId: number; employeeNumber: string; budgetDesignationId: number; remainingBalance: number; remainingDays: number;
   createdAt: string; updatedAt: string;
 }
 // 读取失败与未初始化分开，防止把接口错误显示成零余额。

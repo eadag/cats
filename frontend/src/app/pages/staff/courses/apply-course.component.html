@@ -1,180 +1,76 @@
+@if (view() === 'catalogue') {
 <section class="apply-course-page" aria-labelledby="page-title">
-  <header class="page-heading">
-    <h1 id="page-title">Apply Course</h1>
-    <p>Choose a course batch, fill in your application and submit it for approval.</p>
-  </header>
-
-  @if (successMessage()) {
-    <div class="submission-success" role="status">{{ successMessage() }} <a routerLink="/staff/applications">View My Applications</a></div>
-  }
-  <section
-    class="course-section"
-    aria-labelledby="course-list-title"
-    [attr.aria-busy]="isLoading()"
-  >
-    <header class="course-section-heading">
-      <h2 id="course-list-title">Course List</h2>
-      <p>Search by course name, category or domain.</p>
-    </header>
-
-    <div class="course-filters">
-      <div class="filter-field search-field">
-        <label for="course-search">Search courses</label>
-        <div class="search-input">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-            <circle cx="10.5" cy="10.5" r="6.5" />
-            <path d="m16 16 4 4" />
-          </svg>
-          <input
-            id="course-search"
-            type="search"
-            placeholder="Search by course name"
-            [ngModel]="search()"
-            (ngModelChange)="search.set($event); page.set(1)"
-            [disabled]="isLoading() || !!errorMessage()"
-          />
-        </div>
-      </div>
-      <div class="filter-field">
-        <label for="course-domain">Domain</label>
-        <select
-          id="course-domain"
-          [ngModel]="domainId()"
-          (ngModelChange)="domainId.set($event); page.set(1)"
-          [disabled]="isLoading() || !!errorMessage()"
-        >
-          <option value="">All domains</option>
-          @for (option of domainOptions; track option.id) {
-            <option [value]="option.id">{{ option.label }}</option>
-          }
-        </select>
-      </div>
-      <div class="filter-field">
-        <label for="course-category">Category</label>
-        <select
-          id="course-category"
-          [ngModel]="categoryId()"
-          (ngModelChange)="categoryId.set($event); page.set(1)"
-          [disabled]="isLoading() || !!errorMessage()"
-        >
-          <option value="">All categories</option>
-          @for (option of categoryOptions; track option.id) {
-            <option [value]="option.id">{{ option.label }}</option>
-          }
-        </select>
-      </div>
-    </div>
-
-    @if (isLoading()) {
-      <p class="list-message" role="status">Loading courses...</p>
-    } @else if (errorMessage()) {
-      <div class="list-message" role="alert">
-        <p>{{ errorMessage() }}</p>
-        <app-retry-button (retry)="loadCourses()" />
-      </div>
-    } @else {
-      <div class="list-summary">
-        <span role="status">{{ filteredCourses.length }} courses</span>
-        @if (search() || categoryId() || domainId()) {
-          <button class="secondary-button" type="button" (click)="clearFilters()">
-            Clear filters
-          </button>
-        }
-      </div>
-      <div
-        class="table-container"
-        role="region"
-        aria-label="Course details"
-      >
-        <table>
-          <caption class="sr-only">
-            Course batches with batch IDs, start dates and times, training days, fees, batch sizes and an apply action
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col" appSortHeader [sorter]="listSort" sortKey="course.courseName" (sortChange)="page.set(1)">Course Name</th>
-              <th scope="col" appSortHeader [sorter]="listSort" sortKey="domain" (sortChange)="page.set(1)">Domain</th>
-              <th scope="col" appSortHeader [sorter]="listSort" sortKey="category" (sortChange)="page.set(1)">Category</th>
-              <th scope="col" appSortHeader [sorter]="listSort" sortKey="batch.batchId" (sortChange)="page.set(1)">Batch ID</th>
-              <th scope="col" appSortHeader [sorter]="listSort" sortKey="batch.startDate" (sortChange)="page.set(1)">Start Date</th>
-              <th scope="col" appSortHeader [sorter]="listSort" sortKey="batch.startTime" (sortChange)="page.set(1)">Start Time</th>
-              <th scope="col" appSortHeader [sorter]="listSort" sortKey="batch.trainingDays" (sortChange)="page.set(1)">Training Days</th>
-              <th scope="col" appSortHeader [sorter]="listSort" sortKey="batch.courseFee" (sortChange)="page.set(1)">Course Fee</th>
-              <th scope="col" title="Enrolled / maximum participants" appSortHeader [sorter]="listSort" sortKey="capacity" (sortChange)="page.set(1)">Batch Size</th>
-              <th scope="col">Apply</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of visibleRows; track row.key) {
-              <tr>
-                <td class="course-name" [title]="row.course.courseName + (row.batch ? '' : ' — No open batches')">
-                  <button class="course-link" type="button" (click)="openDetails(row)" aria-haspopup="dialog">{{ row.course.courseName }}</button>
-                </td>
-                <td [title]="domainName(row.course.domainId)">{{ domainName(row.course.domainId) }}</td>
-                <td [title]="categoryName(row.course.categoryId)">{{ categoryName(row.course.categoryId) }}</td>
-                <td>{{ row.batch?.batchId ?? '—' }}</td>
-                <td [title]="row.batch ? row.batch.startDate + ' ' + row.batch.startTime : 'No open batches'">
-                  {{ (row.batch?.startDate | date: 'dd MMM yyyy') ?? '—' }}
-                </td>
-                <td>{{ row.batch ? row.batch.startTime.slice(0, 5) : '—' }}</td>
-                <td>{{ row.batch?.trainingDays ?? '—' }}</td>
-                <td class="course-fee" [title]="(row.batch?.courseFee | currency: 'SGD' : 'code' : '1.2-2') ?? '—'">
-                  {{ (row.batch?.courseFee | currency: 'SGD' : 'code' : '1.2-2') ?? '—' }}
-                </td>
-                <td>{{ row.batch?.enrolledCount ?? '—' }} / {{ row.batch?.batchSize ?? '—' }}</td>
-                <td>
-                  <button
-                    class="submit-button"
-                    type="button"
-                    [disabled]="!canApply(row)"
-                    [title]="!row.batch ? 'No open batches' : blockedBatches().has(row.batch.batchId) ? 'Check My Applications for this batch' : 'Fill in an application for this batch'"
-                    (click)="openApplication(row)"
-                  >
-                    Apply
-                  </button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      @if (filteredCourses.length === 0) {
-        <div class="empty-state-content">
-          <span class="empty-state-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" focusable="false">
-              <path d="M12 5v15M12 5C9 3 5 3 3 4v14c3-1 6-1 9 2 3-3 6-3 9-2V4c-2-1-6-1-9 1Z" />
-            </svg>
+  <header class="page-heading"><div><h1 id="page-title">Apply Course</h1><p>Find your next learning opportunity.</p></div><span class="catalogue-count">{{ filteredCourses.length }} courses</span></header>
+  @if (successMessage()) { <div class="submission-success" role="status">{{ successMessage() }} <a routerLink="/staff/applications">View My Applications</a></div> }
+  <div class="course-filters">
+    <label class="search-field" for="course-search">Search<input id="course-search" type="search" placeholder="Search course ID or name" [ngModel]="search()" (ngModelChange)="search.set($event); page.set(1)" /></label>
+    <label for="course-domain">Domain<select id="course-domain" [ngModel]="domainId()" (ngModelChange)="domainId.set($event); page.set(1)"><option value="">All domains</option>@for(option of domainOptions; track option.id){<option [value]="option.id">{{option.label}}</option>}</select></label>
+    <label for="course-category">Category<select id="course-category" [ngModel]="categoryId()" (ngModelChange)="categoryId.set($event); page.set(1)"><option value="">All categories</option>@for(option of categoryOptions; track option.id){<option [value]="option.id">{{option.label}}</option>}</select></label>
+    <label for="course-sort">Sort by<select id="course-sort" [ngModel]="listSort.key()" (ngModelChange)="listSort.select($event); page.set(1)"><option value="">Default</option><option value="course.courseId">Course ID</option><option value="course.courseName">Course name</option><option value="price">Course fee</option><option value="gems">Course level</option></select></label>
+    <button class="sort-direction secondary-button" [disabled]="!listSort.key()" (click)="listSort.reverse(); page.set(1)" [attr.aria-label]="'Sort ' + (listSort.direction() === 'ascending' ? 'descending' : 'ascending')">{{ listSort.direction() === 'ascending' ? '↑' : '↓' }}</button>
+    @if(search() || categoryId() || domainId()){<button class="secondary-button clear-filter" (click)="clearFilters()">Clear</button>}
+  </div>
+  @if(isLoading()){<p class="list-message" role="status">Loading courses…</p>}
+  @else if(errorMessage()){<div class="list-message" role="alert"><p>{{errorMessage()}}</p><app-retry-button (retry)="loadCourses()" /></div>}
+  @else {
+    <div class="course-grid" aria-label="Course catalogue">
+      @for(row of visibleRows; track row.key){
+        <button class="course-card" type="button" (click)="openDetails(row)" [attr.aria-label]="row.course.courseCode + ' ' + row.course.courseName + ', open course details'">
+          <img class="course-cover" [src]="cover(row.course)" alt="" loading="lazy" (error)="imageFailed($event, row.course)" />
+          <span class="card-body"><span class="card-meta"><span class="course-code">{{row.course.courseCode}}</span><app-course-level [count]="row.course.gemCount" /></span><span class="course-title" [title]="row.course.courseName">{{row.course.courseName}}</span><span class="course-description">{{description(row.course)}}</span>
+            <span class="card-footer"><app-course-rating [average]="row.course.averageRating" [count]="row.course.ratingCount ?? 0" /><span class="course-price">{{ row.course.courseFee === 0 ? 'Free' : (row.course.courseFee | currency:'SGD':'code':'1.0-2') }}</span></span>
           </span>
-          <p class="empty-state-title">
-            {{ catalogue().courses.length ? 'No matching courses' : 'No courses available yet' }}
-          </p>
-          <p class="empty-state-description">
-            {{
-              catalogue().courses.length
-                ? 'Try a different search, category or domain.'
-                : 'Available courses will appear here.'
-            }}
-          </p>
-        </div>
-      }
-      <app-pagination label="Courses" [totalItems]="courseRows.length" [pageSize]="pageSize" [page]="currentPage" (pageChange)="page.set($event)" />
-    }
-  </section>
+        </button>
+      } @empty {<div class="empty-state"><h2>No courses found</h2><p>Try a different search, domain or category.</p></div>}
+    </div>
+    <app-pagination [totalItems]="courseRows.length" [pageSize]="pageSize" [page]="currentPage" label="Courses" (pageChange)="page.set($event)" />
+  }
 </section>
-
-<dialog #applicationDialog class="application-dialog" aria-labelledby="application-title" (cancel)="onDialogCancel($event)">
-  @if (selected(); as row) {
+} @else {
+  <section class="course-flow-page">
+    <button type="button" class="back-button" (click)="back()" [disabled]="submitting()">← Back</button>
+    @if (isLoading()) { <p class="list-message" role="status">Loading course details…</p> }
+    @else if (errorMessage()) { <div class="list-message" role="alert"><p>{{ errorMessage() }}</p><app-retry-button (retry)="loadCourses()" /></div> }
+    @else if (unavailable()) { <div class="empty-state"><h1>Course unavailable</h1><p>This course is no longer available. Return to Apply Course to choose another course.</p></div> }
+    @else if (view() === 'application') {
+      <div class="course-panel" aria-labelledby="application-title">
+        @if (selected(); as row) {
     <form (ngSubmit)="submitApplication()" #applicationForm="ngForm" [attr.aria-busy]="submitting()">
-      <header><p class="eyebrow">COURSE APPLICATION</p><h2 id="application-title">{{ row.course.courseName }}</h2><p>Review the batch details and tell your manager why you would like to attend.</p></header>
+      <header><p class="eyebrow">COURSE APPLICATION</p><h1 id="application-title">{{ row.course.courseName }}</h1><p>Review the batch details and tell your manager why you would like to attend.</p></header>
       <dl class="batch-summary">
+        <div><dt>Course ID</dt><dd>{{ row.course.courseCode }}</dd></div>
         <div><dt>Domain</dt><dd>{{ domainName(row.course.domainId) }}</dd></div>
         <div><dt>Category</dt><dd>{{ categoryName(row.course.categoryId) }}</dd></div>
         <div><dt>Provider</dt><dd>{{ providerName(row.course.providerId) }}</dd></div>
-        <div><dt>Start Date &amp; Time</dt><dd>{{ row.batch?.startDate | date:'dd MMM yyyy' }} · {{ row.batch?.startTime?.slice(0, 5) }}</dd></div>
-        <div><dt>Batch Size</dt><dd>{{ row.batch?.enrolledCount ?? '—' }} / {{ row.batch?.batchSize ?? '—' }} (enrolled / maximum)</dd></div>
-        <div><dt>Training Days</dt><dd>{{ row.batch?.trainingDays }}</dd></div>
-        <div><dt>Course Fee</dt><dd>{{ row.batch?.courseFee | currency:'SGD':'code':'1.2-2' }}</dd></div>
+        <div><dt>Course Fee</dt><dd>{{ row.course.courseFee | currency:'SGD':'code':'1.2-2' }}</dd></div>
       </dl>
+    @if (batchesFor(row.course).length) {
+      <label for="application-batch">Select Batch</label>
+      <select id="application-batch" name="batch" required [disabled]="submitting()" [ngModel]="row.batch?.batchId ?? null" (ngModelChange)="selectBatch($event)">
+        <option [ngValue]="null" disabled>Select a batch</option>
+        @for (batch of batchesFor(row.course); track batch.batchId) {
+          <option [value]="batch.batchId">{{ batch.startDate | date:'dd MMM yyyy' }} · {{ batch.startTime.slice(0, 5) }} · Batch #{{ batch.batchId }}{{ batch.enrolledCount >= batch.batchSize ? ' (Full)' : '' }}</option>
+        }
+      </select>
+    }
+    @if (row.batch; as batch) {
+      <h3>Batch Details</h3>
+      @if (batch.enrolledCount >= batch.batchSize) { <p class="submission-error">This batch is full. Please choose another batch.</p> }
+      <dl class="batch-summary">
+        <div><dt>Batch ID</dt><dd>{{ batch.batchId }}</dd></div>
+        <div><dt>Batch Size</dt><dd>{{ batch.enrolledCount }} / {{ batch.batchSize }} (enrolled / maximum)</dd></div>
+        <div><dt>Start Date</dt><dd>{{ batch.startDate | date: 'dd MMM yyyy' }}</dd></div>
+        <div><dt>Start Time</dt><dd>{{ batch.startTime.slice(0, 5) }}</dd></div>
+        <div><dt>Training Days</dt><dd>{{ batch.trainingDays }}</dd></div>
+        <div><dt>Course Fee</dt><dd>{{ row.course.courseFee | currency: 'SGD' : 'code' : '1.2-2' }}</dd></div>
+      </dl>
+      @if (blockedBatches().has(batch.batchId)) {
+        <p class="allowance-note">Check My Applications for this batch before applying again.</p>
+      }
+    } @else {
+      <p class="allowance-note">Select an available batch to continue. No batch has been selected.</p>
+    }
+
       <label for="application-reason">Application Reason <span class="required-marker" aria-hidden="true">*</span></label>
       <textarea id="application-reason" name="justification" [(ngModel)]="justification" required maxlength="255" rows="3" placeholder="Explain how this course supports your work or development." [disabled]="submitting()" aria-describedby="reason-help"></textarea>
       <small id="reason-help">{{ justification.length }} / 255 characters</small>
@@ -188,46 +84,64 @@
         </p>
       }
       <footer>
-        <button type="button" class="secondary-button" [disabled]="submitting()" (click)="closeApplication()">Cancel</button>
+        <button type="button" class="secondary-button" [disabled]="submitting()" (click)="back()">Cancel</button>
         <button type="submit" class="submit-button" [disabled]="submitting() || applicationForm.invalid || !justification.trim() || !canApply(row)">{{ submitting() ? 'Submitting...' : 'Submit Application' }}</button>
       </footer>
     </form>
-  }
-</dialog>
 
-<dialog #detailsDialog class="application-dialog details-dialog" aria-labelledby="course-details-title" (cancel)="onDetailsCancel($event)">
-  @if (details(); as row) {
+        } @else if (successMessage() && submittedBatchId() === details()?.batch?.batchId) {
+          <h1 id="application-title">Application submitted</h1>
+          <div class="submission-success" role="status">{{ successMessage() }} <a routerLink="/staff/applications">View My Applications</a></div>
+        } @else {
+          <h1 id="application-title">Application unavailable</h1>
+          <p>This batch is full, no longer open, or has already been submitted. Go back to choose an available batch.</p>
+          <a routerLink="/staff/applications">View My Applications</a>
+        }
+      </div>
+    } @else if (details(); as row) {
+      <article class="course-panel" aria-labelledby="course-details-title">
     <header class="details-header">
       <div>
         <span class="eyebrow">COURSE DETAILS</span>
-        <h2 id="course-details-title">{{ row.course.courseName }}</h2>
+        <h1 id="course-details-title">{{ row.course.courseName }}</h1>
       </div>
       <div class="details-actions">
-        <button class="submit-button" type="button" [disabled]="!canApply(row)" (click)="applyFromDetails()">Apply</button>
-        <button class="secondary-button" type="button" (click)="closeDetails()" aria-label="Close course details">Close</button>
+        <button class="submit-button" type="button" [disabled]="!canOpenApplication(row)" (click)="applyFromDetails()">Apply</button>
       </div>
     </header>
+    <img class="detail-cover" [src]="cover(row.course)" alt="" (error)="imageFailed($event, row.course)" />
+    <div class="detail-introduction"><p>{{ description(row.course) }}</p>
+      <div class="rating-summary"><app-course-rating [average]="row.course.averageRating" [count]="row.course.ratingCount ?? 0" /><app-course-level [count]="row.course.gemCount" />
+        @if (row.course.difficulty) { <span>{{ row.course.difficulty | titlecase }} · {{ row.course.standardTrainingDays }} standard training days</span> }
+      </div>
+    </div>
     <dl class="batch-summary">
-      <div><dt>Course ID</dt><dd>{{ row.course.courseId }}</dd></div>
+      <div><dt>Course ID</dt><dd>{{ row.course.courseCode }}</dd></div>
       <div><dt>Domain</dt><dd>{{ domainName(row.course.domainId) }}</dd></div>
       <div><dt>Category</dt><dd>{{ categoryName(row.course.categoryId) }}</dd></div>
+      <div><dt>Course Fee</dt><dd>{{ row.course.courseFee | currency: 'SGD' : 'code' : '1.2-2' }}</dd></div>
       <div><dt>Training Provider</dt><dd>{{ providerName(row.course.providerId) }}</dd></div>
     </dl>
-    @if (row.batch; as batch) {
-      <h3>Batch Details</h3>
-      <dl class="batch-summary">
-        <div><dt>Batch ID</dt><dd>{{ batch.batchId }}</dd></div>
-        <div><dt>Batch Size</dt><dd>{{ batch.enrolledCount }} / {{ batch.batchSize }} (enrolled / maximum)</dd></div>
-        <div><dt>Start Date</dt><dd>{{ batch.startDate | date: 'dd MMM yyyy' }}</dd></div>
-        <div><dt>Start Time</dt><dd>{{ batch.startTime.slice(0, 5) }}</dd></div>
-        <div><dt>Training Days</dt><dd>{{ batch.trainingDays }}</dd></div>
-        <div><dt>Course Fee</dt><dd>{{ batch.courseFee | currency: 'SGD' : 'code' : '1.2-2' }}</dd></div>
-      </dl>
-      @if (blockedBatches().has(batch.batchId)) {
-        <p class="allowance-note">Check My Applications for this batch before applying again.</p>
+    @if (!batchesFor(row.course).length) { <p class="allowance-note">No open batches are currently available for this course.</p> }
+    <section class="course-reviews" aria-labelledby="reviews-title" [attr.aria-busy]="reviewsLoading()">
+      <header class="reviews-heading"><h2 id="reviews-title">Learner Reviews</h2></header>
+      @if (reviewsLoading()) { <p role="status">Loading reviews…</p> }
+      @else if (reviewsError()) { <div role="alert"><p>{{ reviewsError() }}</p><app-retry-button (retry)="loadReviews(reviewPage())" /></div> }
+      @else {
+        <div class="review-grid">
+        @for (review of reviews(); track $index) {
+          <article class="review-card">
+            <h3>{{ review.employeeName }}</h3>
+            <app-course-rating [average]="review.rating" />
+            <p>{{ review.feedback || 'No written feedback provided.' }}</p>
+          </article>
+        } @empty { <p class="allowance-note">No learner reviews yet.</p> }
+        </div>
       }
-    } @else {
-      <p class="allowance-note">No open batches are currently available for this course.</p>
+      <app-pagination label="Learner reviews" [totalItems]="reviewTotal()" [pageSize]="4" [page]="reviewPage()" [disabled]="reviewsLoading() || !!reviewsError()" (pageChange)="loadReviews($event)" />
+    </section>
+
+      </article>
     }
-  }
-</dialog>
+  </section>
+}

@@ -22,7 +22,7 @@ export interface LoginResponse {
 // 当前登录会话的信息，用于刷新页面后恢复身份和菜单。
 // Current session information used to restore identity and menus after a page refresh.
 export interface AuthSessionResponse {
-  employeeId: number;
+  employeeId: number; employeeNumber: string;
   fullName: string;
   loginMode: LoginMode;
   canApprove: boolean;

@@ -1,9 +1,11 @@
+import { CourseLevelComponent } from '../../../components/course-level/course-level.component';
+import { courseCover, defaultCourseCover } from '../../../models/course-cover';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { EnglishDateInputComponent } from '../../../components/date-input/english-date-input.component';
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, forkJoin } from 'rxjs';
@@ -22,13 +24,13 @@ import { adminError, displayName, endDate } from '../shared/admin-format';
 @Component({
   selector: 'app-admin-courses',
   standalone: true,
-  imports: [SortHeaderComponent, AdminDialogComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
+  imports: [CourseLevelComponent, SortHeaderComponent, AdminDialogComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
   templateUrl: './admin-courses.component.html',
-  styleUrl: '../shared/admin-page.scss',
+  styleUrls: ['../shared/admin-page.scss', './course-presentation.scss'],
 })
-export class AdminCoursesComponent implements OnInit {
-  readonly listSort = new ListSort();
-  readonly batchSort = new ListSort();
+export class AdminCoursesComponent implements OnInit, OnDestroy {
+  readonly listSort = new ListSort('courseId');
+  readonly batchSort = new ListSort('startDate');
 
   readonly pageSize = LIST_PAGE_SIZE;
   data = signal<CourseCatalogue | null>(null);
@@ -43,12 +45,21 @@ export class AdminCoursesComponent implements OnInit {
   courseId: number | null = null;
   batchId: number | null = null;
   courseForm = {
+    duration: 1 as number | null,
+    courseFee: null as number | null,
     courseName: '',
+    description: '',
+    difficulty: null as 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | null,
+    standardTrainingDays: null as number | null,
     categoryId: null as number | null,
     domainId: null as number | null,
     providerId: null as number | null,
   };
-  batchForm = { startDate: '', startTime: '09:00', duration: 1, courseFee: 0, batchSize: 20 as number | null };
+  imageFile: File | null = null;
+  imagePreview = '';
+  removeImage = false;
+  private objectUrl = '';
+  batchForm = { startDate: '', startTime: '09:00', batchSize: 20 as number | null };
   search = '';
   category = '';
   domain = '';
@@ -101,7 +112,7 @@ export class AdminCoursesComponent implements OnInit {
     for (const course of this.data()?.courses ?? []) {
       if (
         this.search &&
-        !course.courseName.toLowerCase().includes(this.search.trim().toLowerCase())
+        !(course.courseCode + " " + course.courseName).toLowerCase().includes(this.search.trim().toLowerCase())
       )
         continue;
       if (this.domain && String(course.domainId) !== this.domain) continue;
@@ -199,8 +210,15 @@ export class AdminCoursesComponent implements OnInit {
     this.selectedId.set(this.courseId);
     this.batchPage = 1;
     this.batchEditor.set(false);
+    this.resetImage();
+    this.imagePreview = course ? courseCover(course) : '/images/courses/teamwork.jpg';
     this.courseForm = {
+      description: course?.description ?? '',
+      difficulty: course?.difficulty ?? null,
+      standardTrainingDays: course?.standardTrainingDays ?? null,
       courseName: course?.courseName ?? '',
+      courseFee: course?.courseFee ?? null,
+      duration: course?.duration ?? 1,
       categoryId: course?.categoryId ?? null,
       domainId: course?.domainId ?? null,
       providerId: course?.providerId ?? null,
@@ -212,16 +230,44 @@ export class AdminCoursesComponent implements OnInit {
   // Close nested batch editing with the course dialog while preserving list filters and pagination.
   closeCourse(): void {
     if (this.busy()) return;
-    this.batchEditor.set(false); this.courseEditor.set(false); this.error.set('');
+    this.batchEditor.set(false); this.courseEditor.set(false); this.error.set(''); this.resetImage();
   }
   // 课程保存成功后重新读取目录。
   // Reload the catalogue after saving a course.
   async saveCourse(): Promise<void> {
     if (this.busy()) return;
+    if (this.internalCourse) this.courseForm.courseFee = 0;
+    const fee = this.courseForm.courseFee;
+    if (fee == null || !Number.isFinite(fee) || fee < 0 || fee > 99999999.99 ||
+        (!this.internalCourse && fee <= 0) || Math.abs(fee * 100 - Math.round(fee * 100)) > 0.000001) {
+      this.error.set('Enter a valid course fee with at most two decimal places. Paid courses require a positive fee.');
+      return;
+    }
+    const duration = this.courseForm.duration;
+    if (duration == null || !Number.isFinite(duration) || duration < (this.internalCourse ? 0.5 : 1)
+        || duration > 366 || !Number.isInteger(duration * (this.internalCourse ? 2 : 1))) {
+      this.error.set('Duration must be 1–366 whole calendar days. Only Internal Training permits half-day increments, including 0.5, 1.5 and 2.5.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     try {
-      await firstValueFrom(this.api.save('/courses', this.courseId, this.courseForm));
+      const saved = await firstValueFrom(this.api.save('/courses', this.courseId, this.courseForm)) as CourseResponse;
+      this.courseId = saved.courseId;
+      this.selectedId.set(saved.courseId);
+      try {
+        if (this.imageFile) {
+          const form = new FormData(); form.append('image', this.imageFile);
+          await firstValueFrom(this.http.put(environment.apiBaseUrl + '/courses/' + saved.courseId + '/image', form));
+        } else if (this.removeImage) {
+          await firstValueFrom(this.http.delete(environment.apiBaseUrl + '/courses/' + saved.courseId + '/image'));
+        }
+      } catch (error) {
+        await this.load();
+        this.error.set('Course details were saved, but the cover change failed. ' + adminError(error) + ' Save again to retry the cover.');
+        return;
+      }
+      this.resetImage();
       this.courseEditor.set(false);
       this.notice.set('Course saved.');
       await this.load();
@@ -231,6 +277,69 @@ export class AdminCoursesComponent implements OnInit {
       this.busy.set(false);
     }
   }
+  // 预览计算与后端规则一致，最终等级以服务器返回为准。
+  // Preview the backend rule; the server remains authoritative for the saved level.
+  get previewLevel(): number | null {
+    const form = this.courseForm;
+    if (!form.difficulty || !form.standardTrainingDays) return null;
+    const difficulty = { BASIC: 1, INTERMEDIATE: 2, ADVANCED: 3 }[form.difficulty];
+    return difficulty + (form.standardTrainingDays <= 1 ? 1 : form.standardTrainingDays <= 3 ? 2 : 3) - 1;
+  }
+
+  // 仅预览选中的图片，保存课程时再上传。
+  // Preview a chosen image locally and upload only when saving the course.
+  chooseImage(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      this.error.set('Choose a PNG or JPEG image up to 5 MB.'); input.value = ''; return;
+    }
+    this.resetImage(); this.imageFile = file;
+    this.objectUrl = URL.createObjectURL(file); this.imagePreview = this.objectUrl;
+    this.error.set('');
+  }
+
+  // 标记移除，只有按保存才会删除服务器上的图片。
+  // Mark removal without deleting the server cover until Save is pressed.
+  clearImage(): void {
+    this.resetImage(); this.removeImage = true;
+    this.imagePreview = this.selected ? defaultCourseCover(this.selected) : '/images/courses/teamwork.jpg';
+  }
+
+  // 释放临时预览 URL，不改变已保存的课程。
+  // Release temporary preview URLs without changing the saved course.
+  private resetImage(): void {
+    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = ''; this.imageFile = null; this.removeImage = false;
+  }
+
+  // 离开页面时回收浏览器预览资源。
+  // Release browser preview resources when leaving the page.
+  ngOnDestroy(): void { this.resetImage(); }
+
+  // 课程表单决定统一费用；批次编辑使用已保存的课程数据。
+  // The course form owns the shared price; batch edits use the saved course data.
+  get internalCourse(): boolean {
+    for (const category of this.data()?.categories ?? []) {
+      if (category.categoryId === this.courseForm.categoryId) return category.categoryName === 'INTERNAL';
+    }
+    return false;
+  }
+
+  // 切换为内部培训立即归零，切回收费类别后允许重新输入。
+  // Reset to zero for Internal Training and allow entry again for paid categories.
+  onCourseCategoryChange(): void {
+    if (this.internalCourse) this.courseForm.courseFee = 0;
+  }
+
+  // 任何批次有申请历史时，整门课程的费用与分类保持不变。
+  // Any batch application history protects the course-wide price and category.
+  get courseHasHistory(): boolean {
+    for (const batch of this.batches) if (this.hasHistory(batch.batchId)) return true;
+    return false;
+  }
+
   // 直接检查分类枚举，不依赖页面显示文字。
   // Check the category enum directly rather than its display label.
   get internalBatch(): boolean {
@@ -241,7 +350,7 @@ export class AdminCoursesComponent implements OnInit {
   }
   // 批次使用已保存的课程分类，未保存的分类修改先通过课程接口确认。
   // Batch editing uses the saved category; confirm pending category changes through the course endpoint first.
-  get categoryChanged(): boolean { return this.courseEditor() && this.selected != null && this.courseForm.categoryId !== this.selected.categoryId; }
+  get categoryChanged(): boolean { return this.courseEditor() && this.selected != null && (this.courseForm.categoryId !== this.selected.categoryId || this.courseForm.courseFee !== this.selected.courseFee || this.courseForm.duration !== this.selected.duration); }
   // 新增批次默认20人；编辑保留已保存上限，批次状态仍由后端控制。
   // Default new batches to 20 participants; edits retain saved limits and the backend controls status.
   editBatch(batch: CourseBatchResponse | null = null): void {
@@ -249,42 +358,19 @@ export class AdminCoursesComponent implements OnInit {
     this.batchForm = {
       startDate: batch?.startDate ?? '',
       startTime: batch?.startTime.slice(0, 5) ?? '09:00',
-      duration: batch?.duration ?? 1,
-      courseFee: this.internalBatch ? 0 : batch?.courseFee ?? 0,
       batchSize: batch ? batch.batchSize : 20,
     };
     this.batchEditor.set(true);
     this.error.set('');
   }
-  // 日期跨度只接受内部半天或整数天，后端继续检查工作日及历史保护。
-  // Accept an internal half-day or whole calendar span; the backend still checks working days and historical constraints.
+  // 批次只提交开始日期、时间与人数上限，时长由课程统一提供。
+  // Submit only the batch start date, time and capacity; Course supplies the shared duration.
   async saveBatch(): Promise<void> {
     if (this.busy() || !this.selected || this.categoryChanged) return;
-    // 内部培训提交固定零费用，即使浏览器内表单值被更改也不发送其他金额。
-    // Submit zero for internal training even if the in-memory form value was changed.
-    if (this.internalBatch) this.batchForm.courseFee = 0;
     // 人数必须为正整数，服务端还会在事务内复核已占用名额。
     // Require a positive integer; the server also rechecks occupied seats within its transaction.
     if (!Number.isInteger(this.batchForm.batchSize) || this.batchForm.batchSize! < 1 || this.batchForm.batchSize! > 2147483647) {
       this.error.set('Maximum participants must be a positive integer up to 2147483647.');
-      return;
-    }
-    const duration = this.batchForm.duration;
-    const internal = this.name('category', this.selected.categoryId) === 'Internal Training';
-    if (
-      !(Number.isInteger(duration) && duration >= 1 && duration <= 366) &&
-      !(internal && duration === 0.5)
-    ) {
-      this.error.set(
-        'Duration must be a whole calendar span from 1 to 366 days. Only Internal Training allows 0.5 day.',
-      );
-      return;
-    }
-    if (
-      Math.abs(this.batchForm.courseFee * 100 - Math.round(this.batchForm.courseFee * 100)) >
-      0.000001
-    ) {
-      this.error.set('Course fee allows at most two decimal places.');
       return;
     }
     this.busy.set(true);

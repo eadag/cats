@@ -1,3 +1,4 @@
+import { ManagerReportsComponent } from '../reports/manager-reports.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
@@ -14,12 +15,13 @@ import type { TeamMemberTraining, TeamTrainingOverview, TeamTrainingDetail, Team
 
 @Component({
   selector: 'app-team-training', standalone: true,
-  imports: [SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [ManagerReportsComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './team-training.component.html', styleUrl: './team-training.component.scss'
 })
 export class TeamTrainingComponent {
-  readonly memberSort = new ListSort();
-  readonly recordSort = new ListSort();
+  section: 'members' | 'reports' = 'members';
+  readonly memberSort = new ListSort('fullName');
+  readonly recordSort = new ListSort('startDate', 'descending');
 
   private readonly service = inject(TeamTrainingService);
   private readonly destroyRef = inject(DestroyRef);
@@ -61,7 +63,7 @@ export class TeamTrainingComponent {
   // Search by name and sort stably by name and employee ID, without excluding employees lacking courses.
   get filteredMembers(): TeamMemberTraining[] {
     const keyword = this.employeeSearch().trim().toLowerCase(); const rows: TeamMemberTraining[] = [];
-    for (const member of this.overview()?.members ?? []) if (member.fullName.toLowerCase().includes(keyword)) rows.push(member);
+    for (const member of this.overview()?.members ?? []) if ((member.employeeNumber + " " + member.fullName).toLowerCase().includes(keyword)) rows.push(member);
     return rows.sort(function (a, b) { return a.fullName.localeCompare(b.fullName) || a.employeeId - b.employeeId; });
   }
 
@@ -113,7 +115,7 @@ export class TeamTrainingComponent {
     for (const record of this.detail()?.records ?? []) {
       if (record.status !== 'APPROVED' && record.status !== 'COMPLETED') continue;
       if (this.courseStatus() && record.status !== this.courseStatus()) continue;
-      if (record.courseName.toLowerCase().includes(keyword)) rows.push(record);
+      if ((record.courseCode + " " + record.applicationNumber + " " + record.courseName).toLowerCase().includes(keyword)) rows.push(record);
     }
     return rows.sort(function (a, b) { return b.startDate.localeCompare(a.startDate) || b.applicationId - a.applicationId; });
   }

@@ -1,5 +1,7 @@
 package sg.edu.nus.iss.cats.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import sg.edu.nus.iss.cats.support.BusinessNumber;
 import sg.edu.nus.iss.cats.entity.Employee;
 import sg.edu.nus.iss.cats.entity.Role;
 import sg.edu.nus.iss.cats.enums.LoginMode;
@@ -21,4 +23,9 @@ public record AuthSessionResponse(Long employeeId, String fullName, LoginMode lo
         }
         return new AuthSessionResponse(employee.getEmployeeId(), employee.getFullName(), loginMode, canApprove);
     }
+
+    // 展示员工编号，关联查询继续使用数字主键。
+    // Expose the employee number while keeping numeric keys for associations.
+    @JsonProperty("employeeNumber")
+    public String employeeNumber() { return BusinessNumber.employee(employeeId); }
 }

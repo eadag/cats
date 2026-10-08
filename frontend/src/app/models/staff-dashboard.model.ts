@@ -2,7 +2,10 @@
 // Read-only home API types; money and training days come from the backend.
 export type TrainingStatus = 'APPLIED' | 'UPDATED' | 'APPROVED' | 'COMPLETED' | 'REJECTED' | 'CANCELLED' | 'DELETED';
 export interface HomeTraining {
+  courseId: number;
+  courseCode: string;
   applicationId: number;
+  applicationNumber: string;
   courseName: string;
   status: TrainingStatus;
   startDate: string;
@@ -10,7 +13,10 @@ export interface HomeTraining {
   duration: number;
 }
 export interface HomeClaim {
+  courseId: number;
+  courseCode: string;
   claimId: number;
+  claimNumber: string;
   courseName: string;
   status: 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'REIMBURSED' | 'WITHDRAWN';
   amount: number;

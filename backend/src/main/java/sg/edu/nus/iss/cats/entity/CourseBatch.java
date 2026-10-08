@@ -37,16 +37,12 @@ public class CourseBatch {
     @Column  (name = "start_date", nullable = false)
     private LocalDate startDate;
 
-    @Column (name = "duration", nullable = false, precision = 10, scale = 2)
-    private BigDecimal duration;
 
     // 每个批次的最大人数，必须为正整数。
     // Maximum participants for this batch; must be a positive integer.
     @Column(name = "batch_size", nullable = false)
     private Integer batchSize;
 
-    @Column (name = "course_fee", nullable = false, precision = 10, scale = 2)
-    private BigDecimal courseFee;
 
     @Column (name = "create_time", nullable = false, updatable = false)
     private LocalDateTime createAt;
@@ -73,7 +69,7 @@ public class CourseBatch {
         // Default constructor for JPA
     }
 
-    public CourseBatch(Course course, CourseBatchStatus batchStatus, LocalDate startDate, BigDecimal duration, BigDecimal courseFee, LocalTime startTime, Integer batchSize)
+    public CourseBatch(Course course, CourseBatchStatus batchStatus, LocalDate startDate, LocalTime startTime, Integer batchSize)
     {
         if(course == null )
         {
@@ -92,13 +88,9 @@ public class CourseBatch {
             throw new IllegalArgumentException("Start time cannot be null");
 
         }
-        BigDecimal checkedDuration = DomainChecks.positiveDecimal(duration, "Duration");
-        BigDecimal checkedFee = DomainChecks.nonNegativeDecimal(courseFee, "Course fee");
         this.course = course;
         this.batchStatus = batchStatus;
         this.startDate = startDate;
-        this.duration = checkedDuration;
-        this.courseFee = checkedFee;
         this.startTime = startTime;
         setBatchSize(batchSize);
     }
@@ -143,18 +135,16 @@ public class CourseBatch {
         }
         this.startDate = startDate;
     }
-    public BigDecimal getDuration() {
-        return duration;
-    }
-    public void setDuration(BigDecimal duration) {
-        this.duration = DomainChecks.positiveDecimal(duration, "Duration");
-    }
-    public BigDecimal getCourseFee() {
-        return courseFee;
-    }
-    public void setCourseFee(BigDecimal courseFee) {
-        this.courseFee = DomainChecks.nonNegativeDecimal(courseFee, "Course fee");
-    }
+    // 批次只读取课程统一时长，不保存或单独修改时长。
+    // Read the parent course duration without storing or independently editing it on the batch.
+    @jakarta.persistence.Transient
+    public BigDecimal getDuration() { return course.getDuration(); }
+
+    // 兼容批次详情的只读费用展示；数据库中批次不再保存价格。
+    // Expose the parent price for batch detail responses; batches no longer persist a fee.
+    @jakarta.persistence.Transient
+    public BigDecimal getCourseFee() { return course.getCourseFee(); }
+
     public LocalDateTime getCreateAt() {
         return createAt;
     }

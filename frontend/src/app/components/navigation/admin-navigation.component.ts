@@ -34,7 +34,7 @@ export class AdminNavigationComponent {
     ] },
     { label: 'Course Catalogue', path: 'catalogue', children: [
       { label: 'Courses & Batches', path: '/admin/courses' },
-      { label: 'Categories & Domains', path: '/admin/categories' },
+      { label: 'Course Domains', path: '/admin/categories' },
       { label: 'Training Providers', path: '/admin/providers' }
     ] },
     { label: 'Public Holidays', path: '/admin/public-holidays' },

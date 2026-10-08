@@ -117,7 +117,7 @@ class ServiceIntegrationTests {
 
     @Test
     void courseWritesCommitAndStaffCannotMaintainCatalogue() {
-        Course course = courses.createCourse("Java", categoryId, domainId, providerId);
+        Course course = courses.createCourse("Java", categoryId, domainId, providerId, new BigDecimal("100"), java.math.BigDecimal.ONE);
         courses.deactivateCourse(course.getCourseId());
         assertFalse(courses.getCourseById(course.getCourseId()).getIsActive());
         courses.activateCourse(course.getCourseId());
@@ -131,7 +131,7 @@ class ServiceIntegrationTests {
 
     @Test
     void failedUpdateRollsBackPreviousFieldChanges() {
-        Course course = courses.createCourse("Java", categoryId, domainId, providerId);
+        Course course = courses.createCourse("Java", categoryId, domainId, providerId, new BigDecimal("100"), java.math.BigDecimal.ONE);
         assertThrows(IllegalArgumentException.class, new Executable() {
             @Override public void execute() { providers.updateProvider(providerId, "Changed", "", "123", "https://example.com"); }
         });
@@ -216,7 +216,7 @@ class ServiceIntegrationTests {
         identity.use(adminId, LoginMode.ADMIN);
         assertThrows(IllegalStateException.class, new Executable() {
             @Override public void execute() {
-                batches.updateBatch(batch.getBatchId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), new BigDecimal("3"), new BigDecimal("600"), 20);
+                courses.updateCourse(batch.getCourse().getCourseId(), "Updated", categoryId, domainId, providerId, new BigDecimal("600"), java.math.BigDecimal.ONE);
             }
         });
         assertThrows(IllegalStateException.class, new Executable() {
@@ -236,24 +236,22 @@ class ServiceIntegrationTests {
     void internalCategoryResetsAllFeesAndExternalFeesCanBeEditedAgain() {
         CourseBatch first = newBatch("100", LocalDate.of(2030, 1, 7), "1");
         Long courseId = first.getCourse().getCourseId();
-        CourseBatch second = batches.createBatch(courseId, LocalDate.of(2030, 1, 8), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("250"), 20);
-        Long internalId = internalCategory();
-        courses.updateCourse(courseId, "Internal course", internalId, domainId, providerId);
+        CourseBatch second = batches.createBatch(courseId, LocalDate.of(2030, 1, 8), LocalTime.of(9, 0), 20);
+        courses.updateCourse(courseId, "Internal course", internalCategory(), domainId, providerId, new BigDecimal("999"), java.math.BigDecimal.ONE);
         assertMoney("0", batches.getCourseBatchById(first.getBatchId()).getCourseFee());
         assertMoney("0", batches.getCourseBatchById(second.getBatchId()).getCourseFee());
         assertThrows(IllegalArgumentException.class, new Executable() {
-            @Override public void execute() { batches.updateBatch(first.getBatchId(), first.getStartDate(), first.getStartTime(), first.getDuration(), BigDecimal.TEN, 20); }
+            @Override public void execute() { courses.updateCourse(courseId, "Paid", categoryId, domainId, providerId, BigDecimal.ZERO, java.math.BigDecimal.ONE); }
         });
-        assertThrows(IllegalArgumentException.class, new Executable() {
-            @Override public void execute() { batches.createBatch(courseId, LocalDate.of(2030, 1, 9), LocalTime.of(9, 0), BigDecimal.ONE, BigDecimal.TEN, 20); }
-        });
-        courses.updateCourse(courseId, "External again", categoryId, domainId, providerId);
-        assertThrows(IllegalArgumentException.class, new Executable() {
-            @Override public void execute() { batches.updateBatch(first.getBatchId(), first.getStartDate(), first.getStartTime(), first.getDuration(), BigDecimal.ZERO, 20); }
-        });
-        batches.updateBatch(first.getBatchId(), first.getStartDate(), first.getStartTime(), first.getDuration(), new BigDecimal("150"), 20);
+        courses.updateCourse(courseId, "External again", categoryId, domainId, providerId, new BigDecimal("150"), java.math.BigDecimal.ONE);
         assertMoney("150", batches.getCourseBatchById(first.getBatchId()).getCourseFee());
-        assertMoney("0", batches.getCourseBatchById(second.getBatchId()).getCourseFee());
+        assertMoney("150", batches.getCourseBatchById(second.getBatchId()).getCourseFee());
+        balances.initializeBalance(staffId); identity.use(staffId);
+        applications.submitApplication(first.getBatchId(), "Learn", null); identity.use(adminId, LoginMode.ADMIN);
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { courses.updateCourse(courseId, "Paid", categoryId, domainId, providerId, new BigDecimal("200"), java.math.BigDecimal.ONE); }
+        });
+        assertMoney("150", batches.getCourseBatchById(second.getBatchId()).getCourseFee());
     }
 
     // 申请历史禁止分类变更，避免把已预占的收费批次变成免费。
@@ -264,7 +262,7 @@ class ServiceIntegrationTests {
         Long internalId = internalCategory();
         submit(batch); identity.use(adminId, LoginMode.ADMIN);
         assertThrows(IllegalStateException.class, new Executable() {
-            @Override public void execute() { courses.updateCourse(batch.getCourse().getCourseId(), "Internal", internalId, domainId, providerId); }
+            @Override public void execute() { courses.updateCourse(batch.getCourse().getCourseId(), "Internal", internalId, domainId, providerId, new BigDecimal("100"), java.math.BigDecimal.ONE); }
         });
         assertMoney("100", batches.getCourseBatchById(batch.getBatchId()).getCourseFee());
     }
@@ -273,13 +271,74 @@ class ServiceIntegrationTests {
     // Course category editing must not bypass the internal-only half-day rule.
     @Test
     void halfDayCourseCannotSwitchToExternalUntilDurationIsAdjusted() {
-        Course course = courses.createCourse("Internal", internalCategory(), domainId, providerId);
-        CourseBatch batch = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), new BigDecimal("0.5"), BigDecimal.ZERO, 20);
-        assertThrows(IllegalStateException.class, new Executable() {
-            @Override public void execute() { courses.updateCourse(course.getCourseId(), "External", categoryId, domainId, providerId); }
+        Course course = courses.createCourse("Internal", internalCategory(), domainId, providerId, new BigDecimal("100"), new BigDecimal("0.5"));
+        CourseBatch batch = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), 20);
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { courses.updateCourse(course.getCourseId(), "External", categoryId, domainId, providerId, new BigDecimal("100"), new BigDecimal("0.5")); }
         });
         assertMoney("0", batches.getCourseBatchById(batch.getBatchId()).getCourseFee());
         assertEquals("Internal", courses.getCourseById(course.getCourseId()).getCourseName());
+    }
+
+    // 多个批次只能继承一个课程时长，已有申请后不能改动历史计算依据。
+    // Batches inherit one duration; application history freezes the calculation inputs.
+    @Test
+    void sharedDurationUpdatesEveryBatchAndThenLocksWithHistory() {
+        Course course = courses.createCourse("Internal shared", internalCategory(), domainId, providerId, BigDecimal.ZERO, BigDecimal.ONE);
+        Long id = course.getCourseId();
+        CourseBatch first = batches.createBatch(id, LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), 20);
+        CourseBatch second = batches.createBatch(id, LocalDate.of(2030, 1, 14), LocalTime.of(9, 0), 20);
+        courses.updateCourse(id, "Internal shared", course.getCourseCategory().getCategoryId(), domainId, providerId, BigDecimal.ZERO, new BigDecimal("1.5"));
+        assertMoney("1.5", batches.getCourseBatchById(first.getBatchId()).getDuration());
+        assertMoney("1.5", batches.getCourseBatchById(second.getBatchId()).getDuration());
+        CourseApplication application = submit(first);
+        assertMoney("8.5", balances.getMyBalance().getRemainingDays());
+        identity.use(adminId, LoginMode.ADMIN);
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { courses.updateCourse(id, "Internal shared", course.getCourseCategory().getCategoryId(), domainId, providerId, BigDecimal.ZERO, new BigDecimal("2.5")); }
+        });
+        identity.use(staffId);
+        applications.cancelApplication(application.getApplicationId(), application.getVersion());
+        assertMoney("10", balances.getMyBalance().getRemainingDays());
+    }
+
+    // 内部一天半和两天半计算结束日并准确扣减，非内部任何半天增量都被拒绝。
+    // Internal 1.5/2.5-day courses calculate endpoints and allowance exactly; paid categories reject fractional spans.
+    @Test
+    void multiDayInternalFractionsAreSupportedAndOtherCategoriesRejectThem() {
+        Long internalId = internalCategory();
+        for (String duration : List.of("1.5", "2.5")) {
+            Course course = courses.createCourse("Internal " + duration, internalId, domainId, providerId, BigDecimal.ZERO, new BigDecimal(duration));
+            CourseBatch batch = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), 20);
+            assertMoney(duration, batches.getTrainingDays(batch.getBatchId()));
+            assertEquals(LocalDate.of(2030, 1, duration.equals("1.5") ? 8 : 9), calculator.endDate(batch));
+            assertThrows(IllegalArgumentException.class, new Executable() {
+                @Override public void execute() { courses.createCourse("Invalid external", categoryId, domainId, providerId, new BigDecimal("100"), new BigDecimal(duration)); }
+            });
+        }
+        Course course = courses.createCourse("Category change", internalId, domainId, providerId, BigDecimal.ZERO, new BigDecimal("1.5"));
+        courses.updateCourse(course.getCourseId(), "External", categoryId, domainId, providerId, new BigDecimal("100"), new BigDecimal("2"));
+        assertMoney("2", courses.getCourseById(course.getCourseId()).getDuration());
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { courses.createCourse("Quarter day", internalId, domainId, providerId, BigDecimal.ZERO, new BigDecimal("1.25")); }
+        });
+    }
+
+    // 半天只扣末日的一半，周末和中间假期仍然排除。
+    // Deduct half only from the final working date, still excluding weekends and intervening holidays.
+    @Test
+    void fractionalCalendarSpanExcludesWeekendsAndHolidays() {
+        Long internalId = internalCategory();
+        Course course = courses.createCourse("Weekend span", internalId, domainId, providerId, BigDecimal.ZERO, new BigDecimal("4.5"));
+        CourseBatch batch = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 4), LocalTime.of(9, 0), 20);
+        assertEquals(LocalDate.of(2030, 1, 8), calculator.endDate(batch));
+        assertMoney("2.5", batches.getTrainingDays(batch.getBatchId()));
+        holidays.createHoliday("Middle holiday", LocalDate.of(2030, 1, 7), 1);
+        assertMoney("1.5", batches.getTrainingDays(batch.getBatchId()));
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { courses.updateCourse(course.getCourseId(), "Weekend span", internalId, domainId, providerId, BigDecimal.ZERO, new BigDecimal("1.5")); }
+        });
+        assertMoney("4.5", courses.getCourseById(course.getCourseId()).getDuration());
     }
 
     // 建立隔离的内部培训分类，测试不修改真实数据库。
@@ -303,11 +362,11 @@ class ServiceIntegrationTests {
                 em.persist(category); return category.getCategoryId();
             }
         });
-        Course internalCourse = courses.createCourse("Internal", internalCategory, domainId, providerId);
-        CourseBatch internal = batches.createBatch(internalCourse.getCourseId(), LocalDate.of(2030, 1, 8), LocalTime.of(9, 0), new BigDecimal("0.5"), BigDecimal.ZERO, 20);
+        Course internalCourse = courses.createCourse("Internal", internalCategory, domainId, providerId, new BigDecimal("100"), new BigDecimal("0.5"));
+        CourseBatch internal = batches.createBatch(internalCourse.getCourseId(), LocalDate.of(2030, 1, 8), LocalTime.of(9, 0), 20);
         assertThrows(IllegalArgumentException.class, new Executable() {
             @Override public void execute() {
-                batches.createBatch(external.getCourse().getCourseId(), LocalDate.of(2030, 1, 9), LocalTime.of(9, 0), new BigDecimal("0.5"), BigDecimal.TEN, 20);
+                courses.createCourse("Invalid external half day", categoryId, domainId, providerId, new BigDecimal("100"), new BigDecimal("1.5"));
             }
         });
         submit(internal);
@@ -352,7 +411,7 @@ class ServiceIntegrationTests {
         batches.closeRegistration(closed.getBatchId());
         final Long courseId = first.getCourse().getCourseId();
         assertThrows(IllegalArgumentException.class, new Executable() {
-            @Override public void execute() { batches.createBatch(courseId, LocalDate.of(2030, 12, 31), LocalTime.of(9, 0), new BigDecimal("2"), BigDecimal.TEN, 20); }
+            @Override public void execute() { batches.createBatch(courseId, LocalDate.of(2030, 12, 31), LocalTime.of(9, 0), 20); }
         });
         submit(first);
         assertThrows(IllegalStateException.class, new Executable() {
@@ -664,8 +723,7 @@ class ServiceIntegrationTests {
     // 仅改变人数，保留原有时间及费用。
     // Change capacity alone while preserving the schedule and fee.
     private void setCapacity(CourseBatch batch, Integer capacity) {
-        batches.updateBatch(batch.getBatchId(), batch.getStartDate(), batch.getStartTime(),
-                batch.getDuration(), batch.getCourseFee(), capacity);
+        batches.updateBatch(batch.getBatchId(), batch.getStartDate(), batch.getStartTime(), capacity);
     }
 
     // 检查满员提示来自容量规则。
@@ -677,10 +735,55 @@ class ServiceIntegrationTests {
         assertTrue(failure.getMessage().contains("full"));
     }
 
+    // 跨批次评价稳定分页，排除待审批和旧的未评分记录，不跨课程泄露内容。
+    // Page reviews across batches, excluding pending/unrated records and isolating courses.
+    @Test
+    void namedCourseReviewsAreCompletedOnlyAndPageFourAtATime() {
+        Course course = courses.createCourse("Reviewed course", categoryId, domainId, providerId, BigDecimal.TEN, BigDecimal.ONE);
+        Course other = courses.createCourse("Other course", categoryId, domainId, providerId, BigDecimal.TEN, BigDecimal.ONE);
+        balances.initializeBalance(staffId);
+        java.util.List<Long> ids = new java.util.ArrayList<>();
+        for (int index = 0; index < 7; index++) {
+            time.use(LocalDate.of(2030, 1, 3)); identity.use(adminId, LoginMode.ADMIN);
+            CourseBatch batch = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 7 + index + (index >= 5 ? 2 : 0)), LocalTime.of(9, 0), 20);
+            identity.use(staffId);
+            CourseApplication app = applications.submitApplication(batch.getBatchId(), "Learning", null);
+            ids.add(app.getApplicationId());
+            if (index == 6) continue;
+            identity.use(adminId, LoginMode.STAFF);
+            app = applications.approveApplication(app.getApplicationId(), "Approved", app.getVersion());
+            identity.use(staffId); time.use(LocalDate.of(2030, 1, 20));
+            applications.completeApplication(app.getApplicationId(), "Feedback " + index, index % 5 + 1, app.getVersion());
+        }
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            @Override public Void doInTransaction(TransactionStatus status) {
+                em.createNativeQuery("update course_application set complete_at = '2030-01-20 10:00:00' where application_status = 'COMPLETED'").executeUpdate();
+                em.createNativeQuery("update course_application set satisfaction_rating = null where application_id = :id").setParameter("id", ids.get(5)).executeUpdate();
+                return null;
+            }
+        });
+        var first = courses.getCourseReviews(course.getCourseId(), 1);
+        var second = courses.getCourseReviews(course.getCourseId(), 2);
+        assertEquals(5, first.totalItems()); assertEquals(4, first.pageSize()); assertEquals(4, first.items().size());
+        assertEquals("Staff", first.items().get(0).employeeName());
+        assertEquals("Feedback 4", first.items().get(0).feedback()); assertEquals(5, first.items().get(0).rating());
+        assertEquals("Feedback 3", first.items().get(1).feedback());
+        assertEquals(1, second.items().size()); assertEquals("Feedback 0", second.items().get(0).feedback());
+        assertTrue(courses.getCourseReviews(course.getCourseId(), 3).items().isEmpty());
+        assertEquals(0, courses.getCourseReviews(other.getCourseId(), 1).totalItems());
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { courses.getCourseReviews(course.getCourseId(), 0); }
+        });
+        identity.use(adminId, LoginMode.ADMIN); courses.deactivateCourse(course.getCourseId()); identity.use(staffId);
+        assertThrows(SecurityException.class, new Executable() {
+            @Override public void execute() { courses.getCourseReviews(course.getCourseId(), 1); }
+        });
+    }
+
     private CourseBatch newBatch(String fee, LocalDate date, String duration) {
         identity.use(adminId, LoginMode.ADMIN);
-        Course course = courses.createCourse("Course " + date, categoryId, domainId, providerId);
-        return batches.createBatch(course.getCourseId(), date, LocalTime.of(9, 0), new BigDecimal(duration), new BigDecimal(fee), 20);
+        Course course = courses.createCourse("Course " + date, categoryId, domainId, providerId, new BigDecimal(fee), new BigDecimal(duration));
+        return batches.createBatch(course.getCourseId(), date, LocalTime.of(9, 0), 20);
     }
 
     private CourseApplication submit(CourseBatch batch) {
@@ -694,7 +797,7 @@ class ServiceIntegrationTests {
         identity.use(adminId, LoginMode.STAFF);
         application = applications.approveApplication(application.getApplicationId(), "Approved for development", application.getVersion());
         identity.use(staffId); time.use(LocalDate.of(2030, 1, 8));
-        return applications.completeApplication(application.getApplicationId(), "I learned useful skills", application.getVersion());
+        return applications.completeApplication(application.getApplicationId(), "I learned useful skills", 4, application.getVersion());
     }
 
     private List<AttachmentUpload> evidence() {

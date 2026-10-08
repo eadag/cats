@@ -53,16 +53,16 @@
 
     <section class="panel upcoming-list" aria-labelledby="upcoming-title">
       <header><h2 id="upcoming-title">Upcoming Team Training</h2><p>Approved · Next 30 days</p></header>
-      <table><colgroup><col class="employee-col"><col class="course-col"><col class="date-col"></colgroup>
-        <thead><tr><th appSortHeader [sorter]="upcomingSort" sortKey="employeeName" (sortChange)="upcomingPage.set(1)">Employee</th><th appSortHeader [sorter]="upcomingSort" sortKey="courseName" (sortChange)="upcomingPage.set(1)">Course</th><th appSortHeader [sorter]="upcomingSort" sortKey="startDate" (sortChange)="upcomingPage.set(1)">Start date</th></tr></thead>
+      <table><colgroup><col class="id-col"><col class="employee-col"><col class="course-col"><col class="date-col"></colgroup>
+        <thead><tr><th scope="col" class="course-id-column" appSortHeader [sorter]="upcomingSort" sortKey="courseId" (sortChange)="upcomingPage.set(1)">Course ID</th><th appSortHeader [sorter]="upcomingSort" sortKey="employeeName" (sortChange)="upcomingPage.set(1)">Employee</th><th appSortHeader [sorter]="upcomingSort" sortKey="courseName" (sortChange)="upcomingPage.set(1)">Course</th><th appSortHeader [sorter]="upcomingSort" sortKey="startDate" (sortChange)="upcomingPage.set(1)">Start date</th></tr></thead>
         <tbody>
-          @if (loading()) { <tr><td colspan="3" class="empty">Loading upcoming training…</td></tr> }
-          @else if (error()) { <tr><td colspan="3" class="empty">Team training could not be loaded.</td></tr> }
+          @if (loading()) { <tr><td colspan="4" class="empty">Loading upcoming training…</td></tr> }
+          @else if (error()) { <tr><td colspan="4" class="empty">Team training could not be loaded.</td></tr> }
           @else {
             @for (item of visibleUpcoming; track item.applicationId) {
-              <tr><td [title]="item.employeeName">{{ item.employeeName }}</td><td [title]="item.courseName">{{ item.courseName }}</td>
+              <tr><td class="business-number" [title]="item.courseCode">{{ item.courseCode }}</td><td [title]="item.employeeName">{{ item.employeeName }}</td><td [title]="item.courseName">{{ item.courseName }}</td>
                 <td [title]="item.startDate">{{ item.startDate | date:'dd MMM' }}</td></tr>
-            } @empty { <tr><td colspan="3" class="empty">No approved training starts in the next 30 days.</td></tr> }
+            } @empty { <tr><td colspan="4" class="empty">No approved training starts in the next 30 days.</td></tr> }
           }
         </tbody>
       </table>

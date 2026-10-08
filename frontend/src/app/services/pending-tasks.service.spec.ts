@@ -74,7 +74,7 @@ describe('Pending task counts', function () {
   it('refreshes after completion, reviews and payment but not rejected writes', function () {
     let notifications = 0;
     service.changes.subscribe(function () { notifications++; });
-    TestBed.inject(CourseApplicationService).completeApplication(1, 'Useful training', 3).subscribe();
+    TestBed.inject(CourseApplicationService).completeApplication(1, 'Useful training', 4, 3).subscribe();
     expect(notifications).toBe(0);
     http.expectOne('/api/course-applications/1/complete').flush({ applicationId: 1 });
     TestBed.inject(ApplicationApprovalService).review(2, 'approve', 'Approved', 0).subscribe();

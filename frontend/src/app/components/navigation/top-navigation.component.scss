@@ -53,9 +53,9 @@
   display: flex;
   flex-wrap: nowrap;
   overflow-x: auto;
-  padding: 8px 24px;
-  align-items: center;
-  gap: 6px;
+  padding: 0 28px;
+  align-items: stretch;
+  gap: clamp(2px, 1vw, 16px);
   min-width: 0;
 }
 
@@ -64,12 +64,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 12px;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
   color: #475569;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
   text-decoration: none;
   white-space: nowrap;
@@ -77,16 +80,15 @@
 }
 
 .navigation-link:hover {
-  background: #f1f5f9;
-  color: #1d4ed8;
+  background: #f5f8fc;
+  color: #1e3a5f;
 }
 
-// 高亮当前页面所属的菜单。
-// Highlight the navigation link for the current page.
+// 当前菜单沿用 Admin 的深蓝下划线，透明边框预留空间以避免切换时跳动。
+// Match Admin with a navy active underline; reserve border space to prevent layout shifts.
 .navigation-link.active {
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-weight: 700;
+  color: #172b45;
+  border-bottom-color: #2b5481;
 }
 
 // 将账号下拉框定位在头像下方。
@@ -223,7 +225,7 @@ button:disabled {
   }
 
   .main-navigation {
-    padding: 6px 12px;
+    padding: 0 12px;
   }
 
   .brand {
@@ -232,7 +234,7 @@ button:disabled {
   }
 
   .navigation-link {
-    padding: 10px;
+    padding: 0 10px;
   }
 
   .navigation-error {
@@ -315,3 +317,16 @@ button:disabled {
     transition: none;
   }
 }
+
+// 菜单单行滚动，累计奖励固定在该行右侧。
+// Keep menus on one scrollable row and pin the earned total to its right.
+.navigation-row { display: flex; align-items: center; min-width: 0; }
+.navigation-row > .main-navigation,
+.navigation-row > app-admin-navigation { flex: 1; min-width: 0; }
+.earned-lightning {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  flex: 0 0 auto; min-width: 64px; margin: 0 24px 0 12px; padding: 8px 12px;
+  border: 1px solid #fecdd3; border-radius: 12px; background: #fff5f5;
+  color: #be123c; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums;
+}
+@media (max-width: 768px) { .earned-lightning { margin-right: 12px; margin-left: 4px; padding: 8px; } }

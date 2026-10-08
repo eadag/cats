@@ -1,12 +1,16 @@
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
-import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
-import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
+import { CourseRatingComponent } from '../../../components/course-rating/course-rating.component';
+import { CourseLevelComponent } from '../../../components/course-level/course-level.component';
+import { courseCover, defaultCourseCover } from '../../../models/course-cover';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { PaginationComponent } from '../../../components/pagination/pagination.component';
-import { Component, DestroyRef, ElementRef, OnInit, ViewChild, signal } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, DestroyRef, OnInit, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe, TitleCasePipe, ViewportScroller } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { combineLatest, Subscription } from 'rxjs';
+import type { CourseReview } from '../../../models/course-review.model';
+import { ApplyCourseState } from './apply-course-state';
 import { CourseApplicationService } from '../../../services/course-application.service';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,12 +22,12 @@ import type { CourseCatalogue, CourseResponse, CourseFilterOption, CourseListRow
 @Component({
   selector: 'app-apply-course',
   standalone: true,
-  imports: [SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent, RouterLink],
+  imports: [CourseRatingComponent, CourseLevelComponent, RetryButtonComponent, CurrencyPipe, DatePipe, TitleCasePipe, FormsModule, PaginationComponent, RouterLink],
   templateUrl: './apply-course.component.html',
   styleUrl: './apply-course.component.scss'
 })
 export class ApplyCourseComponent implements OnInit {
-  readonly listSort = new ListSort();
+  readonly listSort = new ListSort('course.courseId');
 
   readonly catalogue = signal<CourseCatalogue>({ courses: [], batches: [], categories: [], domains: [], providers: [] });
   readonly isLoading = signal(false);
@@ -32,26 +36,120 @@ export class ApplyCourseComponent implements OnInit {
   readonly categoryId = signal('');
   readonly domainId = signal('');
   readonly page = signal(1);
-  readonly pageSize = LIST_PAGE_SIZE;
+  // 卡片每页九门课程；其他表格仍沿用原分页标准。
+  // Show nine courses per card page; other tables retain their existing pagination.
+  readonly pageSize = 9;
+  readonly cover = courseCover;
   readonly selected = signal<CourseListRow | null>(null);
   readonly details = signal<CourseListRow | null>(null);
   readonly submitting = signal(false);
   readonly submitError = signal('');
-  readonly successMessage = signal('');
-  readonly blockedBatches = signal<Set<number>>(new Set());
+  readonly successMessage;
+  readonly blockedBatches;
+  readonly submittedBatchId;
+  readonly view = signal<'catalogue' | 'details' | 'application'>('catalogue');
+  readonly unavailable = signal(false);
+  readonly reviews = signal<CourseReview[]>([]);
+  readonly reviewPage = signal(1);
+  readonly reviewTotal = signal(0);
+  readonly reviewsLoading = signal(false);
+  readonly reviewsError = signal('');
+  private reviewsCourseId: number | null = null;
+  private reviewsRequest?: Subscription;
   justification = '';
   dissemination = '';
-  @ViewChild('detailsDialog') private detailsDialog?: ElementRef<HTMLDialogElement>;
-  @ViewChild('applicationDialog') private applicationDialog?: ElementRef<HTMLDialogElement>;
 
   // 注入课程 API 服务和销毁通知，以取消离开页面后尚未完成的请求。
   // Inject catalogue access and destruction notification to cancel unfinished requests when leaving the page.
-  constructor(private readonly courses: CourseService, private readonly destroyRef: DestroyRef, private readonly applications: CourseApplicationService) {}
+  constructor(private readonly courses: CourseService, private readonly destroyRef: DestroyRef,
+    private readonly applications: CourseApplicationService, private readonly route: ActivatedRoute,
+    private readonly router: Router, state: ApplyCourseState, private readonly scroll: ViewportScroller) {
+    this.successMessage = state.successMessage;
+    this.blockedBatches = state.blockedBatches;
+    this.submittedBatchId = state.submittedBatchId;
+  }
 
   // 进入页面时查询真实课程目录。
   // Load the real course catalogue when the page opens.
   ngOnInit(): void {
+    const page = this;
+    combineLatest([this.route.paramMap, this.route.queryParamMap]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(function () {
+      page.restoreRoute();
+    });
+    this.scroll.scrollToPosition([0, 0]);
     this.loadCourses();
+  }
+
+  // 从网址恢复筛选、页码和批次，支持刷新及浏览器前进后退。
+  // Restore filters, pagination and the selected batch from the URL, including refresh and browser history.
+  private restoreRoute(): void {
+    const query = this.route.snapshot.queryParamMap;
+    this.search.set(query.get('search') ?? '');
+    this.categoryId.set(query.get('category') ?? '');
+    this.domainId.set(query.get('domain') ?? '');
+    const number = Number(query.get('page'));
+    this.page.set(Number.isSafeInteger(number) && number > 0 ? number : 1);
+    const sort = query.get('sort') ?? '';
+    this.listSort.key.set(['course.courseId', 'course.courseName', 'price', 'gems'].includes(sort) ? sort : 'course.courseId');
+    this.listSort.direction.set(query.get('direction') === 'descending' ? 'descending' : 'ascending');
+    const id = this.route.snapshot.paramMap.get('courseId');
+    this.view.set(!id ? 'catalogue' : this.route.snapshot.data['applicationForm'] ? 'application' : 'details');
+    this.resolveCourse();
+  }
+
+  // 只根据当前目录解析课程及其开放批次，不信任网址传入的跨课程批次编号。
+  // Resolve the course and its open batches from the catalogue, rejecting unrelated batch IDs in the URL.
+  private resolveCourse(): void {
+    if (this.view() === 'catalogue') return;
+    const id = Number(this.route.snapshot.paramMap.get('courseId'));
+    const course = this.catalogue().courses.find(function (item) { return item.courseId === id; });
+    this.unavailable.set(!course);
+    this.details.set(null);
+    this.selected.set(null);
+    if (!course) return;
+    const batches = this.batchesFor(course);
+    const requestedBatch = this.route.snapshot.queryParamMap.get('batch');
+    const batch = requestedBatch === null ? batches[0] : batches.find(function (item) { return item.batchId === Number(requestedBatch); });
+    const row = { key: 'course-' + course.courseId, course, batch: batch ?? null };
+    this.details.set(row);
+    if (this.view() === 'application' && !(this.successMessage() && this.submittedBatchId() === row.batch?.batchId)) this.selected.set(row);
+    if (this.view() === 'details' && this.reviewsCourseId !== course.courseId) {
+      this.reviewsCourseId = course.courseId;
+      this.loadReviews(1);
+    }
+  }
+
+  // 每次翻页取消旧请求，避免快速切换课程时展示上一门课的评价。
+  // Cancel earlier requests on paging so a course switch cannot display stale reviews.
+  loadReviews(number: number): void {
+    const row = this.details();
+    if (!row || this.view() !== 'details') return;
+    this.reviewsRequest?.unsubscribe();
+    this.reviewPage.set(number); this.reviews.set([]); this.reviewsError.set(''); this.reviewsLoading.set(true);
+    if (number === 1) this.reviewTotal.set(0);
+    const page = this;
+    this.reviewsRequest = this.courses.getReviews(row.course.courseId, number)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next(result): void {
+          page.reviews.set(result.items); page.reviewTotal.set(result.totalItems);
+          page.reviewPage.set(result.page); page.reviewsLoading.set(false);
+        },
+        error(): void { page.reviewsLoading.set(false); page.reviewsError.set('Unable to load course reviews. Please try again.'); }
+      });
+  }
+
+  // 详情仅决定能否进入申请页，具体批次选择与提交校验留在申请页。
+  // Details only gates entry to the form; batch selection and submission checks belong on the form page.
+  canOpenApplication(row: CourseListRow): boolean {
+    return row.course.active && !this.submitting() && this.batchesFor(row.course).length > 0;
+  }
+
+  // 跳转携带列表筛选和排序，返回时仍显示原来的课程页。
+  // Carry catalogue filters and sorting through navigation so Back restores the original course page.
+  private listQuery() {
+    return { search: this.search() || null, category: this.categoryId() || null, domain: this.domainId() || null,
+      page: this.page() > 1 ? this.page() : null, sort: this.listSort.key() || null,
+      direction: this.listSort.direction() === 'descending' ? 'descending' : null };
   }
 
   // 加载课程和关联名称；失败时显示重试入口，不将请求错误伪装为空列表。
@@ -66,7 +164,7 @@ export class ApplyCourseComponent implements OnInit {
       // Store real data for the table and filter options.
       next(data: CourseCatalogue): void {
         page.catalogue.set(data);
-        page.page.set(1);
+        page.resolveCourse();
         page.isLoading.set(false);
       },
       // 保留可重试的错误状态。
@@ -78,67 +176,49 @@ export class ApplyCourseComponent implements OnInit {
     });
   }
 
-  // 没有开放批次或本页已提交的批次不能再次打开申请表。
-  // Prevent opening unavailable batches or repeating submissions already attempted on this page.
+  // 开放且未满员的批次才能提交；已提交或结果不确定的批次不可重复提交。
+  // Submit only open batches with capacity; block repeat submissions after success or uncertain outcomes.
   canApply(row: CourseListRow): boolean {
     return !!row.batch && row.batch.batchStatus === 'OPEN' && row.course.active
+      && row.batch.enrolledCount < row.batch.batchSize
       && !this.submitting() && !this.blockedBatches().has(row.batch.batchId);
   }
 
-  // 查看被点击批次的详情，不创建申请或扣减额度。
-  // View the clicked batch without creating an application or reserving allowance.
-  openDetails(row: CourseListRow): void {
-    this.details.set(row);
-    this.detailsDialog?.nativeElement.showModal();
+  // 先保存列表网址，再进入独立详情页；浏览器 Back 同样保留筛选和页码。
+  // Save the catalogue URL before opening the detail page so browser Back also preserves filters and pagination.
+  async openDetails(row: CourseListRow): Promise<void> {
+    const queryParams = this.listQuery();
+    await this.router.navigate(['/staff/apply-course'], { queryParams, replaceUrl: true });
+    await this.router.navigate(['/staff/apply-course', row.course.courseId], { queryParams });
   }
 
-  // 关闭详情并清空选择，原生弹窗会将焦点还给课程名称按钮。
-  // Close the details and clear selection; the native dialog restores focus to the course button.
-  closeDetails(): void {
-    this.detailsDialog?.nativeElement.close();
-    this.details.set(null);
+  // 详情返回课程列表，申请表返回课程详情并在网址保留批次；提交过程中避免误离开。
+  // Return to the catalogue or course details while retaining the batch in the URL; block Back during submission.
+  back(): void {
+    if (this.submitting()) return;
+    const row = this.details();
+    if (this.view() === 'application' && row) {
+      void this.router.navigate(['/staff/apply-course', row.course.courseId],
+        { queryParams: { ...this.listQuery(), batch: row.batch?.batchId ?? null } });
+    } else {
+      void this.router.navigate(['/staff/apply-course'], { queryParams: this.listQuery() });
+    }
   }
 
-  // Escape 与关闭按钮保持一致，避免留下过期的详情状态。
-  // Keep Escape consistent with Close to avoid leaving stale detail state.
-  onDetailsCancel(event: Event): void {
-    event.preventDefault();
-    this.closeDetails();
-  }
-
-  // 复用现有申请限制，先关闭详情再打开同一批次的申请表。
-  // Reuse application restrictions and close details before opening the same batch's form.
+  // Apply 仅打开独立申请表，查看课程和填写表单不会扣减额度。
+  // Apply opens a dedicated form page; viewing a course or filling the form never reserves allowance.
   applyFromDetails(): void {
     const row = this.details();
-    if (!row || !this.canApply(row)) return;
-    this.closeDetails();
-    this.openApplication(row);
+    if (row) this.openApplication(row);
   }
 
-  // 点击列表按钮只打开表单，此时不写入数据或扣减额度。
-  // Open the form without writing data or reserving allowance when the list button is clicked.
+  // 申请页面的网址携带已选批次，刷新后仍能恢复相同课程与批次。
+  // Include the chosen batch in the application URL so refresh restores the same course and batch.
   openApplication(row: CourseListRow): void {
-    if (!this.canApply(row)) return;
-    this.selected.set(row);
-    this.justification = '';
-    this.dissemination = '';
-    this.submitError.set('');
-    this.applicationDialog?.nativeElement.showModal();
-  }
-
-  // 提交期间禁止关闭窗口，其他时候允许放弃尚未提交的内容。
-  // Prevent closing during submission; otherwise allow discarding the unsent form.
-  closeApplication(): void {
-    if (this.submitting()) return;
-    this.applicationDialog?.nativeElement.close();
-    this.selected.set(null);
-  }
-
-  // Escape 与取消按钮采用相同规则，保持弹窗与选中记录同步。
-  // Apply the same rules to Escape and Cancel, keeping dialog and selection state synchronized.
-  onDialogCancel(event: Event): void {
-    event.preventDefault();
-    this.closeApplication();
+    if (!this.canOpenApplication(row)) return;
+    this.successMessage.set('');
+    void this.router.navigate(['/staff/apply-course', row.course.courseId, 'apply'],
+      { queryParams: { ...this.listQuery(), batch: row.batch?.batchId ?? null } });
   }
 
   // 校验文本后仅发送一次申请；费用和天数由后端重新核对并预占。
@@ -159,18 +239,19 @@ export class ApplyCourseComponent implements OnInit {
     const page = this;
     this.applications.submitApplication(batchId, justification, dissemination || null)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        // 仅在服务端确认成功后关闭窗口，提示用户前往申请列表查看审批状态。
-        // Close only after server confirmation and direct the user to the application list for review status.
+        // 仅在服务端确认成功后显示确认信息，保留返回详情和查看申请的入口。
+        // Show confirmation only after server success, retaining Back and My Applications navigation.
         next(result): void {
           page.blockedBatches.set(new Set([...page.blockedBatches(), batchId]));
+          page.submittedBatchId.set(batchId);
           page.submitting.set(false);
-          page.closeApplication();
+          page.selected.set(null);
           page.justification = '';
           page.dissemination = '';
           // 提交成功后重新读取人数，不在前端猜测并发报名数。
           // Refresh occupancy after success instead of guessing concurrent submissions locally.
+          page.successMessage.set('Application ' + result.applicationNumber + ' submitted successfully. Your training allowance has been reserved.');
           page.loadCourses();
-          page.successMessage.set('Application #' + result.applicationId + ' submitted successfully. Your training allowance has been reserved.');
         },
         // 保留输入；网络或服务端错误可能已保存申请，因此不盲目重试该批次。
         // Preserve input; network or server failures may occur after saving, so never blindly retry that batch.
@@ -195,7 +276,7 @@ export class ApplyCourseComponent implements OnInit {
     const result: CourseResponse[] = [];
     const keyword = this.search().trim().toLowerCase();
     for (const course of this.catalogue().courses) {
-      if (!course.courseName.toLowerCase().includes(keyword)) continue;
+      if (!(course.courseCode + " " + course.courseName).toLowerCase().includes(keyword)) continue;
       if (this.categoryId() && String(course.categoryId) !== this.categoryId()) continue;
       if (this.domainId() && String(course.domainId) !== this.domainId()) continue;
       result.push(course);
@@ -203,29 +284,59 @@ export class ApplyCourseComponent implements OnInit {
     return result;
   }
 
-  // 按开放批次展开课程，避免把某一期的日期或费用错误地用于其他期。
-  // Expand courses by open batch so dates and fees are never incorrectly shared across offerings.
+  // 每门课程只生成一张卡片，详情再选择批次。
+  // Produce one card per course and defer batch selection to its details.
   get courseRows(): CourseListRow[] {
     const result: CourseListRow[] = [];
     for (const course of this.filteredCourses) {
-      let hasBatch = false;
-      for (const batch of this.catalogue().batches) {
-        if (batch.courseId === course.courseId) {
-          result.push({ key: 'batch-' + batch.batchId, course, batch });
-          hasBatch = true;
-        }
-      }
-      if (!hasBatch) result.push({ key: 'course-' + course.courseId, course, batch: null });
+      result.push({ key: 'course-' + course.courseId, course, batch: this.batchesFor(course)[0] ?? null });
     }
     return result;
   }
 
-  // 对批次记录分页，筛选变短时将页码限制到最后一页。
-  // Paginate batch rows and clamp the page when filtering shortens the list.
+  // 只展示开放批次；满员批次可查看，但不能申请。
+  // Show open batches, retaining full batches for inspection but not application.
+  batchesFor(course: CourseResponse) {
+    return this.catalogue().batches.filter(function (batch) { return batch.courseId === course.courseId && batch.batchStatus === 'OPEN'; })
+      .sort(function (a, b) { return a.startDate.localeCompare(b.startDate) || a.startTime.localeCompare(b.startTime); });
+  }
+
+  // 在申请页切换批次并保留已填文本，同时更新日期、天数及人数。
+  // Switch batches on the form without clearing text, updating dates, days and occupancy.
+  selectBatch(id: string): void {
+    const row = this.details();
+    if (!row || this.view() !== 'application' || this.submitting()) return;
+    this.submitError.set('');
+    const batch = this.batchesFor(row.course).find(function (item) { return item.batchId === Number(id); });
+    if (!batch) return;
+    void this.router.navigate([], { relativeTo: this.route,
+      queryParams: { ...this.listQuery(), batch: batch.batchId }, replaceUrl: true });
+  }
+
+  // 价格属于课程，与开放批次数量无关，不再计算起价。
+  // Price belongs to the course regardless of open batches; never calculate a starting price.
+  price(course: CourseResponse): { amount: number } {
+    return { amount: course.courseFee };
+  }
+
+  // 自定义图片加载失败时只切换一次本地默认图。
+  // Fall back once to a local topic cover when a custom image fails.
+  imageFailed(event: Event, course: CourseResponse): void {
+    const image = event.target as HTMLImageElement;
+    const fallback = defaultCourseCover(course);
+    if (image.getAttribute('src') !== fallback) image.src = fallback;
+  }
+
+  // 缺失简介明确提示管理员尚未补充，不虚构课程大纲。
+  // Clearly disclose missing descriptions instead of inventing a syllabus.
+  description(course: CourseResponse): string { return course.description || 'Course introduction will be available soon. Explore the details to view available batches.'; }
+
+  // 筛选和排序始终先于分页，避免同一课程跨页重复。
+  // Filter and sort before pagination so a course never repeats across pages.
   get currentPage(): number { return Math.min(this.page(), Math.max(1, Math.ceil(this.courseRows.length / this.pageSize))); }
 
-  // 仅显示当前页五条记录，不使用列表滚动条。
-  // Display only the current five rows without a list scrollbar.
+  // 当前页最多九张卡片，不使用卡片区域内部滚动条。
+  // Render up to nine cards without an internal scrolling region.
   get visibleRows(): CourseListRow[] {
     const start = (this.currentPage - 1) * this.pageSize;
     return this.listSort.apply(this.courseRows, this.sortValue.bind(this)).slice(start, start + this.pageSize);
@@ -298,6 +409,8 @@ export class ApplyCourseComponent implements OnInit {
   // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
   // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
   sortValue(row: CourseListRow, key: string): SortValue {
+    if (key === 'price') return this.price(row.course).amount;
+    if (key === 'gems') return row.course.gemCount;
     if (key === 'domain') return this.domainName(row.course.domainId);
     if (key === 'category') return this.categoryName(row.course.categoryId);
     if (key === 'capacity') return row.batch ? [row.batch.enrolledCount, row.batch.batchSize] : null;

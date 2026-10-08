@@ -1,11 +1,11 @@
 <section class="profile-page" aria-labelledby="profile-title">
-  <header><h1 id="profile-title">My Profile</h1><p>Your personal details, training balance and account settings.</p></header>
+  <header><h1 id="profile-title">My Profile</h1><p>Your personal details, default training entitlement and account settings.</p></header>
   @if (loading()) { <p class="notice" role="status">Loading your profile…</p> }
   @if (loadError()) { <div class="notice error" role="alert">{{ loadError() }} <app-retry-button (retry)="load()" /></div> }
   @if (profile(); as person) {
       <section class="profile-card personal-details" aria-labelledby="personal-details-title">
         <h2 id="personal-details-title">Personal Details</h2>
-        <dl class="detail-grid">
+        <dl class="detail-grid"><div><dt>Employee ID</dt><dd>{{ person.employeeNumber }}</dd></div>
           <div><dt>Full Name</dt><dd>{{ person.fullName }}</dd></div>
           <div><dt>Email</dt><dd>{{ person.email || 'Not provided' }}</dd></div>
           <div><dt>Job Title</dt><dd>{{ person.jobTitle || 'Not provided' }}</dd></div>
@@ -14,15 +14,11 @@
         </dl>
       </section>
     <section class="balance-section" aria-labelledby="balance-title">
-      <h2 id="balance-title">Training Balance</h2>
-      @if (!person.allowance) {
-        <p class="notice">Your training balance has not been allocated yet. Please contact your administrator.</p>
-      } @else if (person.allowance.designationName !== person.designationName) {
-        <p class="help">Your allocated balance is based on {{ person.allowance.designationName }} entitlement.</p>
-      }
+      <h2 id="balance-title">Default Training Entitlement</h2>
+      <p class="help">Annual entitlement for your {{ person.designationName }} designation.</p>
       <div class="balance-grid">
-        <app-allowance-card [money]="true" [remaining]="person.allowance?.remainingBudget" [total]="person.allowance?.totalBudget" />
-        <app-allowance-card [remaining]="person.allowance?.remainingDays" [total]="person.allowance?.totalDays" />
+        <app-allowance-card [money]="true" [entitlement]="true" [total]="person.annualBudget" />
+        <app-allowance-card [entitlement]="true" [total]="person.annualTrainingDays" />
       </div>
     </section>
   }

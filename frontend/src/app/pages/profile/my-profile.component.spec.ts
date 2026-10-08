@@ -7,7 +7,7 @@ import { ProfileService } from '../../services/profile.service';
 import type { MyProfile, ChangePasswordRequest } from '../../models/profile.model';
 
 class ProfileStub {
-  profile: MyProfile = {
+  profile: MyProfile = { employeeId: 1, employeeNumber: 'EMP-' + String(1).padStart(6, '0'),
     username: 'testuser', fullName: 'Test Employee', email: 'test@example.com', jobTitle: 'Developer',
     designationName: 'Professional', reportingManagerName: 'Test Manager', annualBudget: 2000, annualTrainingDays: 10,
     allowance: { remainingBudget: 800, remainingDays: 6.5, totalBudget: 2000, totalDays: 10, designationName: 'Professional' }
@@ -36,29 +36,33 @@ describe('My Profile', function () {
     expect(element.querySelectorAll('input[type=password]').length).toBe(3);
     expect(element.textContent).toContain('Current password'); expect(element.textContent).toContain('Confirm new password');
   });
-  // 展示真实资料和两张环形卡，不将资料变成可编辑表单。
-  // Render details and two rings without making profile fields editable.
-  it('shows personal details and balance rings with remaining and used amounts', async function () {
+  // 展示职位默认额度，不把余额或旧职位的额度当成默认值。
+  // Show current designation entitlement rather than balances or an old designation allocation.
+  it('shows personal details and current designation entitlement instead of remaining balances', async function () {
+    service.profile.allowance!.totalBudget = 1500;
+    service.profile.allowance!.totalDays = 8;
     const fixture = TestBed.createComponent(MyProfileComponent); fixture.detectChanges(); await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
-    for (const text of ['Test Employee', 'test@example.com', 'Developer', 'Professional', 'Test Manager', '2,000', '6.5']) {
+    for (const text of ['Test Employee', 'test@example.com', 'Developer', 'Professional', 'Test Manager', '2,000']) {
       expect(element.textContent?.replaceAll(' ', '').replaceAll('\u00a0', '')).toContain(text.replaceAll(' ', ''));
     }
     expect(element.querySelectorAll('.ring').length).toBe(2);
     const cards = element.querySelectorAll('app-allowance-card');
-    expect(cards[0].textContent).toContain('1,200');
-    expect(cards[1].textContent).toContain('3.5');
+    expect(cards[0].querySelector('.ring strong')?.textContent).toContain('2,000');
+    expect(cards[1].querySelector('.ring strong')?.textContent).toBe('10');
+    expect(element.textContent).not.toContain('Remaining');
+    expect(element.textContent).not.toContain('Used / reserved');
     expect(element.querySelector('input')).toBeNull();
   });
-  // 未分配与零余额不同，不能把未分配资料画成已经全部用完。
-  // Unallocated balance differs from zero; do not present it as fully consumed allowance.
-  it('explains an unassigned manager and unallocated balance', async function () {
+  // 即使尚未初始化余额，仍可以展示职位的默认额度。
+  // Designation entitlement remains visible before an employee balance is allocated.
+  it('shows entitlement even without an assigned manager or allocated balance', async function () {
     service.profile = { ...service.profile, reportingManagerName: null, allowance: null };
     const fixture = TestBed.createComponent(MyProfileComponent); fixture.detectChanges(); await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
     expect(element.textContent).toContain('Not assigned');
-    expect(element.textContent).toContain('has not been allocated');
-    expect(element.querySelector('.ring strong')?.textContent).toBe('—');
+    expect(element.textContent).toContain('Default Training Entitlement');
+    expect(element.querySelector('.ring strong')?.textContent).toContain('2,000');
   });
   it('rejects missing, mismatching, unchanged and oversized passwords before sending', function () {
     const page = TestBed.createComponent(MyProfileComponent).componentInstance; page.startEditing(); page.save();

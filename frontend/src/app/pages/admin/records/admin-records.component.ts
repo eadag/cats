@@ -17,6 +17,8 @@ import { adminError, displayName, endDate, csvCell, downloadFile } from '../shar
 
 export interface AdminRecordRow {
   key: number;
+  courseId: number;
+  courseCode: string;
   application: AdminApplication;
   claim: CourseFeeClaim | null;
   employeeName: string;
@@ -39,8 +41,8 @@ export interface AdminRecordRow {
   styleUrl: '../shared/admin-page.scss',
 })
 export class AdminRecordsComponent implements OnInit {
-  readonly listSort = new ListSort();
-  readonly documentSort = new ListSort();
+  readonly listSort = new ListSort('submittedAt', 'descending');
+  readonly documentSort = new ListSort('uploadedAt');
 
   readonly claimsMode: boolean;
   readonly display = displayName;
@@ -144,6 +146,8 @@ export class AdminRecordsComponent implements OnInit {
     });
     return {
       key: claim?.claimId ?? app.applicationId,
+      courseId: course.courseId,
+      courseCode: course.courseCode,
       application: app,
       claim,
       employeeName: employee.fullName,
@@ -185,7 +189,7 @@ export class AdminRecordsComponent implements OnInit {
     for (const row of this.rows()) {
       if (this.claimsMode && this.claimTab && row.status !== this.claimTab) continue;
       if (this.status && row.status !== this.status) continue;
-      if (query && !(row.employeeName + ' ' + row.courseName).toLowerCase().includes(query))
+      if (query && !(row.courseCode + ' ' + row.application.applicationNumber + ' ' + (row.claim?.claimNumber ?? '') + ' ' + row.employeeName + ' ' + row.courseName).toLowerCase().includes(query))
         continue;
       if (this.employeeId && String(row.application.employeeId) !== this.employeeId) continue;
       if (this.category && row.category !== this.category) continue;
@@ -306,7 +310,8 @@ export class AdminRecordsComponent implements OnInit {
   export(): void {
     const lines = [
       [
-        'ID',
+        'Course ID',
+        this.claimsMode ? 'Claim ID' : 'Application ID',
         'Employee',
         'Course',
         'From',
@@ -322,7 +327,8 @@ export class AdminRecordsComponent implements OnInit {
     for (const row of this.filtered)
       lines.push(
         [
-          row.key,
+          row.courseCode,
+          row.claim?.claimNumber ?? row.application.applicationNumber,
           row.employeeName,
           row.courseName,
           row.start,
@@ -344,6 +350,7 @@ export class AdminRecordsComponent implements OnInit {
   // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
   // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
   sortValue(row: AdminRecordRow, key: string): SortValue {
+    if (key === 'submittedAt') return row.claim?.submittedAt ?? row.application.submittedAt;
     if (key === 'capacity') return [row.enrolledCount, row.batchSize];
     if (key === 'status') return this.display(row.status);
     return valueAt(row, key);

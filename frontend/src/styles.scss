@@ -19,3 +19,9 @@ table button.course-details-link {
 table button.course-details-link:hover { color: #163d69; }
 table button.course-details-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 table button.course-details-link:disabled { opacity: .5; cursor: default; }
+
+// 编号保持单行及等宽数字，便于快速核对记录。
+// Keep business numbers on one line with tabular digits for quick record matching.
+.business-number { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 12px; }
+.record-number { display: block; color: #64748b; font-size: 11px; margin-top: 4px; }
+th.course-id-column, th.employee-id-column { width: 110px; }

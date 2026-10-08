@@ -19,8 +19,8 @@ import type { HomeHoliday, CalendarDay, CalendarEvent } from '../../../models/st
   templateUrl: './manager-home.component.html', styleUrl: './manager-home.component.scss'
 })
 export class ManagerHomeComponent {
-  readonly upcomingSort = new ListSort();
-  readonly daySort = new ListSort();
+  readonly upcomingSort = new ListSort('startDate');
+  readonly daySort = new ListSort('name');
 
   readonly pageSize = LIST_PAGE_SIZE;
   private readonly service = inject(ManagerDashboardService);
@@ -165,9 +165,9 @@ export class ManagerHomeComponent {
             if (['APPLIED', 'UPDATED', 'APPROVED'].includes(item.status) && key >= item.startDate && key <= item.endDate) {
               const label = this.statusLabel(item.status);
               events.push({ key: 'application-' + item.applicationId, name: item.employeeName + ' · ' + item.courseName,
-                label, kind: label.toLowerCase(), detail: item.employeeName + ' · ' + item.courseName + ' · ' + label
+                label, kind: label.toLowerCase(), detail: item.courseCode + ' · ' + item.applicationNumber + ' · ' + item.employeeName + ' · ' + item.courseName + ' · ' + label
                 + ' · ' + item.startDate + ' to ' + item.endDate + ' · Starts ' + item.startTime.slice(0, 5)
-                + (item.duration === 0.5 ? ' · Half day' : '') });
+                + (item.duration % 1 !== 0 && key === item.endDate ? ' · Half day' : '') });
             }
           }
         }

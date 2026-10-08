@@ -8,6 +8,10 @@ import sg.edu.nus.iss.cats.entity.CourseApplication;
 import sg.edu.nus.iss.cats.enums.ApplicationStatus;
 
 public interface CourseApplicationService {
+    // 当前登录员工在各入口读取相同的个人累计奖励。
+    // Read the same personal cumulative reward in every entrance for the signed-in employee.
+    long getMyEarnedLightning();
+
     // 管理入口查看全公司申请，不赋予审批或代申请权限。
     // List organisation-wide applications in the Admin entrance without granting review or submission rights.
     List<CourseApplication> getAllApplications();
@@ -62,5 +66,5 @@ public interface CourseApplicationService {
     CourseApplication cancelApplication(Long applicationId, Integer expectedVersion);
     // 课程最后一天结束后，申请人填写培训心得并完成已批准的申请；校验 expectedVersion，不返还已使用额度。
     // After the final course date, let the owner complete an approved application with feedback; check expectedVersion and retain the consumed allowance.
-    CourseApplication completeApplication(Long applicationId, String experience, Integer expectedVersion);
+    CourseApplication completeApplication(Long applicationId, String experience, Integer satisfactionRating, Integer expectedVersion);
 }

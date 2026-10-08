@@ -29,6 +29,7 @@ import sg.edu.nus.iss.cats.repository.TrainingProviderRepository;
 @Transactional(readOnly = true)
 public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseService {
 
+    private final sg.edu.nus.iss.cats.service.calculation.TrainingDayCalculator calculator;
     private final CourseBatchRepository batches;
     private final ServiceAccess access;
     private final CourseApplicationRepository applications;
@@ -44,8 +45,10 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
         CourseCategoryRepository courseCategoryRepository,
         CourseDomainRepository courseDomainRepository,
         TrainingProviderRepository trainingProviderRepository,
-        CourseApplicationRepository applications, ServiceAccess access, CourseBatchRepository batches
+        CourseApplicationRepository applications, ServiceAccess access, CourseBatchRepository batches,
+        sg.edu.nus.iss.cats.service.calculation.TrainingDayCalculator calculator
     ) {
+        this.calculator = calculator;
         this.batches = batches;
         this.access = access;
         this.applications = applications;
@@ -53,6 +56,56 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
         this.courseCategoryRepository = courseCategoryRepository;
         this.courseDomainRepository = courseDomainRepository;
         this.trainingProviderRepository = trainingProviderRepository;
+    }
+
+    // 复用现有权限和关联校验，卡片校验失败时回滚整个创建事务。
+    // Reuse permission and reference checks, rolling back creation if card validation fails.
+    @Override
+    @Transactional
+    public Course createCourse(String name, Long categoryId, Long domainId, Long providerId,
+            String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, BigDecimal days, BigDecimal courseFee, java.math.BigDecimal duration) {
+        Course course = createCourse(name, categoryId, domainId, providerId, courseFee, duration);
+        course.updatePresentation(description, difficulty, days);
+        return course;
+    }
+
+    // 卡片字段与现有课程字段同时保存，继续沿用历史和类别保护。
+    // Save card and existing course fields together while preserving history and category protections.
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Course updateCourse(Long id, String name, Long categoryId, Long domainId, Long providerId,
+            String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, BigDecimal days, BigDecimal courseFee, java.math.BigDecimal duration) {
+        Course course = updateCourse(id, name, categoryId, domainId, providerId, courseFee, duration);
+        course.updatePresentation(description, difficulty, days);
+        return course;
+    }
+
+    // 沿用课程可见性检查，只返回实名反馈，不泄露员工账号或申请理由。
+    // Reuse course visibility checks and return named feedback without account or justification data.
+    @Override
+    public sg.edu.nus.iss.cats.service.model.CourseReviewPage getCourseReviews(Long courseId, int page) {
+        access.current();
+        if (page < 1 || page > 1000000) throw new IllegalArgumentException("Review page must be between 1 and 1000000");
+        getCourseById(courseId);
+        var records = applications.findCourseReviews(courseId, org.springframework.data.domain.PageRequest.of(page - 1, 4));
+        List<sg.edu.nus.iss.cats.service.model.CourseReview> items = new java.util.ArrayList<>();
+        for (var record : records.getContent()) {
+            items.add(new sg.edu.nus.iss.cats.service.model.CourseReview(record.getEmployeeName(), record.getRating(), record.getFeedback(), record.getCompletedAt()));
+        }
+        return new sg.edu.nus.iss.cats.service.model.CourseReviewPage(items, records.getTotalElements(), page, 4);
+    }
+
+    // 汇总后再四舍五入，不平均各批次的平均分，避免不同人数产生偏差。
+    // Round after aggregating individual scores, not batch averages with different review counts.
+    @Override
+    public List<sg.edu.nus.iss.cats.service.model.CourseRating> getCourseRatings() {
+        access.current();
+        List<sg.edu.nus.iss.cats.service.model.CourseRating> result = new java.util.ArrayList<>();
+        for (CourseApplicationRepository.RatingSummary rating : applications.summarizeRatings()) {
+            BigDecimal average = BigDecimal.valueOf(rating.getAverageRating()).setScale(1, java.math.RoundingMode.HALF_UP);
+            result.add(new sg.edu.nus.iss.cats.service.model.CourseRating(rating.getCourseId(), average, rating.getRatingCount()));
+        }
+        return result;
     }
 
     // 登录后查询所有已启用的课程，供课程列表展示。
@@ -124,7 +177,7 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
     // Let an admin create a course with an existing category, domain and provider; the domain and provider must be active.
     @Override
     @Transactional
-    public Course createCourse(String courseName, Long categoryId, Long domainId, Long providerId) {
+    public Course createCourse(String courseName, Long categoryId, Long domainId, Long providerId, BigDecimal courseFee, java.math.BigDecimal duration) {
         access.admin();
         CourseCategory category = findCategory(categoryId);
         CourseDomain domain = findDomain(domainId);
@@ -133,7 +186,7 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
         requireActiveDomain(domain);
         requireActiveProvider(provider);
 
-        Course course = new Course(courseName, category, domain, provider);
+        Course course = new Course(courseName, category, domain, provider, checkedCourseFee(category, courseFee), duration);
         return courseRepository.save(course);
         // 课程已创建并交给 Repository 保存。
         // Course successfully created and saved
@@ -143,8 +196,8 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
     // 管理员更新课程资料及关联；新换入的领域、机构须启用，有申请历史的课程不能改变类别。
     // Let an admin update course details and associations; newly selected domains and providers must be active, and application history prevents category changes.
     @Override
-    @Transactional(isolation = Isolation.SERIALIZABLE)
-    public Course updateCourse(Long courseId, String courseName, Long categoryId, Long domainId, Long providerId) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Course updateCourse(Long courseId, String courseName, Long categoryId, Long domainId, Long providerId, BigDecimal courseFee, java.math.BigDecimal duration) {
         access.admin();
         requirePositiveId(courseId, "Course ID");
         Course course = ServiceChecks.found(courseRepository.findForUpdate(courseId), "Course");
@@ -161,28 +214,44 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
             requireActiveProvider(provider);
         }
 
-        // 先锁定批次再检查申请历史，避免报名与费用归零并发时改写预占依据。
-        // Lock batches before checking history so concurrent applications cannot have their reserved fees rewritten.
-        if (!categoryId.equals(course.getCourseCategory().getCategoryId())) {
+        BigDecimal fee = checkedCourseFee(category, courseFee);
+        boolean categoryChanged = !categoryId.equals(course.getCourseCategory().getCategoryId());
+        Course.validateDuration(category, duration);
+        boolean durationChanged = duration.compareTo(course.getDuration()) != 0;
+        boolean priceChanged = fee.compareTo(course.getCourseFee()) != 0;
+        // 与报名共用批次锁，并在等待后检查最新历史，防止改价和预占发生竞争。
+        // Share batch locks with submission and recheck committed history after waiting to prevent price/reservation races.
+        if (categoryChanged || priceChanged || durationChanged) {
             List<CourseBatch> courseBatches = batches.findAllForCourseForUpdate(courseId);
             if (applications.existsByCourseBatch_Course_CourseId(courseId))
-                throw new IllegalStateException("A course with application history cannot change category");
-            for (CourseBatch batch : courseBatches) {
-                if (category.getCategoryName() == CourseCategoryName.INTERNAL) {
-                    batch.setCourseFee(BigDecimal.ZERO);
-                } else if (batch.getDuration().compareTo(new BigDecimal("0.5")) == 0) {
-                    throw new IllegalStateException("Half-day batches are only allowed for internal training; update their duration before changing category");
+                throw new IllegalStateException("A course with application history cannot change its category, fee or duration");
+            // 统一时长会影响全部批次；重新检查包括已关闭批次的起止日，不改动任何余额。
+            // Shared duration affects every batch; recheck endpoints, including closed batches, without changing balances.
+            if (durationChanged) {
+                for (CourseBatch batch : courseBatches) {
+                    java.time.LocalDate end = calculator.endDate(batch.getStartDate(), duration);
+                    if (end.getYear() != batch.getStartDate().getYear()
+                            || !calculator.isWorkingDay(batch.getStartDate()) || !calculator.isWorkingDay(end))
+                        throw new IllegalArgumentException("The new duration gives a batch invalid working dates or crosses a year");
                 }
             }
-            // 改回收费类别时不猜测原费用；管理员之后编辑各批次，正费用校验仍保护开放和申请操作。
-            // Never invent a previous fee when switching back; Admin edits each batch and positive-fee validation still guards opening and applying.
         }
+        course.setCourseFee(fee);
         course.setCourseName(courseName);
-        course.setCourseCategory(category);
+        course.updateTrainingDefinition(category, duration);
         course.setCourseDomain(domain);
         course.setTrainingProvider(provider);
 
         return courseRepository.save(course);
+    }
+
+    // 内部培训固定免费；其他课程必须在课程表单中设置正金额。
+    // Internal training is always free; other courses require a positive price on the course form.
+    private BigDecimal checkedCourseFee(CourseCategory category, BigDecimal fee) {
+        ServiceChecks.nonNegative(fee, "Course fee");
+        if (category.getCategoryName() == CourseCategoryName.INTERNAL) return BigDecimal.ZERO;
+        if (fee.signum() <= 0) throw new IllegalArgumentException("External courses and professional certifications require a positive fee");
+        return fee;
     }
 
     // 管理员启用课程；先确认对应领域和培训机构均已启用。
@@ -226,7 +295,7 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
     // 管理员按固定枚举补齐分类；串行化事务和唯一约束防止重复创建，冲突时整笔回滚。
     // Initialize fixed categories as Admin; serializable isolation and unique constraints prevent duplicates and roll back conflicts.
     @Override
-    @Transactional(isolation = Isolation.SERIALIZABLE)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<CourseCategory> initializeCourseCategories() {
         access.admin();
         for (sg.edu.nus.iss.cats.enums.CourseCategoryName name : sg.edu.nus.iss.cats.enums.CourseCategoryName.values()) {

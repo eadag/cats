@@ -20,7 +20,7 @@ import type { StaffDashboard, HomeHoliday, CalendarDay, CalendarEvent } from '..
   templateUrl: './staff-home.component.html', styleUrl: './staff-home.component.scss'
 })
 export class StaffHomeComponent {
-  readonly claimSort = new ListSort();
+  readonly claimSort = new ListSort('claimId', 'descending');
 
   readonly pageSize = LIST_PAGE_SIZE;
   private readonly service = inject(StaffDashboardService);
@@ -162,7 +162,7 @@ export class StaffHomeComponent {
           if (application.status !== 'DELETED' && key >= application.startDate && key <= this.endDate(application.startDate, application.duration)) {
             const label = this.statusLabel(application.status);
             events.push({ key: 'application-' + application.applicationId, name: application.courseName, kind: this.kind(application.status), label,
-              detail: application.courseName + ' · ' + label + ' · ' + application.startDate + ' to ' + this.endDate(application.startDate, application.duration) + ' · Starts ' + application.startTime.slice(0, 5) + (application.duration === 0.5 ? ' · Half day' : '') });
+              detail: application.courseCode + ' · ' + application.applicationNumber + ' · ' + application.courseName + ' · ' + label + ' · ' + application.startDate + ' to ' + this.endDate(application.startDate, application.duration) + ' · Starts ' + application.startTime.slice(0, 5) + (application.duration % 1 !== 0 && key === this.endDate(application.startDate, application.duration) ? ' · Half day' : '') });
           }
         }
       }

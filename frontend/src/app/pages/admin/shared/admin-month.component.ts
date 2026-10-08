@@ -17,8 +17,8 @@ import type { AdminCalendarEvent } from '../../../models/admin-management.model'
   styleUrl: './admin-month.component.scss',
 })
 export class AdminMonthComponent implements OnChanges {
-  readonly listSort = new ListSort();
-  readonly daySort = new ListSort();
+  readonly listSort = new ListSort('start');
+  readonly daySort = new ListSort('start');
 
   readonly pageSize = LIST_PAGE_SIZE;
   @Input() events: AdminCalendarEvent[] = [];

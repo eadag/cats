@@ -45,7 +45,7 @@ describe('Admin reference forms', function () {
     });
     expect(api.action).not.toHaveBeenCalled();
   });
-  it('offers only fixed domain choices and initializes categories only after confirmation', async function () {
+  it('shows only Course Domains with fixed choices and never loads or initializes categories', async function () {
     const api = {
       records: vi.fn(function () {
         return of([]);
@@ -66,16 +66,20 @@ describe('Admin reference forms', function () {
     await fixture.whenStable();
     fixture.detectChanges();
     const page = fixture.componentInstance;
+    expect(fixture.nativeElement.querySelector('h1').textContent).toBe('Course Domains');
+    expect(fixture.nativeElement.querySelectorAll('table').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('table').getAttribute('aria-label')).toBe('Course Domains');
+    expect(fixture.nativeElement.textContent).not.toContain('Course Categories');
+    expect(fixture.nativeElement.textContent).not.toContain('Initialise missing categories');
+    expect(api.records).not.toHaveBeenCalledWith('/course-categories');
+    expect(api.records).toHaveBeenCalledWith('/course-domains?includeInactive=true');
     page.edit();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('form select option').length).toBe(6);
     expect(api.action).not.toHaveBeenCalled();
-    page.pending.set({ item: {}, action: 'initialize' });
-    expect(api.action).not.toHaveBeenCalled();
-    await page.confirm();
-    expect(api.action).toHaveBeenCalledWith('/course-categories/initialize');
+
   });
 });
 

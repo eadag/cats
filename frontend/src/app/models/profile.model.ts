@@ -1,6 +1,8 @@
 // 当前登录员工的只读资料，缺少经理或余额时保留 null。
 // Read-only current employee details, preserving null for an unassigned manager or balance.
 export interface MyProfile {
+  employeeId: number;
+  employeeNumber: string;
   username: string;
   fullName: string;
   email: string;

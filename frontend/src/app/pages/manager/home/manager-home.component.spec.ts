@@ -9,7 +9,7 @@ import type { HomeHoliday } from '../../../models/staff-dashboard.model';
 // 所有示例只用于测试，不写入真实数据库或生产页面。
 // All fixtures are test-only and never enter the database or production page.
 function training(id: number, startDate = '2026-10-06', status: TeamTraining['status'] = 'APPROVED'): TeamTraining {
-  return { applicationId: id, employeeId: id, employeeName: 'Employee ' + id, courseName: 'Java', status,
+  return { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(id).padStart(6, '0'), employeeNumber: 'EMP-' + String(id).padStart(6, '0'), applicationId: id, employeeId: id, employeeName: 'Employee ' + id, courseName: 'Java', status,
     startDate, endDate: startDate, startTime: '09:00:00', duration: 1 };
 }
 class DashboardStub {

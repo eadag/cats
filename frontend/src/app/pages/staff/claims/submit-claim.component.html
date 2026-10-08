@@ -22,7 +22,7 @@
           <select id="claim-course" name="applicationId" [ngModel]="applicationId" (ngModelChange)="changeCourse($event)" required aria-describedby="course-help course-error" [attr.aria-invalid]="!!errors()['applicationId']">
             <option value="">Select a completed course</option>
             @for (course of eligibleCourses(); track course.applicationId) {
-              <option [value]="course.applicationId">{{ course.courseName }} · {{ course.startDate | date:'dd MMM yyyy' }} · #{{ course.applicationId }}</option>
+              <option [value]="course.applicationId">{{ course.courseCode }} · {{ course.courseName }} · {{ course.startDate | date:'dd MMM yyyy' }} · {{ course.applicationNumber }}</option>
             }
           </select>
           <small id="course-help">Only eligible courses without an active or reviewed claim are shown.</small>

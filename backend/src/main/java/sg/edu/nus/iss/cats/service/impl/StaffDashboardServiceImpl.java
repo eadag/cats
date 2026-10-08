@@ -43,12 +43,12 @@ public class StaffDashboardServiceImpl implements StaffDashboardService {
         List<StaffDashboard.Training> training = new ArrayList<>();
         for (CourseApplication application : applications.findByTrainingBalance_EmployeeIdOrderBySubmittedAtDesc(employee.getEmployeeId())) {
             CourseBatch batch = application.getCourseBatch();
-            training.add(new StaffDashboard.Training(application.getApplicationId(), batch.getCourse().getCourseName(),
+            training.add(new StaffDashboard.Training(application.getApplicationId(), batch.getCourse().getCourseId(), batch.getCourse().getCourseName(),
                 application.getApplicationStatus(), batch.getStartDate(), batch.getStartTime(), batch.getDuration()));
         }
         List<StaffDashboard.Claim> reimbursement = new ArrayList<>();
         for (CourseFeeClaim claim : claims.findForEmployee(employee.getEmployeeId())) {
-            reimbursement.add(new StaffDashboard.Claim(claim.getClaimId(), claim.getCourseApplication().getCourseBatch().getCourse().getCourseName(),
+            reimbursement.add(new StaffDashboard.Claim(claim.getClaimId(), claim.getCourseApplication().getCourseBatch().getCourse().getCourseId(), claim.getCourseApplication().getCourseBatch().getCourse().getCourseName(),
                 claim.getStatus(), claim.getClaimAmount(), claim.getReimbursedAt()));
         }
         return new StaffDashboard(employee.getFullName(), employee.getJobTitle(), employee.getDesignation().getDesignationName(),

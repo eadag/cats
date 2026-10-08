@@ -51,7 +51,7 @@ public class EmployeeServiceImpl implements EmployeeService {
                     budgetDesignation.getAnnualEntitledBudget(), budgetDesignation.getAnnualEntitledDays(),
                     budgetDesignation.getDesignationName());
         }
-        return new MyProfileDetails(employee.getUsername(), employee.getFullName(), employee.getEmail(),
+        return new MyProfileDetails(employee.getEmployeeId(), employee.getUsername(), employee.getFullName(), employee.getEmail(),
                 employee.getJobTitle(), designation.getDesignationName(), manager == null ? null : manager.getFullName(),
                 designation.getAnnualEntitledBudget(), designation.getAnnualEntitledDays(), allowance);
     }

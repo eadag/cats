@@ -14,7 +14,7 @@ import { CourseApplicationService } from '../../../services/course-application.s
 import type { CourseFeeClaim, ClaimAttachment } from '../../../models/course-fee-claim.model';
 
 type Section = 'pending' | 'history';
-interface ClaimRow extends CourseFeeClaim { courseName: string; courseFee: number | null; }
+interface ClaimRow extends CourseFeeClaim { courseId: number | null; courseCode: string; courseName: string; courseFee: number | null; }
 
 @Component({
   selector: 'app-my-claims', standalone: true,
@@ -22,7 +22,7 @@ interface ClaimRow extends CourseFeeClaim { courseName: string; courseFee: numbe
   templateUrl: './my-claims.component.html', styleUrl: './my-claims.component.scss'
 })
 export class MyClaimsComponent {
-  readonly sorts = { pending: new ListSort(), history: new ListSort() };
+  readonly sorts = { pending: new ListSort('submittedAt', 'descending'), history: new ListSort('submittedAt', 'descending') };
 
   private readonly service = inject(CourseFeeClaimService);
   private readonly applications = inject(CourseApplicationService);
@@ -68,9 +68,10 @@ export class MyClaimsComponent {
         next: function (data) {
           const rows: ClaimRow[] = [];
           for (const claim of data.claims) {
-            let name = 'Application #' + claim.applicationId; let fee: number | null = null;
-            for (const application of data.applications.records) if (application.applicationId === claim.applicationId) { name = application.courseName; fee = application.courseFee; break; }
-            rows.push({ ...claim, courseName: name, courseFee: fee });
+            let name = 'Application ' + claim.applicationNumber; let fee: number | null = null;
+            let courseId: number | null = null; let courseCode = '—';
+            for (const application of data.applications.records) if (application.applicationId === claim.applicationId) { name = application.courseName; fee = application.courseFee; courseId = application.courseId; courseCode = application.courseCode; break; }
+            rows.push({ ...claim, courseId, courseCode, courseName: name, courseFee: fee });
           }
           page.records.set(rows); page.loading.set(false);
         },
@@ -84,7 +85,7 @@ export class MyClaimsComponent {
     const rows: ClaimRow[] = []; const keyword = this.search[section]().trim().toLowerCase();
     for (const item of this.records()) {
       if ((item.status === 'SUBMITTED') !== (section === 'pending')) continue;
-      if (!item.courseName.toLowerCase().includes(keyword) && !String(item.claimId).includes(keyword)) continue;
+      if (!item.courseName.toLowerCase().includes(keyword) && !(item.courseCode + " " + item.claimNumber + " " + item.applicationNumber).toLowerCase().includes(keyword)) continue;
       if (section === 'history' && this.historyStatus() && item.status !== this.historyStatus()) continue;
       rows.push(item);
     }

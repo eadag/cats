@@ -7,12 +7,13 @@ import { ListSort } from './list-sort';
   selector: 'th[appSortHeader]', standalone: true,
   host: { '[attr.aria-sort]': "sorter.key() === sortKey ? sorter.direction() : 'none'", 'scope': 'col' },
   template: `<button type="button" (click)="change()" [title]="sorter.key() === sortKey && sorter.direction() === 'ascending' ? 'Sort descending' : 'Sort ascending'">
-    <span><ng-content /></span><svg viewBox="0 0 10 14" aria-hidden="true" focusable="false">
-      <path d="M5 1 9 5H1Z" [class.selected]="sorter.key() === sortKey && sorter.direction() === 'ascending'" />
-      <path d="m5 13 4-4H1Z" [class.selected]="sorter.key() === sortKey && sorter.direction() === 'descending'" />
-    </svg></button>`,
+    <span><ng-content /></span>@if (sorter.key() === sortKey) {
+      <svg viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+        <path [attr.d]="sorter.direction() === 'ascending' ? 'M5 2 9 8H1Z' : 'M5 8 9 2H1Z'" />
+      </svg>
+    }</button>`,
   styles: [`button { display: inline; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: inherit; text-align: inherit; white-space: normal; cursor: pointer; }
-    span { overflow-wrap: normal; word-break: normal; } svg { display: inline-block; vertical-align: middle; margin-left: 4px; width: 9px; height: 13px; fill: #a2adbd; } path.selected { fill: #1d4ed8; }
+    span { overflow-wrap: normal; word-break: normal; } svg { display: inline-block; vertical-align: middle; margin-left: 4px; width: 9px; height: 10px; fill: #1d4ed8; }
     button:hover { color: #1d4ed8; } button:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; border-radius: 2px; }`]
 })
 export class SortHeaderComponent {

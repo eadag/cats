@@ -10,7 +10,7 @@ import type { CourseFeeClaim } from '../../../models/course-fee-claim.model';
 // Create all claim states across several pages for isolated tests only.
 function fixtures(): CourseFeeClaim[] {
   const records: CourseFeeClaim[] = [];
-  for (let id = 1; id <= 14; id++) records.push({ claimId: id, applicationId: id, claimAmount: 80, status: id <= 7 ? 'SUBMITTED' : id <= 9 ? 'APPROVED' : id <= 11 ? 'REIMBURSED' : id <= 13 ? 'REJECTED' : 'WITHDRAWN', submittedAt: '2026-01-02T10:00:00', reviewedBy: null, reviewComment: null, reviewedAt: null, reimbursedAt: null, updatedAt: '2026-01-02T10:00:00', version: 3 });
+  for (let id = 1; id <= 14; id++) records.push({ applicationNumber: 'APP-' + String(id).padStart(6, '0'), claimNumber: 'CLM-' + String(id).padStart(6, '0'), claimId: id, applicationId: id, claimAmount: 80, status: id <= 7 ? 'SUBMITTED' : id <= 9 ? 'APPROVED' : id <= 11 ? 'REIMBURSED' : id <= 13 ? 'REJECTED' : 'WITHDRAWN', submittedAt: '2026-01-02T10:00:00', reviewedBy: null, reviewComment: null, reviewedAt: null, reimbursedAt: null, updatedAt: '2026-01-02T10:00:00', version: 3 });
   return records;
 }
 class ClaimStub {
@@ -34,7 +34,7 @@ describe('My Claims', function () {
   let service: ClaimStub;
   beforeEach(function () {
     service = new ClaimStub();
-    const applications: { applicationId: number; courseName: string; courseFee: number }[] = []; for (let id = 1; id <= 14; id++) applications.push({ applicationId: id, courseName: 'Course ' + id, courseFee: 100 });
+    const applications: { applicationId: number; applicationNumber: string; courseId: number; courseCode: string; courseName: string; courseFee: number }[] = []; for (let id = 1; id <= 14; id++) applications.push({ courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(id).padStart(6, '0'), applicationId: id, courseName: 'Course ' + id, courseFee: 100 });
     TestBed.configureTestingModule({ imports: [MyClaimsComponent], providers: [
       { provide: CourseFeeClaimService, useValue: service },
       { provide: CourseApplicationService, useValue: { getMyRecords: function () { return of({ records: applications }); } } }

@@ -31,9 +31,7 @@
         {{
           request.action === 'delete'
             ? 'This permanently deletes the selected holiday. The server will reject changes affecting protected training records.'
-            : request.action === 'initialize'
-              ? 'Add missing fixed categories. Existing category records will remain unchanged.'
-              : 'Update the selected record’s availability. Existing historical records will be retained.'
+            : 'Update the selected record’s availability. Existing historical records will be retained.'
         }}
       </p>
       <div class="actions">
@@ -91,46 +89,9 @@
     </app-admin-dialog>
   }
   @if (loaded()) {
-    @if (kind === 'domains') {
-      <section class="panel">
-        <div class="panel-heading">
-          <h2>Course Categories (fixed)</h2>
-          <button
-            [disabled]="busy() || loading() || categories().length === 3"
-            (click)="pending.set({ item: {}, action: 'initialize' })"
-          >
-            Initialise missing categories
-          </button>
-        </div>
-        <table aria-label="Fixed course categories">
-          <thead>
-            <tr>
-              <th appSortHeader [sorter]="categorySort" sortKey="categoryName">Category</th>
-              <th appSortHeader [sorter]="categorySort" sortKey="categoryCode">Code</th>
-              <th appSortHeader [sorter]="categorySort" sortKey="halfDay">Half-day allowed</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of sortedCategories; track item['categoryId']) {
-              <tr>
-                <td>{{ display(item['categoryName']) }}</td>
-                <td>{{ item['categoryCode'] }}</td>
-                <td>{{ item['categoryName'] === 'INTERNAL' ? 'Yes' : 'No' }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="3" class="empty">
-                  No categories configured. Initialise the three fixed categories to create courses.
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </section>
-    }
     <section class="panel">
       <div class="panel-heading">
-        <h2>{{ kind === 'domains' ? 'Course Domains' : config.title }}</h2>
+        <h2>{{ config.title }}</h2>
         @if (kind === 'holidays') {
           <div class="tabs">
             <button [class.active]="!calendar" (click)="calendar = false">Table</button

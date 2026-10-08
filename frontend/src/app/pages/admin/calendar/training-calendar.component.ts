@@ -97,8 +97,10 @@ export class TrainingCalendarComponent implements OnInit {
       });
       result.push({
         key: 'app-' + app.applicationId,
+        courseId: batch.courseId,
+        courseCode: batch.courseCode,
         title:
-          (employee?.fullName ?? 'Employee #' + app.employeeId) +
+          (employee?.fullName ?? app.employeeNumber) +
           ' · ' +
           (course?.courseName ?? 'Course'),
         start: batch.startDate,

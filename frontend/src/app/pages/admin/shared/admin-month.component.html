@@ -56,7 +56,7 @@
 } @else {
   <table aria-label="Calendar event list">
     <thead>
-      <tr>
+      <tr><th scope="col" class="course-id-column" appSortHeader [sorter]="listSort" sortKey="courseId" (sortChange)="page = 1">Course ID</th>
         <th appSortHeader [sorter]="listSort" sortKey="title" (sortChange)="page = 1">Event</th>
         <th appSortHeader [sorter]="listSort" sortKey="start" (sortChange)="page = 1">From</th>
         <th appSortHeader [sorter]="listSort" sortKey="end" (sortChange)="page = 1">To</th>
@@ -66,14 +66,14 @@
     <tbody>
       @for (event of listRows; track event.key) {
         <tr>
-          <td [title]="event.title">{{ event.title }}</td>
+          <td class="business-number">{{ event.courseCode ?? '—' }}</td><td [title]="event.title">{{ event.title }}</td>
           <td>{{ event.start }}</td>
           <td>{{ event.end }}</td>
           <td [title]="event.detail">{{ event.detail }}</td>
         </tr>
       } @empty {
         <tr>
-          <td colspan="4">No events this month.</td>
+          <td colspan="5">No events this month.</td>
         </tr>
       }
     </tbody>
@@ -103,7 +103,7 @@
     <app-sort-control [sorter]="daySort" label="Day events" [options]="[{key: 'title', label: 'Event'}, {key: 'start', label: 'From'}, {key: 'end', label: 'To'}, {key: 'detail', label: 'Details'}]" (sortChange)="dayPage = 1" />
 @for (event of dayRows; track event.key) {
       <article>
-        <strong>{{ event.title }}</strong>
+        <strong>@if (event.courseCode) { {{ event.courseCode }} · }{{ event.title }}</strong>
         <p>{{ event.detail }}</p>
       </article>
     } @empty {

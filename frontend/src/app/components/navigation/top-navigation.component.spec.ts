@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { DeferBlockState } from '@angular/core/testing';
+import { EarnedLightningService } from '../../services/earned-lightning.service';
 import { of, Subject } from 'rxjs';
 import { TopNavigationComponent } from './top-navigation.component';
 import { AuthService } from '../../services/auth.service';
@@ -18,15 +19,47 @@ class PendingStub {
     return response;
   }
 }
-const staff: AuthSessionResponse = { employeeId: 1, fullName: 'Test Staff', loginMode: 'STAFF', canApprove: false };
+const staff: AuthSessionResponse = { employeeNumber: 'EMP-' + String(1).padStart(6, '0'), employeeId: 1, fullName: 'Test Staff', loginMode: 'STAFF', canApprove: false };
 
 describe('Navigation pending badges', function () {
   let pending: PendingStub;
+  let rewards: Subject<number | null>[];
   beforeEach(function () {
     pending = new PendingStub();
+    rewards = [];
     TestBed.configureTestingModule({ imports: [TopNavigationComponent], providers: [provideRouter([]),
+      { provide: EarnedLightningService, useValue: { load: function () {
+        const response = new Subject<number | null>(); rewards.push(response); return response;
+      } } },
       { provide: PendingTasksService, useValue: pending }, { provide: AuthService, useValue: { logout: function () { return of(null); } } }
     ] });
+  });
+
+  // 奖励跟随完成通知刷新，账号变化清空旧数，晚到响应不能串到新账号。
+  // Refresh rewards after completion; clear totals on account changes and ignore stale responses.
+  it('refreshes earned totals and isolates accounts', function () {
+    const fixture = TestBed.createComponent(TopNavigationComponent);
+    fixture.componentRef.setInput('session', staff); fixture.detectChanges();
+    let badge = fixture.nativeElement.querySelector('.earned-lightning');
+    expect(badge.textContent.trim()).toBe('—');
+    rewards[0].next(12); fixture.detectChanges();
+    expect(badge.textContent.trim()).toBe('12');
+    fixture.componentInstance.toggleAccountMenu(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.earned-lightning')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#account-panel app-course-level')).toBeNull();
+    fixture.componentInstance.closeAccountMenu(); fixture.detectChanges();
+    badge = fixture.nativeElement.querySelector('.earned-lightning');
+    pending.changes.next(); rewards[1].next(15); fixture.detectChanges();
+    expect(badge.textContent.trim()).toBe('15');
+    fixture.componentRef.setInput('session', { ...staff, employeeId: 2 }); fixture.detectChanges();
+    expect(badge.textContent.trim()).toBe('—');
+    rewards[1].next(99); fixture.detectChanges();
+    expect(badge.textContent.trim()).toBe('—');
+    rewards[2].next(0); fixture.detectChanges();
+    expect(badge.textContent.trim()).toBe('0');
+    pending.changes.next(); rewards[3].next(null); fixture.detectChanges();
+    expect(badge.getAttribute('aria-label')).toBe('Earned lightning unavailable');
+    fixture.destroy(); expect(rewards[3].observed).toBe(false);
   });
 
   // 角标使用真实数量，零和未知时隐藏，完成通知后重新读取。
@@ -75,6 +108,8 @@ describe('Navigation pending badges', function () {
     const fixture = TestBed.createComponent(TopNavigationComponent);
     fixture.componentRef.setInput('session', { ...staff, loginMode: 'ADMIN' }); fixture.detectChanges();
     expect(pending.requests[0].workspace).toBe('ADMIN');
+    expect(rewards.length).toBe(0);
+    expect(fixture.nativeElement.querySelector('.earned-lightning')).toBeNull();
     pending.requests[0].response.next({ '/admin/claims': 3 }); fixture.detectChanges();
     const blocks = await fixture.getDeferBlocks();
     await blocks[0].render(DeferBlockState.Complete); fixture.detectChanges();

@@ -33,13 +33,11 @@ final class DomainFixtures {
     }
 
     static Course course() {
-        return new Course("Test course", new CourseCategory(CourseCategoryName.INTERNAL, "INTERNAL"),
-                new CourseDomain("TECH", CourseDomainName.TECHNOLOGY, true), provider());
+        return new Course("Test course", new CourseCategory(CourseCategoryName.INTERNAL, "INTERNAL"), new CourseDomain("TECH", CourseDomainName.TECHNOLOGY, true), provider(), new BigDecimal("100"), new BigDecimal("1.5"));
     }
 
     static CourseBatch batch() {
-        return new CourseBatch(course(), CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 2),
-                new BigDecimal("1.5"), new BigDecimal("100"), LocalTime.of(9, 0), 20);
+        return new CourseBatch(course(), CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 2), LocalTime.of(9, 0), 20);
     }
 
     static CourseApplication application() {

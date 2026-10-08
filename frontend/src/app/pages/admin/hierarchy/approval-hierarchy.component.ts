@@ -1,5 +1,4 @@
-import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
-import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
+import { ListSort } from '../../../components/sorting/list-sort';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
@@ -14,18 +13,17 @@ import { AdminEmployeeService } from '../../../services/admin-employee.service';
 import type { AdminEmployee } from '../../../models/admin-employee.model';
 
 @Component({ selector: 'app-approval-hierarchy', standalone: true,
-  imports: [SortHeaderComponent, SortControlComponent, AdminDialogComponent, RetryButtonComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './approval-hierarchy.component.html', styleUrl: './approval-hierarchy.component.scss' })
+  imports: [SortControlComponent, AdminDialogComponent, RetryButtonComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './approval-hierarchy.component.html', styleUrl: './approval-hierarchy.component.scss' })
 export class ApprovalHierarchyComponent implements OnInit {
-  readonly listSort = new ListSort();
-  readonly reviewSort = new ListSort();
+  readonly reviewSort = new ListSort('fullName');
 
   readonly pageSize = LIST_PAGE_SIZE;
   employees = signal<AdminEmployee[]>([]); loading = signal(false); busy = signal(false);
   loaded = signal(false); error = signal(''); notice = signal('');
-  view = signal<'chart' | 'table'>('chart'); selectedId = signal<number | null>(null); focusId = signal<number | null>(null);
+  selectedId = signal<number | null>(null); focusId = signal<number | null>(null);
   managerEditor = signal(false);
-  managerId: number | null = null; search = ''; status = 'all'; missingOnly = false;
-  tablePage = 1; branchPage = 1; leafPages: Record<number, number> = {};
+  managerId: number | null = null;
+  branchPage = 1; leafPages: Record<number, number> = {};
   sourceId: number | null = null; targetId: number | null = null;
   bulkReview = signal<AdminEmployee[] | null>(null); bulkPage = 1;
   readonly year = new Date().getFullYear();
@@ -47,7 +45,6 @@ export class ApprovalHierarchyComponent implements OnInit {
       if (!this.employee(this.selectedId())) this.selectedId.set(this.focusId());
       this.managerId = this.selected?.reportingManagerId ?? null;
       this.branchPage = Math.max(1, Math.min(this.branchPage, Math.ceil(this.children(this.focusId()).length / 2)));
-      this.tablePage = Math.max(1, Math.min(this.tablePage, Math.ceil(this.filtered.length / this.pageSize)));
     } catch (error) { this.error.set(this.errorText(error)); }
     finally { this.loading.set(false); }
   }
@@ -163,27 +160,6 @@ export class ApprovalHierarchyComponent implements OnInit {
   // 从姓名生成装饰性头像缩写。
   // Generate decorative avatar initials from the name.
   initials(name: string): string { const parts = name.trim().split(/\s+/); return (parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : ''); }
-  // 搜索、状态及无经理筛选仅影响表格，不破坏组织图真实链路。
-  // Apply search, status and missing-manager filters to the table without breaking chart relationships.
-  get filtered(): AdminEmployee[] {
-    const result: AdminEmployee[] = []; const query = this.search.trim().toLowerCase();
-    for (const item of this.employees()) {
-      if (query && !(item.fullName + ' ' + item.username + ' ' + item.jobTitle).toLowerCase().includes(query)) continue;
-      if (this.status !== 'all' && item.isActive !== (this.status === 'active')) continue;
-      if (this.missingOnly && item.reportingManagerId != null) continue;
-      result.push(item);
-    }
-    return result;
-  }
-  // 表格每页显示十位员工。
-  // Show five employees per table page.
-  get tableRows(): AdminEmployee[] { return this.listSort.apply(this.filtered, this.sortValue.bind(this)).slice((this.tablePage - 1) * this.pageSize, this.tablePage * this.pageSize); }
-  // 筛选后从第一页开始。
-  // Start at page one after filtering.
-  filterChanged(): void { this.tablePage = 1; }
-  // 定位在职且没有经理的员工，包含可能合法的顶层员工。
-  // Show active employees without managers, including legitimate top-level employees.
-  showMissing(): void { this.view.set('table'); this.search = ''; this.status = 'active'; this.missingOnly = true; this.tablePage = 1; }
   // 保存前再次校验所选经理；写入成功后重新读取最新架构。
   // Validate the selected manager before saving, then reload the current hierarchy.
   async saveManager(): Promise<void> {
@@ -264,11 +240,4 @@ export class ApprovalHierarchyComponent implements OnInit {
     return 'The request could not be completed. Please try again.';
   }
 
-  // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
-  // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
-  sortValue(row: AdminEmployee, key: string): SortValue {
-    if (key === 'manager') return row.reportingManagerId == null ? null : this.employee(row.reportingManagerId)?.fullName;
-    if (key === 'status') return row.isActive ? 'Active' : 'Inactive';
-    return valueAt(row, key);
-  }
 }

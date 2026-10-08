@@ -17,7 +17,7 @@ import type { AdminActivity, AdminHome } from '../../../models/admin-home.model'
   templateUrl: './admin-home.component.html', styleUrl: './admin-home.component.scss'
 })
 export class AdminHomeComponent {
-  readonly activitySort = new ListSort();
+  readonly activitySort = new ListSort('occurredAt', 'descending');
 
   readonly pageSize = LIST_PAGE_SIZE;
   private readonly service = inject(AdminHomeService);

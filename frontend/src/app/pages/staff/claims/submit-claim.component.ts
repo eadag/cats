@@ -133,7 +133,7 @@ export class SubmitClaimComponent {
           const remaining: PersonalApplication[] = [];
           for (const course of page.eligibleCourses()) if (course.applicationId !== id) remaining.push(course);
           page.eligibleCourses.set(remaining); page.submitting.set(false); page.reset(false);
-          page.success.set('Claim #' + claim.claimId + ' submitted successfully. It is now awaiting approval.');
+          page.success.set('Claim ' + claim.claimNumber + ' submitted successfully. It is now awaiting approval.');
         },
         error: function (error: HttpErrorResponse) {
           page.submitting.set(false);

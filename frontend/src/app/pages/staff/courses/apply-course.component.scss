@@ -1,317 +1,82 @@
-// 页面占满可用宽度，保留少量边距。
-// Use the full available page width with a small outer gutter.
-:host {
-  display: block;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-.apply-course-page {
-  width: 100%;
-  min-width: 0;
-  padding: 28px 28px 48px;
-}
-
-.page-heading {
-  margin-bottom: 24px;
-}
-
-.page-heading h1 {
-  margin: 0 0 8px;
-  color: #1e293b;
-  font-size: 28px;
-  letter-spacing: -0.5px;
-}
-
-.page-heading p {
-  margin: 0;
-  color: #64748b;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-// 课程区域使用独立白色卡片，统一标题、筛选栏和表格的对齐方式。
-// Group the course heading, filters and table in a single aligned white card.
-.course-section {
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  background: #ffffff;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.025);
-}
-
-.course-section-heading {
-  padding: 24px 24px 0;
-}
-
-.course-section-heading h2 {
-  margin: 0 0 6px;
-  color: #1e293b;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.course-section-heading p {
-  margin: 0;
-  color: #64748b;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-// 桌面上将搜索、分类与领域并排放置，标签始终在输入框上方。
-// Place search, category and domain filters side by side, with labels above their controls.
-.course-filters {
-  display: grid;
-  grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(160px, 1fr));
-  gap: 16px;
-  padding: 20px 24px 24px;
-}
-
-.filter-field {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 8px;
-}
-
-label {
-  color: #475569;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-input,
-select {
-  width: 100%;
-  min-width: 0;
-  height: 44px;
-  padding: 10px 12px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: #f8fafc;
-  color: #475569;
-  font: inherit;
-  font-size: 13px;
-}
-
-input::placeholder {
-  color: #64748b;
-  opacity: 1;
-}
-
-input:disabled,
-select:disabled {
-  opacity: 1;
-  cursor: not-allowed;
-}
-
-input:focus-visible,
-select:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 2px;
-}
-
-.search-input {
-  position: relative;
-}
-
-.search-input input {
-  padding-left: 40px;
-}
-
-.search-input svg {
-  position: absolute;
-  top: 13px;
-  left: 13px;
-  width: 18px;
-  height: 18px;
-  color: #94a3b8;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  pointer-events: none;
-}
-
-// 按比例分配列宽；表头可换行，数据保持单行且不横向滚动。
-// Use proportional columns; wrap headings but keep values on one line without horizontal scrolling.
-.table-container {
-  width: 100%;
-  min-width: 0;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  text-align: left;
-}
-
-th {
-  padding: 14px clamp(6px, 1vw, 16px);
-  border-top: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: normal;
-}
-
-th { overflow-wrap: anywhere; line-height: 1.5; }
-th:nth-child(1) { width: 18%; }
-th:nth-child(2) { width: 10%; }
-th:nth-child(3) { width: 11%; }
-th:nth-child(4) { width: 6%; }
-th:nth-child(5), th:nth-child(8) { width: 12%; }
-th:nth-child(6), th:nth-child(9), th:nth-child(10) { width: 8%; }
-th:nth-child(7) { width: 7%; }
-
-td {
-  padding: 18px clamp(6px, 1vw, 16px);
-  font-size: 13px;
-  border-bottom: 1px solid #f1f5f9;
-  vertical-align: middle;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-// 无课程数据时显示清晰的空状态，不填入虚构的课程或数量。
-// Show a clear unavailable-data state without inventing courses or counts.
-.empty-state-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 204px;
-  padding: 24px 16px;
-  text-align: center;
-}
-
-.empty-state-icon {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 14px;
-  border-radius: 14px;
-  background: #eff6ff;
-  color: #3b82f6;
-}
-
-.empty-state-icon svg {
-  width: 24px;
-  height: 24px;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-
-.empty-state-title {
-  margin: 0 0 6px;
-  color: #475569;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.empty-state-description {
-  margin: 0;
-  color: #64748b;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-// 表格说明仅供屏幕阅读器使用，避免在页面中重复显示标题。
-// Retain the table caption for screen readers without duplicating the visible heading.
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-// 在窄屏中缩小留白，并将筛选项上下排列。
-// Reduce spacing and stack filters on narrow screens.
-@media (max-width: 600px) {
-  .apply-course-page {
-    padding: 24px 16px 32px;
-  }
-
-  .page-heading h1 {
-    font-size: 24px;
-  }
-
-  .course-section-heading {
-    padding: 20px 16px 0;
-  }
-
-  .course-filters {
-    grid-template-columns: 1fr;
-    padding: 16px;
-  }
-
-  th,
-  td {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-}
-
-// 展示批次时间、费用和申请入口。
-// Display batch dates, fees and the application action.
-.course-name { color: #1e293b; font-weight: 600; }
-.list-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px 16px; color: #64748b; font-size: 12px; }
-.list-message { padding: 32px 24px; text-align: center; color: #64748b; font-size: 14px; }
-.secondary-button { min-height: 36px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #1d4ed8; font: inherit; cursor: pointer; }
-button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
-@media (max-width: 800px) { .course-filters { grid-template-columns: 1fr; } }
-
-.course-fee { font-variant-numeric: tabular-nums; }
-.submit-button { min-height: 36px; max-width: 100%; padding: 8px; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; color: #1d4ed8; font: inherit; font-size: 13px; cursor: pointer; }
-
-
-// 使用原生模态窗口限制焦点，申请表与课程列表保持相同配色。
-// Use a native modal for focus containment and match the catalogue palette.
+// 紧凑筛选与三列卡片，桌面每页三行，移动端自然排列。
+// Compact filters and three-column cards show three desktop rows per page and stack naturally on mobile.
+:host { display:block; }
+.apply-course-page { padding:20px 32px 24px; max-width:1600px; margin:auto; color:#172b46; }
+.page-heading { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+h1 { font-size:25px; letter-spacing:-.6px; margin:0 0 4px; }
+.page-heading p { margin:0; color:#64748b; font-size:13px; }
+.catalogue-count { color:#526881; background:#e8eef6; padding:6px 12px; border-radius:20px; font-size:12px; }
+.course-filters { display:flex; align-items:end; gap:12px; margin-bottom:18px; }
+.course-filters label { flex:1; min-width:0; font-size:11px; font-weight:600; color:#53667f; }
+.course-filters .search-field { flex:1.6; }
+input,select { box-sizing:border-box; width:100%; height:36px; padding:7px 10px; margin-top:5px; border:1px solid #d5deea; border-radius:7px; background:#fff; color:#233e60; font:inherit; font-size:12px; }
+input:focus-visible,select:focus-visible,button:focus-visible { outline:3px solid #70b9ef; outline-offset:3px; }
+.course-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-bottom:12px; }
+.course-card { display:flex; flex-direction:column; min-width:0; padding:0; border:1px solid #e0e7ef; border-radius:12px; overflow:hidden; background:white; text-align:left; font:inherit; color:inherit; cursor:pointer; transition:box-shadow .15s,border-color .15s,transform .15s; }
+.course-card:hover { border-color:#8fb7dc; box-shadow:0 6px 18px #1b426514; transform:translateY(-2px); }
+.course-cover { width:100%; height:clamp(90px,10vw,130px); object-fit:cover; background:#e3eaf3; }
+.card-body { display:flex; flex-direction:column; flex:1; padding:11px 15px 12px; }
+.course-code { font-size:10px; font-weight:600; color:#69809b; letter-spacing:.7px; }
+.course-title { margin-top:4px; font-size:16px; font-weight:700; color:#172f4d; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.course-description { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; height:34px; margin:6px 0 11px; line-height:17px; font-size:12px; color:#68798f; }
+.card-footer { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:auto; padding-top:10px; border-top:1px solid #eef2f7; }
+.course-price { font-size:14px; font-weight:700; white-space:nowrap; color:#234b72; }
+.course-price small,.no-batch { font-size:11px; font-weight:400; color:#68798f; }
+.secondary-button { min-height:36px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; color:#24558d; font:inherit; font-size:12px; cursor:pointer; }
+.submit-button { padding:9px 16px; border:0; border-radius:8px; background:#24558d; color:white; font:inherit; cursor:pointer; }
+.list-message,.empty-state { grid-column:1/-1; padding:35px; text-align:center; color:#68798f; }
+.detail-cover { width:100%; height:clamp(180px,25vw,280px); border-radius:10px; object-fit:cover; margin-top:15px; }
+.detail-introduction p { white-space:pre-line; line-height:1.6; font-size:14px; }
+.rating-summary { display:flex; gap:12px; align-items:center; color:#64748b; font-size:12px; }
+.details-header { display:flex; justify-content:space-between; gap:16px; }
+.details-actions { display:flex; align-items:start; gap:8px; }
+@media(max-width:1000px){.apply-course-page{padding:16px 20px}.course-grid{gap:12px}.card-body{padding:10px}.course-title{font-size:14px}.course-filters{gap:8px}.course-price{font-size:12px}}
+@media(max-width:700px){.course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.course-filters{flex-wrap:wrap}.course-filters label{flex:1 1 35%}.course-filters .search-field{flex:1 1 100%}.course-cover{height:105px}}
+@media(max-width:420px){.course-grid{grid-template-columns:1fr}.course-cover{height:140px}.details-header{flex-wrap:wrap}.rating-summary{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.course-card{transition:none}.course-card:hover{transform:none}}
+// 详情和申请表使用普通页面卡片，不限制页面高度或创建内部滚动区域。
+// Render details and forms as normal page panels without height limits or internal scrolling regions.
 button:disabled { opacity: .55; cursor: not-allowed; }
 .submission-success { margin-bottom: 20px; padding: 16px; border: 1px solid #a7dbc0; border-radius: 10px; background: #f0fdf4; color: #166534; }
 a { color: #1d4ed8; }
-.application-dialog { width: min(640px, calc(100vw - 32px)); max-height: 90dvh; box-sizing: border-box; padding: 28px; border: 1px solid #dce3ee; border-radius: 16px; color: #172b46; box-shadow: 0 24px 80px #12243b33; }
-.application-dialog::backdrop { background: #10203b80; }
-.application-dialog h2 { margin: 6px 0; font-size: 24px; }
-.application-dialog header p { color: #64748b; font-size: 13px; line-height: 1.5; }
-.application-dialog .eyebrow { color: #245c9e; font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+.course-flow-page { max-width:1100px; padding:24px 32px 40px; margin:auto; color:#172b46; }
+.back-button { display:inline-flex; align-items:center; gap:8px; border:0; background:transparent; color:#24558d; font:inherit; font-weight:600; padding:8px 0; margin-bottom:16px; cursor:pointer; }
+.course-panel { padding:28px; border:1px solid #dce3ee; border-radius:16px; background:white; box-shadow:0 4px 18px #12243b06; }
+.course-panel h1 { margin: 6px 0; font-size: 24px; }
+.course-panel header p { color: #64748b; font-size: 13px; line-height: 1.5; }
+.course-panel .eyebrow { color: #245c9e; font-size: 11px; font-weight: 700; letter-spacing: .1em; }
 .batch-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 18px; background: #f3f6fb; border-radius: 10px; }
 .batch-summary dt { font-size: 12px; color: #64748b; }
 .batch-summary dd { margin: 5px 0 0; font-size: 14px; overflow-wrap: anywhere; }
-.application-dialog label { display: block; margin-top: 20px; font-size: 14px; font-weight: 600; }
-.application-dialog label span { color: #64748b; font-weight: 400; font-size: 12px; }
-.application-dialog textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; resize: vertical; font: inherit; font-size: 14px; }
-.application-dialog textarea:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-.application-dialog small { display: block; text-align: right; margin-top: 5px; color: #64748b; }
+.course-panel label { display: block; margin-top: 20px; font-size: 14px; font-weight: 600; }
+.course-panel label span { color: #64748b; font-weight: 400; font-size: 12px; }
+.course-panel textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; resize: vertical; font: inherit; font-size: 14px; }
+.course-panel textarea:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.course-panel small { display: block; text-align: right; margin-top: 5px; color: #64748b; }
 .allowance-note { color: #64748b; font-size: 12px; line-height: 1.5; }
 .submission-error { background: #fff1f2; color: #9f1239; padding: 12px; border-radius: 8px; font-size: 13px; }
-.application-dialog footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
-.application-dialog footer .submit-button { background: #24558d; color: white; padding: 10px 18px; }
-@media (max-width: 480px) { .application-dialog { padding: 18px; } .batch-summary { gap: 12px; padding: 12px; } }
+.course-panel footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.course-panel footer .submit-button { background: #24558d; color: white; padding: 10px 18px; }
+@media (max-width: 480px) { .course-panel { padding: 18px; } .batch-summary { gap: 12px; padding: 12px; } }
 
-// 课程名称保留单行省略，详情弹窗展示完整名称和对应批次。
-// Keep course links on one line; show the complete name and matching batch in the details dialog.
-.course-link { display: block; max-width: 100%; padding: 4px 0; border: 0; background: none; color: #245c9e; font: inherit; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.details-dialog { width: min(720px, calc(100vw - 32px)); }
-.details-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
-.details-header > div:first-child { min-width: 0; overflow-wrap: anywhere; }
-.details-actions { display: flex; gap: 8px; flex-shrink: 0; }
-.details-actions .submit-button { background: #24558d; color: white; padding: 8px 18px; }
-.details-dialog h3 { margin: 24px 0 12px; font-size: 16px; }
-@media (max-width: 480px) { .details-header { flex-direction: column; gap: 12px; } }
+.card-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}.card-meta .course-code{white-space:nowrap;letter-spacing:.3px;font-size:9px}.card-meta app-course-level{margin-left:auto;flex-shrink:0;--lightning-size:14px}
 
-// 窄视口为表头留出单词宽度，避免排序箭头将英文拆成逐字换行。
-// Preserve whole words in narrow headers so sort indicators do not split English labels into letters.
-@media (max-width: 1100px) { th { padding-left: 6px; padding-right: 6px; font-size: 11px; } }
+// 闪电位于编号行，底部满意度稍大，费用始终保留在右侧。
+// Keep lightning on the ID row and make footer ratings slightly larger, with fees on the right.
+.card-meta { min-height: 19px; }
+.card-footer app-course-rating { flex-shrink: 0; --rating-star-size: 17px; --rating-score-size: 11px; }
+.card-footer .course-price { margin-left: auto; }
+
+@media(max-width:700px){.course-flow-page{padding:16px 20px 28px}.course-panel{padding:20px}.rating-summary{flex-wrap:wrap}.details-header{flex-wrap:wrap}}
+
+// 申请页批次选择保持全宽，评价每页四张卡片，桌面以两列两行排列。
+// Keep batch selection full width and show four review cards per page in two desktop columns and rows.
+#application-batch { width:100%; margin-top:8px; padding:12px; border:1px solid #cbd5e1; border-radius:8px; background:white; font:inherit; color:#172b46; }
+.course-reviews { margin-top:28px; padding-top:24px; border-top:1px solid #e2e8f0; }
+.reviews-heading h2 { margin:0 0 20px; font-size:20px; }
+.review-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+.review-card { min-width:0; min-height:180px; box-sizing:border-box; padding:22px; border:1px solid #dce3ee; border-radius:12px; background:#fff; }
+.review-card h3 { margin:0 0 10px; font-size:16px; line-height:1.4; overflow-wrap:anywhere; }
+.review-card p { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.7; font-size:14px; color:#475569; margin:16px 0 0; }
+.review-card app-course-rating { --rating-star-size:20px; --rating-score-size:13px; }
+@media(max-width:600px){.review-grid{grid-template-columns:1fr}.review-card{padding:18px}}

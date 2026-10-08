@@ -16,7 +16,7 @@ describe('Course application submission API', function () {
     const request = http.expectOne(environment.apiBaseUrl + '/course-applications');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ batchId: 101, justification: 'Develop skills', dissemination: null });
-    request.flush({ applicationId: 77, batchId: 101, applicationStatus: 'APPLIED' }, { status: 201, statusText: 'Created' });
+    request.flush({ applicationNumber: 'APP-' + String(77).padStart(6, '0'), applicationId: 77, batchId: 101, applicationStatus: 'APPLIED' }, { status: 201, statusText: 'Created' });
     expect(id).toBe(77); http.verify();
   });
 });

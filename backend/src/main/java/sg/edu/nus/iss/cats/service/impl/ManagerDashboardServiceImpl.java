@@ -47,7 +47,7 @@ public class ManagerDashboardServiceImpl implements ManagerDashboardService {
             Employee employee = application.getTrainingBalance().getEmployee();
             if (!access.directManager(manager, employee)) continue;
             CourseBatch batch = application.getCourseBatch();
-            training.add(new ManagerDashboard.Training(application.getApplicationId(), employee.getEmployeeId(),
+            training.add(new ManagerDashboard.Training(application.getApplicationId(), batch.getCourse().getCourseId(), employee.getEmployeeId(),
                     employee.getFullName(), batch.getCourse().getCourseName(), application.getApplicationStatus(),
                     batch.getStartDate(), calculator.endDate(batch), batch.getStartTime(), batch.getDuration()));
         }

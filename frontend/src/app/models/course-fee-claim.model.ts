@@ -2,7 +2,9 @@
 // Personal claim responses used to exclude duplicates and display submission results.
 export interface CourseFeeClaim {
   claimId: number;
+  claimNumber: string;
   applicationId: number;
+  applicationNumber: string;
   claimAmount: number;
   status: 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'REIMBURSED' | 'WITHDRAWN';
   submittedAt: string;

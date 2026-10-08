@@ -8,7 +8,7 @@ import type { EmployeeDirectory, EmployeeRow } from '../../../models/admin-emplo
 // 测试数据仅用于验证筛选、分页和写入边界，不发送到真实数据库。
 // Fixtures verify filtering, pagination and write boundaries without reaching the live database.
 function row(id: number, active = true): EmployeeRow {
-  return { employee: { employeeId: id, username: 'user' + id, fullName: 'Employee ' + id, email: 'u' + id + '@example.com', jobTitle: 'Engineer', isActive: active,
+  return { employee: { employeeNumber: 'EMP-' + String(id).padStart(6, '0'), employeeId: id, username: 'user' + id, fullName: 'Employee ' + id, email: 'u' + id + '@example.com', jobTitle: 'Engineer', isActive: active,
     reportingManagerId: null, designationId: 1, roles: [{ roleId: 's', roleName: 'STAFF' }], createdAt: '', updatedAt: '' }, balance: null, balanceFailed: false };
 }
 function directory(): EmployeeDirectory {
@@ -18,10 +18,10 @@ function directory(): EmployeeDirectory {
 describe('Employees & Entitlement', function () {
   let data: EmployeeDirectory;
   let calls: number[];
-  let service: { load: ReturnType<typeof vi.fn>; initialize: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+  let service: { load: ReturnType<typeof vi.fn>; initialize: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; deactivate: ReturnType<typeof vi.fn> };
   beforeEach(function () {
     data = directory(); calls = [];
-    service = { load: vi.fn(function () { return of(data); }), initialize: vi.fn(function (id: number) { calls.push(id); return of({}); }), update: vi.fn(function () { return of({}); }) };
+    service = { load: vi.fn(function () { return of(data); }), initialize: vi.fn(function (id: number) { calls.push(id); return of({}); }), update: vi.fn(function () { return of({}); }), deactivate: vi.fn(function () { return of({}); }) };
     TestBed.configureTestingModule({ imports: [EmployeesComponent], providers: [{ provide: AdminEmployeeService, useValue: service }] });
   });
   it('shows only search, role, designation and status filters and filters inactive employees', async function () {
@@ -49,14 +49,14 @@ describe('Employees & Entitlement', function () {
   it('initialises only active training accounts with known missing balances and reports partial failure', async function () {
     data.rows[2].balanceFailed = true;
     data.rows.push(row(4)); data.rows.push(row(5));
-    data.rows[4].balance = { employeeId: 5, budgetDesignationId: 2, remainingBalance: 700, remainingDays: 3, createdAt: '', updatedAt: '' };
+    data.rows[4].balance = { employeeNumber: 'EMP-' + String(5).padStart(6, '0'), employeeId: 5, budgetDesignationId: 2, remainingBalance: 700, remainingDays: 3, createdAt: '', updatedAt: '' };
     service.initialize.mockImplementation(function (id: number) { calls.push(id); return id === 4 ? throwError(function () { return new HttpErrorResponse({ status: 409, error: { message: 'Already exists' } }); }) : of({}); });
     const fixture = TestBed.createComponent(EmployeesComponent); await fixture.componentInstance.load();
     await fixture.componentInstance.initializeMissing();
     expect(calls).toEqual([1, 4]); expect(fixture.componentInstance.notice()).toContain('1 of 2'); expect(fixture.componentInstance.error()).toContain('Employee 4: Already exists');
   });
   it('uses allocation designation for meters and never writes on opening View or Edit', async function () {
-    const item = data.rows[0]; item.balance = { employeeId: 1, budgetDesignationId: 2, remainingBalance: 700, remainingDays: 3, createdAt: '', updatedAt: '' };
+    const item = data.rows[0]; item.balance = { employeeNumber: 'EMP-' + String(1).padStart(6, '0'), employeeId: 1, budgetDesignationId: 2, remainingBalance: 700, remainingDays: 3, createdAt: '', updatedAt: '' };
     const fixture = TestBed.createComponent(EmployeesComponent); const component = fixture.componentInstance; await component.load();
     expect(component.percent(item, true)).toBe(60); expect(component.percent(item, false)).toBe(70);
     component.open(item, false); component.open(item, true);
@@ -73,13 +73,36 @@ describe('Employees & Entitlement', function () {
     expect(fixture.nativeElement.querySelector('fieldset').disabled).toBe(true);
     expect(fixture.nativeElement.textContent).not.toContain('Save profile');
   });
+  // View 隐藏停用操作；切换 Edit 后必须确认，仍禁止停用自己和已停用账号。
+  // Hide deactivation in View; require confirmation in Edit and retain self/inactive-account protections.
+  it('allows deactivation only from confirmed Edit mode', async function () {
+    const fixture = TestBed.createComponent(EmployeesComponent); fixture.detectChanges(); await fixture.whenStable();
+    const page = fixture.componentInstance; page.open(data.rows[2], false); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.modal-actions .danger')).toBeNull();
+    page.confirmation.set('deactivate'); page.deactivate(); expect(service.deactivate).not.toHaveBeenCalled();
+    page.confirmation.set(null);
+    fixture.nativeElement.querySelector('.modal-actions .primary').click(); fixture.detectChanges();
+    expect(page.mode()).toBe('edit');
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.modal-actions .danger');
+    expect(button.disabled).toBe(false);
+    page.deactivate(); expect(service.deactivate).not.toHaveBeenCalled();
+    button.click(); expect(page.confirmation()).toBe('deactivate');
+    page.deactivate(); await fixture.whenStable(); expect(service.deactivate).toHaveBeenCalledWith(3);
+    expect(service.deactivate).toHaveBeenCalledTimes(1);
+    page.open(data.rows[0], true); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.modal-actions .danger').disabled).toBe(true);
+    page.confirmation.set('deactivate'); page.deactivate(); expect(service.deactivate).toHaveBeenCalledTimes(1);
+    page.open(data.rows[1], true); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.modal-actions .danger')).toBeNull();
+  });
+
   // 管理列表按真实余额跨页排序，未分配余额始终置后。
   // Sort the full employee list by actual balance, always placing unallocated balances last.
   it('sorts employee balances numerically across pages and resets only its page', async function () {
     data.rows = [];
     for (let id = 1; id <= 7; id++) {
       const item = row(id);
-      if (id !== 7) item.balance = { employeeId: id, budgetDesignationId: 1, remainingBalance: [0, 200, 10, 1000, 2, 50, 0][id], remainingDays: 5, createdAt: '', updatedAt: '' };
+      if (id !== 7) item.balance = { employeeNumber: 'EMP-' + String(id).padStart(6, '0'), employeeId: id, budgetDesignationId: 1, remainingBalance: [0, 200, 10, 1000, 2, 50, 0][id], remainingDays: 5, createdAt: '', updatedAt: '' };
       data.rows.push(item);
     }
     const fixture = TestBed.createComponent(EmployeesComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();

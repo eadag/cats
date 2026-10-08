@@ -1,7 +1,7 @@
 // 余额为 null 表示尚未分配，不应当显示为真实的零余额。
 // A null balance means not yet allocated and must not be displayed as an actual zero.
 export interface TeamMemberTraining {
-  employeeId: number;
+  employeeId: number; employeeNumber: string;
   fullName: string;
   designationName: string;
   remainingBudget: number | null;
@@ -13,7 +13,10 @@ export interface TeamTrainingOverview {
   members: TeamMemberTraining[];
 }
 export interface TeamTrainingRecord {
+  courseId: number;
+  courseCode: string;
   applicationId: number;
+  applicationNumber: string;
   courseName: string;
   domainName: string;
   categoryName: string;

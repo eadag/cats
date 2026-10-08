@@ -44,6 +44,13 @@ public class CourseApplicationServiceImpl implements CourseApplicationService {
         this.calculator = calculator;
     }
 
+    // 员工身份来自会话；管理员也只能读取自己的累计奖励。
+    // Obtain identity from the session; even Admin can read only their own total here.
+    @Override
+    public long getMyEarnedLightning() {
+        return applications.sumEarnedLightning(access.current().getEmployeeId());
+    }
+
     // 管理员只读查询全部申请，包含历史状态；不更改员工或审批记录。
     // Let an admin read all applications, including historical states, without changing employee or review records.
     @Override
@@ -68,12 +75,12 @@ public class CourseApplicationServiceImpl implements CourseApplicationService {
         for (CourseApplication application : getMyApplications()) {
             CourseBatch batch = application.getCourseBatch();
             Course course = batch.getCourse();
-            records.add(new PersonalApplicationRecord(application.getApplicationId(), course.getCourseName(),
+            records.add(new PersonalApplicationRecord(application.getApplicationId(), course.getCourseId(), course.getCourseName(),
                 course.getCourseDomain().getDomainName().name(), course.getCourseCategory().getCategoryName().name(),
                 course.getTrainingProvider().getProviderName(), batch.getStartDate(), batch.getStartTime(),
                 calculator.trainingDays(batch), batch.getCourseFee(), batch.getBatchSize(), applications.countOccupiedSeats(batch.getBatchId()), application.getApplicationStatus(),
                 application.getJustification(), application.getDissemination(), application.getReviewComment(),
-                application.getExperienceComment(), application.getSubmittedAt(), application.getCompletedAt(), application.getVersion(),
+                application.getExperienceComment(), application.getSatisfactionRating(), application.getSubmittedAt(), application.getCompletedAt(), application.getVersion(),
                 application.isPendingReview() && validator.isBeforeStart(batch),
                 (application.isPendingReview() || application.getApplicationStatus() == ApplicationStatus.APPROVED) && validator.isBeforeStart(batch),
                 application.getApplicationStatus() == ApplicationStatus.APPROVED && validator.isCompletedPeriod(batch)));
@@ -136,7 +143,7 @@ public class CourseApplicationServiceImpl implements CourseApplicationService {
             Course course = batch.getCourse();
             Employee reviewer = application.getReviewedBy();
             ApplicationStatus decision = originalDecision(application);
-            records.add(new TeamApplicationRecord(application.getApplicationId(), owner.getFullName(), course.getCourseName(),
+            records.add(new TeamApplicationRecord(application.getApplicationId(), course.getCourseId(), owner.getEmployeeId(), owner.getFullName(), course.getCourseName(),
                 course.getCourseDomain().getDomainName().name(), course.getCourseCategory().getCategoryName().name(),
                 course.getTrainingProvider().getProviderName(), batch.getStartDate(), calculator.endDate(batch), batch.getStartTime(),
                 calculator.trainingDays(batch), batch.getCourseFee(), application.getApplicationStatus(),
@@ -271,11 +278,11 @@ public class CourseApplicationServiceImpl implements CourseApplicationService {
     // After the final course date, let the owner complete an approved application with feedback; check expectedVersion and retain the consumed allowance.
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
-    public CourseApplication completeApplication(Long applicationId, String experience, Integer expectedVersion) {
+    public CourseApplication completeApplication(Long applicationId, String experience, Integer satisfactionRating, Integer expectedVersion) {
         CourseApplication application = lock(applicationId, expectedVersion);
         access.owner(access.staff(), application.getTrainingBalance().getEmployee());
         validator.requireCompletedPeriod(application.getCourseBatch());
-        application.complete(ServiceChecks.text(experience, "Training experience", 255));
+        application.complete(ServiceChecks.text(experience, "Training experience", 255), satisfactionRating);
         return applications.saveAndFlush(application);
     }
 

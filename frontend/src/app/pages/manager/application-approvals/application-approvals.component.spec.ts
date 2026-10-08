@@ -8,7 +8,7 @@ import type { TeamApplication } from '../../../models/team-application.model';
 // 示例仅用于隔离测试，覆盖待审批与多种历史状态。
 // Fixtures are isolated test data covering pending requests and multiple historical states.
 function record(id: number, status: TeamApplication['status'] = 'APPLIED', decision: TeamApplication['decision'] = null): TeamApplication {
-  return { applicationId: id, employeeName: 'Employee ' + id, courseName: 'Java ' + id, domainName: 'TECHNOLOGY',
+  return { courseId: 1, courseCode: 'CRS-' + String(1).padStart(6, '0'), applicationNumber: 'APP-' + String(id).padStart(6, '0'), employeeId: 1, employeeNumber: 'EMP-' + String(1).padStart(6, '0'), applicationId: id, employeeName: 'Employee ' + id, courseName: 'Java ' + id, domainName: 'TECHNOLOGY',
     categoryName: 'EXTERNAL', providerName: 'Training Provider', startDate: '2030-01-07', endDate: '2030-01-08', startTime: '09:00:00',
     trainingDays: 2, courseFee: 400, status, justification: 'Learn useful skills', dissemination: null,
     submittedAt: '2030-01-03T10:00:00', reviewedAt: decision ? '2030-01-04T10:00:00' : null,
@@ -144,7 +144,7 @@ describe('Application Approvals', function () {
     fixture.nativeElement.querySelector('table th[sortKey="courseName"] button').click(); fixture.detectChanges();
     expect(page.pages.pending()).toBe(1); expect(page.pages.history()).toBe(3);
     expect(page.visible('pending').map(function (r) { return r.courseName; })).toEqual(['Java 1', 'Java 2', 'Java 3', 'Java 4', 'Java 5']);
-    expect(page.sorts.history.key()).toBe(''); expect(service.calls.length).toBe(0);
+    expect(page.sorts.history.key()).toBe('reviewedAt'); expect(service.calls.length).toBe(0);
   });
 
   // 点击课程名称打开对应审批窗口，历史记录只读且浏览不会提交审批。
@@ -165,6 +165,55 @@ describe('Application Approvals', function () {
     expect(page.selected()).toEqual(history);
     expect(dialog.querySelector('textarea')).toBeNull();
     expect(dialog.querySelector('.primary')).toBeNull(); expect(service.calls).toEqual([]);
+  });
+
+  // 待审批列表和详情显示当前余额，零和半天必须保留真实数值。
+  // Show current balances in pending rows and details while preserving zero amounts and half days.
+  it('shows current allowance in pending columns and review details, not historical snapshots', function () {
+    service.records[0] = {...service.records[0], remainingBudget: 0, remainingDays: 0.5};
+    const fixture = rendered(); const page = fixture.componentInstance;
+    const pending: HTMLTableElement = fixture.nativeElement.querySelector('table[aria-label="Pending Applications"]');
+    expect(pending.querySelectorAll('th').length).toBe(9);
+    expect(pending.querySelector('th[aria-sort=ascending]')?.textContent).toContain('Submitted On');
+    expect(pending.querySelectorAll('thead svg path').length).toBe(1);
+    expect(pending.querySelector('thead')!.textContent).toContain('Remaining Budget (SGD)');
+    expect(pending.querySelector('thead')!.textContent).toContain('Remaining Training Days');
+    expect(pending.querySelector('tbody tr')!.textContent).toContain('$0.00');
+    expect(pending.querySelector('tbody tr')!.textContent).toContain('0.5');
+    page.open(service.records[0]); fixture.detectChanges();
+    const balance: HTMLElement = fixture.nativeElement.querySelector('.current-allowance');
+    expect(balance.textContent).toContain('SGD0.00'); expect(balance.textContent).toContain('0.5 days');
+    expect(balance.textContent).toContain('including this application');
+    page.close(); page.open(service.records[2]); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.current-allowance')).toBeNull();
+    expect(fixture.nativeElement.querySelector('table[aria-label="Approval History"] thead').textContent).not.toContain('Remaining');
+  });
+
+  // 余额未知时不能伪装成零，也不会改变已有审批权限。
+  // Never represent missing balances as zero or change existing review permissions.
+  it('shows unavailable balances honestly without inventing zero or blocking valid reviews', function () {
+    const fixture = rendered(); const page = fixture.componentInstance;
+    const cells = fixture.nativeElement.querySelectorAll('table[aria-label="Pending Applications"] tbody tr:first-child .balance-value');
+    expect(cells[0].textContent.trim()).toBe('—'); expect(cells[1].textContent.trim()).toBe('—');
+    page.open(service.records[0]); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.current-allowance').textContent).toContain('Not available');
+    expect(fixture.nativeElement.querySelector('dialog .primary').disabled).toBe(false);
+  });
+
+  // 剩余预算和天数按数值排序，点击刷新后读取新的当前余额。
+  // Sort remaining budget and days numerically, and fetch new balances when Refresh is clicked.
+  it('sorts both remaining balance columns and reloads current values', function () {
+    service.records[0] = {...service.records[0], remainingBudget: 900, remainingDays: 0.5};
+    service.records[1] = {...service.records[1], remainingBudget: 100, remainingDays: 5};
+    const fixture = rendered(); const page = fixture.componentInstance;
+    fixture.nativeElement.querySelector('th[sortKey="remainingBudget"] button').click(); fixture.detectChanges();
+    expect(page.visible('pending')[0].applicationId).toBe(2);
+    fixture.nativeElement.querySelector('th[sortKey="remainingDays"] button').click(); fixture.detectChanges();
+    expect(page.visible('pending')[0].applicationId).toBe(1);
+    service.records[0] = {...service.records[0], remainingBudget: 500, remainingDays: 1.5};
+    fixture.nativeElement.querySelector('.page-heading button').click(); fixture.detectChanges();
+    expect(page.records()[0].remainingBudget).toBe(500); expect(service.loads).toBe(2);
+    expect(service.calls.length).toBe(0);
   });
 
 });

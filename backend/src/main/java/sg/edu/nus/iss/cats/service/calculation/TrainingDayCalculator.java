@@ -3,6 +3,7 @@ package sg.edu.nus.iss.cats.service.calculation;
 import java.time.DayOfWeek;
 import java.math.BigDecimal;
 import sg.edu.nus.iss.cats.entity.CourseBatch;
+import sg.edu.nus.iss.cats.entity.Course;
 import sg.edu.nus.iss.cats.enums.CourseCategoryName;
 import java.time.LocalDate;
 import java.util.List;
@@ -50,15 +51,14 @@ public class TrainingDayCalculator {
         return true;
     }
 
-    // 由开始日和日历跨度推算结束日；0.5 的结束日就是开始日，整数跨度按开始日加上天数减一计算。
-    // Derive the end date from the start and calendar span; 0.5 ends on the start date, while a whole span ends at start plus duration minus one.
+    // 由开始日和日历跨度推算结束日；向上取整后推算结束日期，含半天的课程在最后一天只上半天。
+    // Derive the end date from the start and calendar span; round up the span and treat the final date as half a day for fractional durations.
     public LocalDate endDate(LocalDate start, BigDecimal duration) {
         if (start == null || duration == null || duration.signum() <= 0)
             throw new IllegalArgumentException("Start date and a positive duration are required");
-        if (duration.compareTo(new BigDecimal("0.5")) == 0) return start;
-        if (duration.stripTrailingZeros().scale() > 0 || duration.compareTo(new BigDecimal("366")) > 0)
-            throw new IllegalArgumentException("Duration must be 0.5 or a whole calendar span up to 366 days");
-        return start.plusDays(duration.longValueExact() - 1L);
+        if (duration.remainder(new BigDecimal("0.5")).signum() != 0 || duration.compareTo(new BigDecimal("366")) > 0)
+            throw new IllegalArgumentException("Duration must use half-day increments up to 366 calendar days");
+        return start.plusDays(duration.setScale(0, java.math.RoundingMode.CEILING).longValueExact() - 1L);
     }
 
     // 读取批次的开始日期和时长，复用日期计算方法返回结束日；不新增或保存结束日期字段。
@@ -71,13 +71,13 @@ public class TrainingDayCalculator {
     // Calculate a batch's charged training days; an internal half-day on a working date counts as 0.5, while other batches exclude weekends and holidays.
     public BigDecimal trainingDays(CourseBatch batch) {
         LocalDate end = endDate(batch);
-        if (batch.getDuration().compareTo(new BigDecimal("0.5")) == 0) {
-            if (batch.getCourse().getCourseCategory().getCategoryName() != CourseCategoryName.INTERNAL)
-                throw new IllegalArgumentException("Half-day sessions are only allowed for internal training");
-            if (isWorkingDay(batch.getStartDate())) return new BigDecimal("0.5");
-            return BigDecimal.ZERO;
-        }
-        return BigDecimal.valueOf(countWorkingDays(batch.getStartDate(), end));
+        Course.validateDuration(batch.getCourse().getCourseCategory(), batch.getDuration());
+        BigDecimal days = BigDecimal.valueOf(countWorkingDays(batch.getStartDate(), end));
+        // 末日为工作日时只计半天；假期或周末不额外扣减半天。
+        // Count only half of the final working date; never subtract half a day from a holiday or weekend.
+        if (batch.getDuration().remainder(BigDecimal.ONE).signum() != 0 && isWorkingDay(end))
+            days = days.subtract(new BigDecimal("0.5"));
+        return days;
     }
 
     // 按包含首尾日期的区间判断两个批次是否重叠；当前没有结束时间，因此不会区分同一天的上午和下午。

@@ -93,6 +93,32 @@ class BasicAuthIntegrationTests {
     Long staffId, adminId, managerId, dualId, outsiderId, batchId, courseId, providerId;
     String passwordHash;
 
+    // 评价接口必须登录，分页参数无效时拒绝，响应不包含员工账号资料。
+    // Require authentication, reject invalid pages and omit employee account data from review responses.
+    @Test
+    void courseReviewEndpointRequiresAuthenticationAndUsesFixedPageSize() throws Exception {
+        mvc.perform(get("/api/courses/" + courseId + "/reviews")).andExpect(status().isUnauthorized());
+        var session = loginSession("staff");
+        mvc.perform(get("/api/courses/" + courseId + "/reviews").session(session))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.pageSize").value(4))
+            .andExpect(jsonPath("$.page").value(1)).andExpect(jsonPath("$.items").isArray());
+        mvc.perform(get("/api/courses/" + courseId + "/reviews?page=0").session(session)).andExpect(status().isBadRequest());
+    }
+
+    // 累计接口只使用会话本人身份，支持各角色入口；匿名访问被拒绝。
+    // The total endpoint uses session identity in every entrance and rejects anonymous access.
+    @Test
+    void earnedLightningRequiresSessionAndSupportsAllEntrances() throws Exception {
+        mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(status().isUnauthorized());
+        for (String username : List.of("staff", "manager", "dual")) {
+            mvc.perform(get("/api/course-applications/me/earned-lightning").session(loginSession(username)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0))
+                .andExpect(header().string("Cache-Control", "no-store"));
+        }
+        mvc.perform(get("/api/course-applications/me/earned-lightning").session(loginSession("dual", LoginMode.ADMIN)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+    }
+
     // 提交真实 BCrypt 密码的测试员工，保证登录接口读取的是数据库记录。
     // Commit employees with real BCrypt hashes so login reads actual database records.
     @BeforeEach
@@ -137,8 +163,8 @@ class BasicAuthIntegrationTests {
                 CourseDomain domain = new CourseDomain("TECH", CourseDomainName.TECHNOLOGY, true); em.persist(domain);
                 TrainingProvider provider = new TrainingProvider("Provider", "p@example.com", "123", "https://example.com");
                 em.persist(provider); providerId = provider.getProviderId();
-                Course course = new Course("Java", category, domain, provider); em.persist(course); courseId = course.getCourseId();
-                CourseBatch batch = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 7), BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(9, 0), 20);
+                Course course = new Course("Java", category, domain, provider, new BigDecimal("100"), java.math.BigDecimal.ONE); em.persist(course); courseId = course.getCourseId();
+                CourseBatch batch = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), 20);
                 em.persist(batch); batchId = batch.getBatchId();
                 return null;
             }
@@ -177,17 +203,16 @@ class BasicAuthIntegrationTests {
             // Create fixtures in dedicated H2 only; real MySQL data remains untouched.
             @Override public Void doInTransaction(TransactionStatus status) {
                 Course course = em.find(Course.class, courseId);
-                CourseBatch span = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 4),
-                    new BigDecimal("5"), new BigDecimal("100"), LocalTime.of(9, 0), 20);
+                Course spanCourse = new Course("Calendar span", course.getCourseCategory(), course.getCourseDomain(), course.getTrainingProvider(), course.getCourseFee(), new BigDecimal("5")); em.persist(spanCourse);
+                CourseBatch span = new CourseBatch(spanCourse, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 4), LocalTime.of(9, 0), 20);
                 em.persist(span);
                 for (ApplicationStatus state : ApplicationStatus.values()) {
                     dashboardApplication(staffId, span, state);
                 }
                 CourseCategory internal = new CourseCategory(CourseCategoryName.INTERNAL, "INT"); em.persist(internal);
-                Course halfCourse = new Course("Internal half day", internal, course.getCourseDomain(), course.getTrainingProvider());
+                Course halfCourse = new Course("Internal half day", internal, course.getCourseDomain(), course.getTrainingProvider(), new BigDecimal("100"), new BigDecimal("0.5"));
                 em.persist(halfCourse);
-                CourseBatch half = new CourseBatch(halfCourse, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 9),
-                    new BigDecimal("0.5"), BigDecimal.ZERO, LocalTime.of(13, 0), 20); em.persist(half);
+                CourseBatch half = new CourseBatch(halfCourse, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 9), LocalTime.of(13, 0), 20); em.persist(half);
                 dashboardApplication(dualId, half, ApplicationStatus.APPROVED);
                 Employee outsider = em.find(Employee.class, outsiderId);
                 em.persist(new EmployeeTrainingBalance(outsider, new BigDecimal("1000"), BigDecimal.TEN, outsider.getDesignation()));

@@ -1,5 +1,7 @@
 package sg.edu.nus.iss.cats.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import sg.edu.nus.iss.cats.support.BusinessNumber;
 import sg.edu.nus.iss.cats.entity.CourseApplication;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,7 +11,7 @@ import sg.edu.nus.iss.cats.enums.ApplicationStatus;
 // 返回公开字段，不直接序列化 JPA 实体或关联对象图。
 // Expose selected fields without serializing JPA entities or their object graphs.
 public record CourseApplicationResponse(
-    Long applicationId, 
+    Long applicationId,
     Long employeeId, 
     Long batchId, 
     String justification,
@@ -18,7 +20,8 @@ public record CourseApplicationResponse(
     Long reviewedBy, 
     String reviewComment, 
     LocalDateTime reviewedAt, 
-    String experienceComments, 
+    String experienceComments,
+    Integer satisfactionRating,
     LocalDateTime completedAt, 
     LocalDateTime submittedAt, 
     LocalDateTime updatedAt, 
@@ -30,7 +33,7 @@ public record CourseApplicationResponse(
         return new CourseApplicationResponse(item.getApplicationId(), item.getTrainingBalance().getEmployeeId(), item.getCourseBatch().getBatchId(),
             item.getJustification(), item.getDissemination(), item.getApplicationStatus(),
             item.getReviewedBy() == null ? null : item.getReviewedBy().getEmployeeId(),
-            item.getReviewComment(), item.getReviewAt(), item.getExperienceComment(), item.getCompletedAt(),
+            item.getReviewComment(), item.getReviewAt(), item.getExperienceComment(), item.getSatisfactionRating(), item.getCompletedAt(),
             item.getSubmittedAt(), item.getUpdatedAt(), item.getVersion());
     }
 
@@ -43,4 +46,15 @@ public record CourseApplicationResponse(
         }
         return responses;
     }
+
+
+    // 根据主键返回申请编号，不增加数据库字段。
+    // Derive the application number from its key without adding a database column.
+    @JsonProperty("applicationNumber")
+    public String applicationNumber() { return BusinessNumber.application(applicationId); }
+
+    // 展示员工编号，关联查询继续使用数字主键。
+    // Expose the employee number while keeping numeric keys for associations.
+    @JsonProperty("employeeNumber")
+    public String employeeNumber() { return BusinessNumber.employee(employeeId); }
 }

@@ -39,9 +39,9 @@ export class CourseApplicationService {
 
   // 提交必填培训反馈和当前版本；只有服务端确认后才进入课程历史。
   // Submit required training feedback and the current version; move into history only after server confirmation.
-  completeApplication(id: number, experienceComments: string, expectedVersion: number): Observable<ApplicationCompletion> {
+  completeApplication(id: number, experienceComments: string, satisfactionRating: number, expectedVersion: number): Observable<ApplicationCompletion> {
     return this.http.post<ApplicationCompletion>(environment.apiBaseUrl + '/course-applications/' + id + '/complete',
-      { experienceComments, expectedVersion }).pipe(this.pendingTasks.refreshAfterSuccess());
+      { experienceComments, satisfactionRating, expectedVersion }).pipe(this.pendingTasks.refreshAfterSuccess());
   }
 
 }

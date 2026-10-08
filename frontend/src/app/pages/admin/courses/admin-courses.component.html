@@ -59,7 +59,7 @@
                 }
               </select></label
             ><label
-              >Category <span class="required-marker" aria-hidden="true">*</span><select name="category" [(ngModel)]="courseForm.categoryId" required>
+              >Category <span class="required-marker" aria-hidden="true">*</span><select name="category" [(ngModel)]="courseForm.categoryId" (ngModelChange)="onCourseCategoryChange()" [disabled]="courseHasHistory" required>
                 <option [ngValue]="null" disabled>Select category</option>
                 @for (item of catalogue.categories; track item.categoryId) {
                   <option [ngValue]="item.categoryId">{{ display(item.categoryName) }}</option>
@@ -78,6 +78,24 @@
                 }
               </select></label
             >
+            <label>Course Fee (SGD) <span class="required-marker" aria-hidden="true">*</span>
+              <input name="courseFee" type="number" [(ngModel)]="courseForm.courseFee"
+                [readOnly]="internalCourse || courseHasHistory" [min]="internalCourse ? 0 : 0.01"
+                max="99999999.99" step="0.01" required />
+            </label>
+            <label>Course Duration (Calendar Days) <span class="required-marker" aria-hidden="true">*</span>
+              <input name="duration" type="number" [(ngModel)]="courseForm.duration" [readOnly]="courseHasHistory"
+                [min]="internalCourse ? 0.5 : 1" max="366" [step]="internalCourse ? 0.5 : 1" required />
+            </label>
+            <p class="hint">All batches share this duration. Internal Training allows half-day increments; the final date is a half day when the duration ends in .5.</p>
+            @if (courseHasHistory) { <p class="hint">Course fee, duration and category cannot change once applications exist.</p> }
+            <label class="wide-field">Course Description <span class="required-marker" aria-hidden="true">*</span>
+              <textarea name="description" [(ngModel)]="courseForm.description" required maxlength="2000" rows="3" placeholder="Describe the course and what employees will learn."></textarea>
+            </label>
+            <label>Difficulty <span class="required-marker" aria-hidden="true">*</span><select name="difficulty" [(ngModel)]="courseForm.difficulty" required><option [ngValue]="null" disabled>Select difficulty</option><option value="BASIC">Basic</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option></select></label>
+            <label>Standard Training Days <span class="required-marker" aria-hidden="true">*</span><input name="standardDays" type="number" min="0.5" max="366" step="0.5" required [(ngModel)]="courseForm.standardTrainingDays" /></label>
+            <div class="wide-field gem-preview"><span>Course level</span><app-course-level [count]="previewLevel" /><small>Difficulty score (1–3) + duration score (1–3) − 1. Duration: up to 1 day / up to 3 days / over 3 days. Actual allowance uses the selected batch.</small></div>
+            <div class="wide-field cover-editor"><img [src]="imagePreview" alt="Course cover preview" /><div><span>Course Image</span><input #imageInput id="course-image" type="file" accept="image/png,image/jpeg" hidden (change)="chooseImage($event)" /><div class="image-picker"><button type="button" (click)="imageInput.click()">Choose image</button><span>{{ imageFile?.name || 'No new image selected' }}</span></div><p class="hint">PNG or JPEG, up to 5 MB. Leave unchanged to keep the current cover.</p><button type="button" (click)="clearImage()">Use default cover</button></div></div>
           </fieldset>
           @if (
             !catalogue.categories.length || !catalogue.domains.length || !catalogue.providers.length
@@ -113,7 +131,7 @@
             </button>
           </div>
         </div>
-        @if (categoryChanged) { <p class="hint">Save the course category before editing its batches.</p> }
+        @if (categoryChanged) { <p class="hint">Save the course fee, duration and category before editing its batches.</p> }
         @if (batchEditor()) {
 <app-admin-dialog [title]="batchId == null ? 'Add Batch' : 'Edit Batch'" [busy]="busy()" (dismiss)="batchEditor.set(false); error.set('')">
           @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
@@ -136,27 +154,9 @@
                   [readOnly]="batchId !== null && hasHistory(batchId)"
                   [(ngModel)]="batchForm.startTime"
                   required /></label
-              ><label
-                >Calendar duration <span class="required-marker" aria-hidden="true">*</span><input
-                  name="duration"
-                  type="number"
-                  [readOnly]="batchId !== null && hasHistory(batchId)"
-                  [(ngModel)]="batchForm.duration"
-                  min="0.5"
-                  max="366"
-                  step="0.5"
-                  required /></label
-              ><label
-                >Course fee (SGD) <span class="required-marker" aria-hidden="true">*</span><input
-                  name="fee"
-                  type="number"
-                  [readOnly]="internalBatch || (batchId !== null && hasHistory(batchId))"
-                  [(ngModel)]="batchForm.courseFee"
-                  min="0"
-                  max="99999999.99"
-                  step="0.01"
-                  required
-              /></label>
+              >
+              <label>Course Duration (Calendar Days)<input type="number" [value]="course.duration" readonly /></label>
+              <label>Course Fee (SGD)<input type="number" [value]="course.courseFee" readonly /></label>
               @if (batchId !== null) {
                 <label>Enrolled participants<input type="number" [value]="applicants(batchId)" readonly /></label>
               }
@@ -165,9 +165,9 @@
                 [(ngModel)]="batchForm.batchSize" required /></label>
             </fieldset>
             <p class="hint">
-              Only Internal Training permits 0.5 day. New batches open for applications immediately.
+              Internal Training permits half-day increments. New batches open for applications immediately.
               New batches default to 20 participants. Edit Maximum Participants to change the limit.
-              Existing applications protect the schedule and fee. Capacity cannot be lower than occupied seats.
+              Existing applications protect the schedule, duration and fee. Capacity cannot be lower than occupied seats.
             </p>
             <div class="actions">
               <button type="button" [disabled]="busy()" (click)="batchEditor.set(false); error.set('')">
@@ -181,7 +181,7 @@
         }
         <table aria-label="Course batches">
           <thead>
-            <tr>
+            <tr><th scope="col" class="course-id-column" appSortHeader [sorter]="batchSort" sortKey="courseId" (sortChange)="batchPage = 1">Course ID</th>
               <th appSortHeader [sorter]="batchSort" sortKey="startDate" (sortChange)="batchPage = 1">Start date</th>
               <th appSortHeader [sorter]="batchSort" sortKey="startTime" (sortChange)="batchPage = 1">Time</th>
               <th appSortHeader [sorter]="batchSort" sortKey="end" (sortChange)="batchPage = 1">End date</th>
@@ -195,7 +195,7 @@
           <tbody>
             @for (batch of batchRows; track batch.batchId) {
               <tr>
-                <td>{{ batch.startDate }}</td>
+                <td class="business-number" [title]="batch.courseCode">{{ batch.courseCode }}</td><td>{{ batch.startDate }}</td>
                 <td>{{ batch.startTime.slice(0, 5) }}</td>
                 <td>{{ end(batch.startDate, batch.duration) }}</td>
                 <td>{{ batch.trainingDays }}</td>
@@ -235,7 +235,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="8" class="empty">No batches for this course yet.</td>
+                <td colspan="9" class="empty">No batches for this course yet.</td>
               </tr>
             }
           </tbody>
@@ -284,11 +284,12 @@
       </div>
       <table aria-label="Course catalogue">
         <thead>
-          <tr>
+          <tr><th scope="col" class="course-id-column" appSortHeader [sorter]="listSort" sortKey="courseId" (sortChange)="page = 1">Course ID</th>
             <th style="width: 17%" appSortHeader [sorter]="listSort" sortKey="courseName" (sortChange)="page = 1">Course</th>
             <th appSortHeader [sorter]="listSort" sortKey="domain" (sortChange)="page = 1">Domain</th>
             <th appSortHeader [sorter]="listSort" sortKey="category" (sortChange)="page = 1">Category</th>
             <th appSortHeader [sorter]="listSort" sortKey="provider" (sortChange)="page = 1">Provider</th>
+            <th appSortHeader [sorter]="listSort" sortKey="courseFee" (sortChange)="page = 1">Course Fee</th>
             <th title="Enrolled / maximum participants for each batch">Batch Size</th>
             <th appSortHeader [sorter]="listSort" sortKey="status" (sortChange)="page = 1">Status</th>
             <th style="width: 17%">Actions</th>
@@ -296,10 +297,10 @@
         </thead>
         <tbody>
           @for (course of rows; track course.courseId) {
-            <tr>
+            <tr><td class="business-number" [title]="course.courseCode">{{ course.courseCode }}</td>
               <td [title]="course.courseName">
                 <strong>{{ course.courseName }}</strong
-                ><small>#{{ course.courseId }}</small>
+                >
               </td>
               <td [title]="name('domain', course.domainId)">
                 {{ name('domain', course.domainId) }}
@@ -310,6 +311,7 @@
               <td [title]="name('provider', course.providerId)">
                 {{ name('provider', course.providerId) }}
               </td>
+              <td>{{ course.courseFee | currency: 'SGD' : 'symbol-narrow' }}</td>
               <td [title]="'Enrolled / maximum participants per batch: ' + batchSizeSummary(course.courseId)">{{ batchSizeSummary(course.courseId) }}</td>
               <td>
                 <span class="badge" [attr.data-status]="course.active">{{
@@ -326,7 +328,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="7" class="empty">No courses match your filters.</td>
+              <td colspan="9" class="empty">No courses match your filters.</td>
             </tr>
           }
         </tbody>

@@ -35,6 +35,21 @@ public class CourseController {
         return CourseResponse.fromList(service.getActiveCourses());
     }
 
+    // 仅返回匿名汇总分，不公开员工姓名或个人反馈。
+    // Return aggregate ratings without exposing employee names or individual feedback.
+    @GetMapping("/course-ratings")
+    public List<sg.edu.nus.iss.cats.service.model.CourseRating> getCourseRatings() {
+        return service.getCourseRatings();
+    }
+
+    // 使用固定四条的分页，只向已登录且可查看该课程的用户展示真实评价。
+    // Use fixed four-item pages and expose genuine reviews only to authenticated course viewers.
+    @GetMapping("/courses/{courseId}/reviews")
+    public sg.edu.nus.iss.cats.service.model.CourseReviewPage getCourseReviews(
+            @PathVariable @Positive Long courseId, @RequestParam(defaultValue = "1") int page) {
+        return service.getCourseReviews(courseId, page);
+    }
+
     // 按关键字搜索启用课程。
     // Search active courses by keyword.
     @GetMapping("/courses/search")
@@ -67,7 +82,7 @@ public class CourseController {
     // Let an admin create a course linked to existing reference records.
     @PostMapping("/courses")
     public ResponseEntity<CourseResponse> createCourse(@Valid @RequestBody CourseRequest request) {
-        CourseResponse response = CourseResponse.from(service.createCourse(request.courseName(), request.categoryId(), request.domainId(), request.providerId()));
+        CourseResponse response = CourseResponse.from(service.createCourse(request.courseName(), request.categoryId(), request.domainId(), request.providerId(), request.description(), request.difficulty(), request.standardTrainingDays(), request.courseFee(), request.duration()));
         return ResponseEntity.created(URI.create("/api/courses/" + response.courseId())).body(response);
     }
 
@@ -75,7 +90,7 @@ public class CourseController {
     // Let an admin update course details.
     @PutMapping("/courses/{courseId}")
     public CourseResponse updateCourse(@PathVariable @Positive Long courseId, @Valid @RequestBody CourseRequest request) {
-        return CourseResponse.from(service.updateCourse(courseId, request.courseName(), request.categoryId(), request.domainId(), request.providerId()));
+        return CourseResponse.from(service.updateCourse(courseId, request.courseName(), request.categoryId(), request.domainId(), request.providerId(), request.description(), request.difficulty(), request.standardTrainingDays(), request.courseFee(), request.duration()));
     }
 
     // 管理员启用课程。
