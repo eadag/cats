@@ -1,6 +1,10 @@
-import { Component, Input, signal } from '@angular/core';
+import { Component, HostListener, Input, OnChanges, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { Subject, switchMap, timer } from 'rxjs';
+import { PendingTasksService, PendingTaskCounts, PendingWorkspace } from '../../services/pending-tasks.service';
+import { PendingCountComponent } from './pending-count.component';
 
 import { AdminNavigationComponent } from './admin-navigation.component';
 
@@ -19,11 +23,15 @@ interface NavigationItem {
 @Component({
   selector: 'app-top-navigation',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, AdminNavigationComponent],
+  imports: [RouterLink, RouterLinkActive, AdminNavigationComponent, PendingCountComponent],
   templateUrl: './top-navigation.component.html',
   styleUrl: './top-navigation.component.scss'
 })
-export class TopNavigationComponent {
+export class TopNavigationComponent implements OnChanges {
+  readonly pendingCounts = signal<PendingTaskCounts>({});
+  private readonly refreshRequests = new Subject<PendingWorkspace>();
+  private lastWorkspace: PendingWorkspace | null = null;
+
 
   // 父组件必须传入从后端取得的当前会话信息。
   // The parent must supply the current session obtained from the backend.
@@ -43,7 +51,8 @@ export class TopNavigationComponent {
   // Inject the authentication service and router needed for logout.
   constructor(
     private readonly authService: AuthService,
-    private readonly router: Router
+    private readonly router: Router,
+    private readonly pendingTasks: PendingTasksService
   ) {
     this.currentUrl.set(this.router.url);
     const page = this;
@@ -51,9 +60,48 @@ export class TopNavigationComponent {
       // 导航成功后才更新当前视图，不提前显示未获准进入的菜单。
       // Update the workspace only after successful navigation, never before access is granted.
       next(event): void {
-        if (event instanceof NavigationEnd) page.currentUrl.set(event.urlAfterRedirects);
+        if (event instanceof NavigationEnd) {
+          page.currentUrl.set(event.urlAfterRedirects);
+          page.refreshPendingCounts();
+        }
       }
     });
+    // 新的视图或刷新会取消旧请求，避免慢响应覆盖切换后的角标。
+    // Cancel older reads on refresh or workspace changes so slow responses cannot overwrite the new view.
+    this.refreshRequests.pipe(switchMap(function (workspace) { return page.pendingTasks.load(workspace); }), takeUntilDestroyed())
+      .subscribe(function (counts) { page.pendingCounts.set(counts); });
+    this.pendingTasks.changes.pipe(takeUntilDestroyed()).subscribe(function () { page.refreshPendingCounts(); });
+    // 当前页每三十秒更新一次，离开页面后自动清理；隐藏标签页不轮询。
+    // Refresh every thirty seconds with automatic teardown; do not poll hidden tabs.
+    timer(30000, 30000).pipe(takeUntilDestroyed()).subscribe(function () {
+      if (document.visibilityState === 'visible') page.refreshPendingCounts();
+    });
+  }
+
+  // 会话变化时先清除旧账号数字，再按当前入口重新读取。
+  // Clear the previous account's counts before reading for a changed session.
+  ngOnChanges(): void {
+    this.lastWorkspace = null;
+    this.pendingCounts.set({});
+    this.refreshPendingCounts();
+  }
+
+  // 只读取当前视图有权限访问的待办；普通员工不会请求团队审批接口。
+  // Load only the current workspace's tasks; ordinary staff never request team-review endpoints.
+  refreshPendingCounts(): void {
+    if (!this.session || this.isLoggingOut()) return;
+    const workspace: PendingWorkspace = this.session.loginMode === 'ADMIN' ? 'ADMIN' : this.isManagerView ? 'MANAGER' : 'STAFF';
+    if (workspace !== this.lastWorkspace) this.pendingCounts.set({});
+    this.lastWorkspace = workspace;
+    this.refreshRequests.next(workspace);
+  }
+
+  // 回到浏览器或标签页时同步其他用户已经处理的数量。
+  // Refresh on returning to the browser or tab to pick up work completed by other users.
+  @HostListener('window:focus')
+  @HostListener('document:visibilitychange')
+  onReturnToPage(): void {
+    if (document.visibilityState === 'visible') this.refreshPendingCounts();
   }
 
   // 根据当前入口确定品牌按钮和首页菜单的地址。

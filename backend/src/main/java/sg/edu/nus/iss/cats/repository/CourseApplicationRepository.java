@@ -36,6 +36,12 @@ public interface CourseApplicationRepository extends JpaRepository<CourseApplica
     Optional<CourseApplication> findForUpdate(@Param("id") Long id);
 
     boolean existsByCourseBatch_BatchIdAndApplicationStatusIn(Long batchId, Collection<ApplicationStatus> statuses);
+    // 待审批、已批准及已完成申请占名额；拒绝、撤回和取消不占名额。
+    // Pending, approved and completed applications occupy seats; rejected, withdrawn and cancelled ones do not.
+    @Query("select count(a) from CourseApplication a where a.courseBatch.batchId = :batchId "
+            + "and a.applicationStatus in ('APPLIED', 'UPDATED', 'APPROVED', 'COMPLETED')")
+    long countOccupiedSeats(@Param("batchId") Long batchId);
+
     boolean existsByCourseBatch_BatchId(Long batchId);
     boolean existsByCourseBatch_Course_CourseId(Long courseId);
     List<CourseApplication> findByCourseBatch_BatchIdOrderByTrainingBalance_EmployeeIdAsc(Long batchId);

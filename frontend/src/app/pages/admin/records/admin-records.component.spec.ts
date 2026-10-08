@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { AdminRecordsComponent, AdminRecordRow } from './admin-records.component';
@@ -45,6 +46,7 @@ function row(id: number, status = 'APPLIED'): AdminRecordRow {
     end: '2026-10-07',
     days: 4,
     fee: 100,
+    batchSize: 20, enrolledCount: 3,
     status,
     reviewer: 'Manager',
   };
@@ -81,4 +83,35 @@ describe('Admin record boundaries', function () {
     expect(api.action).not.toHaveBeenCalled();
     expect(claimApi.getEvidence).not.toHaveBeenCalled();
   });
+});
+
+// 通过渲染模板验证详情入口与付款入口分离，不调用真实接口。
+// Verify separate details and payment controls in the rendered template without real API calls.
+describe('Admin course-name details', function () {
+  for (const claimsMode of [false, true]) {
+    it('opens the selected record from the course name in ' + (claimsMode ? 'claims' : 'applications'), async function () {
+      const api = { action: vi.fn() };
+      TestBed.configureTestingModule({ imports: [AdminRecordsComponent], providers: [
+        { provide: AdminManagementService, useValue: api },
+        { provide: ClaimApprovalService, useValue: {} },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { recordsKind: claimsMode ? 'claims' : 'applications' } } } }
+      ] });
+      const fixture = TestBed.createComponent(AdminRecordsComponent); const page = fixture.componentInstance;
+      vi.spyOn(page, 'ngOnInit').mockImplementation(function () {});
+      const open = vi.spyOn(page, 'open').mockResolvedValue();
+      page.data.set({ employees: [], applications: [], claims: [], catalogue: { courses: [], batches: [], categories: [], domains: [], providers: [] }, holidays: [] } as unknown as NonNullable<ReturnType<typeof page.data>>);
+      const item = row(1, claimsMode ? 'APPROVED' : 'APPLIED');
+      page.rows.set([item]); fixture.detectChanges(); await fixture.whenStable();
+      const table: HTMLTableElement = fixture.nativeElement.querySelector('table');
+      const name = table.querySelector<HTMLButtonElement>('.course-details-link')!;
+      expect(name.textContent).toContain('Java'); name.click();
+      expect(open).toHaveBeenCalledWith(item);
+      if (claimsMode) {
+        table.querySelector<HTMLButtonElement>('.row-actions button')!.click();
+        expect(open).toHaveBeenLastCalledWith(item, true);
+      } else expect(table.querySelector('thead')!.textContent).not.toContain('Actions');
+      expect(table.querySelector('tbody')!.textContent).not.toContain('View');
+      expect(api.action).not.toHaveBeenCalled();
+    });
+  }
 });

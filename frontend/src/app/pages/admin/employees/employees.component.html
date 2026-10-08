@@ -1,36 +1,27 @@
 <section class="employees">
   <header class="heading">
-    <div>
-      @if (mode() !== 'list') { <button class="link back" (click)="back()" [disabled]="busy() || loading()">← Back to Employees</button> }
-      <h1>{{ mode() === 'list' ? 'Employees & Entitlement' : mode() === 'create' ? 'Add Employee' : selected()?.employee?.fullName }}</h1>
-      <p>{{ mode() === 'list' ? 'Staff accounts, roles, reporting managers and current training balances' : mode() === 'create' ? 'Create an account and assign its access and designation.' : '@' + selected()?.employee?.username }}</p>
-    </div>
+    <div><h1>Employees & Entitlement</h1><p>Staff accounts, roles, reporting managers and current training balances</p></div>
     <div class="actions">
-      @if (mode() === 'list') {
-        <button [disabled]="busy() || loading() || !missing.length" (click)="confirmation.set('bulk')">Initialise missing balances</button>
-        <button class="primary" [disabled]="busy() || loading() || !data()" (click)="add()">+ Add Employee</button>
-      } @else if (selected(); as row) {
-        <span class="badge" [class.inactive]="!row.employee.isActive">{{ row.employee.isActive ? 'Active' : 'Inactive' }}</span>
-        @if (mode() === 'view') { <button class="primary" (click)="mode.set('edit')">Edit employee</button> }
-        @if (row.employee.isActive) { <button class="danger" [disabled]="busy() || loading() || row.employee.employeeId === data()?.currentId" (click)="confirmation.set('deactivate')">Deactivate</button> }
-      }
+      <button [disabled]="busy() || loading() || !missing.length" (click)="confirmation.set('bulk')">Initialise missing balances</button>
+      <button class="primary" [disabled]="busy() || loading() || !data()" (click)="add()">+ Add Employee</button>
     </div>
   </header>
 
   @if (error()) { <div class="notice error" role="alert">{{ error() }} <button [disabled]="loading() || busy()" (click)="load()">Refresh data</button></div> }
   @if (notice()) { <div class="notice success" role="status">{{ notice() }}</div> }
   @if (confirmation(); as action) {
+    <app-admin-dialog title="Confirm employee action" [busy]="busy()" (dismiss)="confirmation.set(null)">
     <section class="notice confirm" role="alertdialog" aria-labelledby="confirm-title">
       <div><strong id="confirm-title">{{ action === 'bulk' ? 'Initialise ' + missing.length + ' missing balances?' : 'Deactivate this employee?' }}</strong>
         <p>{{ action === 'bulk' ? 'Use each active employee’s designation defaults. Existing balances will not be changed.' : 'This employee will lose access. Their applications, claims and training history will remain. Active direct reports must be reassigned first.' }}</p></div>
       <button [disabled]="busy()" (click)="confirmation.set(null)">Cancel</button>
       <button class="primary" [disabled]="busy()" (click)="action === 'bulk' ? initializeMissing() : deactivate()">Confirm</button>
     </section>
+    </app-admin-dialog>
   }
   @if (loading()) { <p class="loading" role="status">Loading employee records…</p> }
 
   @if (data(); as directory) {
-    @if (mode() === 'list') {
       @if (missing.length || missingManagers) {
         <div class="notice warning"><span class="warning-icon">!</span><span>Missing training balances: {{ missing.length }} · Missing reporting managers: {{ missingManagers }}</span></div>
       }
@@ -43,7 +34,7 @@
         </div>
         <table aria-label="Employees and training balances">
           <colgroup><col class="employee-col"><col><col><col class="roles-col"><col><col class="budget-col"><col class="status-col"><col class="action-col"></colgroup>
-          <thead><tr><th>Employee</th><th>Designation</th><th>Manager</th><th>Roles</th><th>Days left</th><th>Budget left</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th appSortHeader [sorter]="listSort" sortKey="employee.fullName" (sortChange)="page = 1">Employee</th><th appSortHeader [sorter]="listSort" sortKey="designation" (sortChange)="page = 1">Designation</th><th appSortHeader [sorter]="listSort" sortKey="manager" (sortChange)="page = 1">Manager</th><th appSortHeader [sorter]="listSort" sortKey="roles" (sortChange)="page = 1">Roles</th><th appSortHeader [sorter]="listSort" sortKey="balance.remainingDays" (sortChange)="page = 1">Days left</th><th appSortHeader [sorter]="listSort" sortKey="balance.remainingBalance" (sortChange)="page = 1">Budget left</th><th appSortHeader [sorter]="listSort" sortKey="status" (sortChange)="page = 1">Status</th><th>Actions</th></tr></thead>
           <tbody>
           @for (row of visibleRows; track row.employee.employeeId) {
             <tr>
@@ -68,23 +59,34 @@
         </div>
       </div>
       <p class="footnote">All amounts are in SGD. Reference values use the designation linked to each balance; they are not historical annual allocations.</p>
-    } @else {
+    @if (mode() !== 'list') {
+      <app-admin-dialog [title]="mode() === 'create' ? 'Add Employee' : mode() === 'edit' ? 'Edit Employee' : 'Employee Details'" [busy]="busy()" (dismiss)="back()">
+      @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+      <div class="actions modal-actions">
+        @if (selected(); as row) {
+          <strong>{{ row.employee.fullName }}</strong>
+          <span class="badge" [class.inactive]="!row.employee.isActive">{{ row.employee.isActive ? 'Active' : 'Inactive' }}</span>
+          @if (mode() === 'view') { <button class="primary" (click)="mode.set('edit')">Edit employee</button> }
+          @if (row.employee.isActive) { <button class="danger" [disabled]="busy() || loading() || row.employee.employeeId === directory.currentId" (click)="confirmation.set('deactivate')">Deactivate</button> }
+        }
+        <button type="button" [disabled]="busy()" (click)="back()">{{ mode() === 'view' ? 'Close' : 'Cancel' }}</button>
+      </div>
       <div class="detail-grid">
         <section class="panel details">
           <h2>Account & Organisation</h2>
           <form #profile="ngForm" (ngSubmit)="mode() === 'create' ? create() : saveProfile()">
             <fieldset [disabled]="mode() === 'view' || busy() || loading()">
               @if (mode() === 'create') {
-                <label>Username *<input name="username" [(ngModel)]="form.username" required maxlength="255" autocomplete="off" pattern=".*\S.*"></label>
-                <label>Initial password *<input type="password" name="password" [(ngModel)]="form.password" required maxlength="72" autocomplete="new-password" pattern=".*\S.*"></label>
+                <label>Username <span class="required-marker" aria-hidden="true">*</span><input name="username" [(ngModel)]="form.username" required maxlength="255" autocomplete="off" pattern=".*\S.*"></label>
+                <label>Initial password <span class="required-marker" aria-hidden="true">*</span><input type="password" name="password" [(ngModel)]="form.password" required maxlength="72" autocomplete="new-password" pattern=".*\S.*"></label>
               }
-              <label>Full name *<input name="fullName" [(ngModel)]="form.fullName" required maxlength="255" pattern=".*\S.*"></label>
-              <label>Email *<input type="email" name="email" [(ngModel)]="form.email" required email maxlength="255"></label>
-              <label>Job title *<input name="jobTitle" [(ngModel)]="form.jobTitle" required maxlength="255" pattern=".*\S.*"></label>
-              <label>Designation *<select name="designation" [(ngModel)]="form.designationId" required><option [ngValue]="null" disabled>Select designation</option>@for (item of directory.designations; track item.designationId) { <option [ngValue]="item.designationId">{{ item.designationName }}</option> }</select></label>
+              <label>Full name <span class="required-marker" aria-hidden="true">*</span><input name="fullName" [(ngModel)]="form.fullName" required maxlength="255" pattern=".*\S.*"></label>
+              <label>Email <span class="required-marker" aria-hidden="true">*</span><input type="email" name="email" [(ngModel)]="form.email" required email maxlength="255"></label>
+              <label>Job title <span class="required-marker" aria-hidden="true">*</span><input name="jobTitle" [(ngModel)]="form.jobTitle" required maxlength="255" pattern=".*\S.*"></label>
+              <label>Designation <span class="required-marker" aria-hidden="true">*</span><select name="designation" [(ngModel)]="form.designationId" required><option [ngValue]="null" disabled>Select designation</option>@for (item of directory.designations; track item.designationId) { <option [ngValue]="item.designationId">{{ item.designationName }}</option> }</select></label>
               @if (mode() === 'create') {
                 <label>Reporting manager<select name="manager" [(ngModel)]="form.reportingManagerId"><option [ngValue]="null">— None —</option>@for (manager of managers; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }}</option> }</select></label>
-                <div class="wide"><span class="field-label">Roles *</span><div class="role-options">@for (role of directory.roles; track role.roleId) { <label><input type="checkbox" [checked]="form.roleIds.includes(role.roleId)" (change)="toggleNewRole(role, $any($event.target).checked)">{{ role.roleName | titlecase }}</label> }</div></div>
+                <div class="wide"><span class="field-label">Roles <span class="required-marker" aria-hidden="true">*</span></span><div class="role-options">@for (role of directory.roles; track role.roleId) { <label><input type="checkbox" [checked]="form.roleIds.includes(role.roleId)" (change)="toggleNewRole(role, $any($event.target).checked)">{{ role.roleName | titlecase }}</label> }</div></div>
               }
             </fieldset>
             @if (mode() !== 'view') { <p class="hint">Changing designation does not reset an existing balance.</p><button class="primary" type="submit" [disabled]="profile.invalid || busy() || loading() || (mode() === 'create' && !form.roleIds.length)">{{ mode() === 'create' ? 'Create employee' : 'Save profile' }}</button> }
@@ -114,8 +116,8 @@
               <p class="reference">Allocation designation: <strong>{{ designation(balance.budgetDesignationId)?.designationName }}</strong><br>Reference: {{ designation(balance.budgetDesignationId)?.annualEntitledDays }} days · {{ designation(balance.budgetDesignationId)?.annualEntitledBudget | currency:'SGD':'symbol-narrow' }}</p>
               @if (mode() === 'edit') {
                 <form #balanceForm="ngForm" (ngSubmit)="saveBalance()"><fieldset [disabled]="busy() || loading()">
-                  <label>Remaining days *<input type="number" name="days" [(ngModel)]="balanceDays" required min="0" max="99999999.99" step="0.01" pattern="[0-9]+(\.[0-9]{1,2})?"></label>
-                  <label>Remaining budget (SGD) *<input type="number" name="amount" [(ngModel)]="balanceAmount" required min="0" max="99999999.99" step="0.01" pattern="[0-9]+(\.[0-9]{1,2})?"></label>
+                  <label>Remaining days <span class="required-marker" aria-hidden="true">*</span><input type="number" name="days" [(ngModel)]="balanceDays" required min="0" max="99999999.99" step="0.01" pattern="[0-9]+(\.[0-9]{1,2})?"></label>
+                  <label>Remaining budget (SGD) <span class="required-marker" aria-hidden="true">*</span><input type="number" name="amount" [(ngModel)]="balanceAmount" required min="0" max="99999999.99" step="0.01" pattern="[0-9]+(\.[0-9]{1,2})?"></label>
                 </fieldset><p class="hint">These values replace the current remaining amounts. They do not change the designation defaults.</p><button class="primary" [disabled]="balanceForm.invalid || busy() || loading()">Save remaining balance</button></form>
               }
             } @else {
@@ -128,6 +130,7 @@
           }
         </section>
       </div>
+      </app-admin-dialog>
     }
   }
   <footer>© {{ year }} Institute of Systems Science · CATS</footer>

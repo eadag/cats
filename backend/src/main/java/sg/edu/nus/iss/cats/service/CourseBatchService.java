@@ -11,6 +11,10 @@ public interface CourseBatchService {
     // Reuse training-day rules within a transaction, excluding weekends and public holidays.
     BigDecimal getTrainingDays(Long batchId);
 
+    // 查询批次实际占用名额，不返回其他员工的申请资料。
+    // Return occupied seats without exposing other employees' application details.
+    long getEnrolledCount(Long batchId);
+
     // 登录后查询批次详情；所属课程已停用时，仅管理员可通过此方法查看。
     // Return batch details to an authenticated user; only admins may use this method for an inactive parent course.
     CourseBatch getCourseBatchById(Long batchId);
@@ -22,10 +26,10 @@ public interface CourseBatchService {
     List<CourseBatch> getOpenBatchesByCourse(Long courseId);
     // 管理员校验课程、费用和日期后新建批次，默认状态为 OPEN，可立即接受申请。
     // Let an admin validate the course, fee and dates and create an OPEN batch that accepts applications immediately.
-    CourseBatch createBatch(Long courseId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee);
-    // 管理员修改未取消批次的日期、时间、时长和费用；只要存在任何申请历史，就禁止改变这些值。
-    // Let an admin edit a non-cancelled batch's date, time, duration and fee; any application history prevents changes to these values.
-    CourseBatch updateBatch(Long batchId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee);
+    CourseBatch createBatch(Long courseId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee, Integer batchSize);
+    // 管理员可调整人数上限，但不得低于已占用名额；已有申请历史时，日期、时间、时长和费用保持不变。
+    // Admins may adjust capacity without going below occupied seats; any application history preserves the schedule and fee.
+    CourseBatch updateBatch(Long batchId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee, Integer batchSize);
     // 管理员校验课程和日期后，将 CLOSED 批次重新开放为 OPEN。
     // Let an admin validate the course and dates and reopen a CLOSED batch as OPEN.
     void openRegistration(Long batchId);

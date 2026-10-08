@@ -40,13 +40,16 @@
           } @else { <p class="empty">No employees have been created yet.</p> }
         } @else {
           <div class="filters"><label>Search employees<input type="search" placeholder="Name, username or job title" [(ngModel)]="search" (ngModelChange)="filterChanged()"></label><label>Status<select [(ngModel)]="status" (ngModelChange)="filterChanged()"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label><label class="check"><input type="checkbox" [(ngModel)]="missingOnly" (ngModelChange)="filterChanged()">No manager only</label></div>
-          <table aria-label="Employee reporting lines"><thead><tr><th>Employee</th><th>Job title</th><th>Reports to</th><th>Status</th><th>Action</th></tr></thead><tbody>
+          <table aria-label="Employee reporting lines"><thead><tr><th appSortHeader [sorter]="listSort" sortKey="fullName" (sortChange)="tablePage = 1">Employee</th><th appSortHeader [sorter]="listSort" sortKey="jobTitle" (sortChange)="tablePage = 1">Job title</th><th appSortHeader [sorter]="listSort" sortKey="manager" (sortChange)="tablePage = 1">Reports to</th><th appSortHeader [sorter]="listSort" sortKey="status" (sortChange)="tablePage = 1">Status</th><th>Action</th></tr></thead><tbody>
             @for (item of tableRows; track item.employeeId) { <tr [class.selected-row]="selectedId() === item.employeeId"><td [title]="item.fullName"><strong>{{ item.fullName }}</strong><small>{{ item.username }}</small></td><td [title]="item.jobTitle">{{ item.jobTitle }}</td><td [title]="employee(item.reportingManagerId)?.fullName ?? 'No manager'">{{ item.reportingManagerId == null ? 'No manager' : employee(item.reportingManagerId)?.fullName ?? 'Unavailable' }}</td><td><span class="badge" [class.inactive]="!item.isActive">{{ item.isActive ? 'Active' : 'Inactive' }}</span></td><td><button class="link" [attr.aria-label]="'Edit reporting manager for ' + item.fullName" [disabled]="busy() || loading()" (click)="select(item)">Edit</button></td></tr> }
             @empty { <tr><td colspan="5" class="empty">No employees match your filters.</td></tr> }
           </tbody></table><app-pagination [totalItems]="filtered.length" [pageSize]="pageSize" [page]="tablePage" label="Reporting lines" [disabled]="busy() || loading()" (pageChange)="tablePage = $event" />
         }
       </section>
-      <aside class="panel inspector" aria-label="Selected employee">
+      @if (managerEditor()) {
+      <app-admin-dialog title="Edit Reporting Manager" [busy]="busy()" (dismiss)="managerEditor.set(false); error.set('')">
+      @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+      <section class="panel inspector" aria-label="Selected employee">
         @if (selected; as item) {
           <span class="eyebrow">SELECTED EMPLOYEE</span><span class="avatar">{{ initials(item.fullName) }}</span><h2>{{ item.fullName }}</h2><p>{{ item.jobTitle }}</p><span class="badge" [class.inactive]="!item.isActive">{{ item.isActive ? 'Active' : 'Inactive' }}</span>
           <div class="facts"><span>Current manager<strong>{{ item.reportingManagerId == null ? 'No manager' : employee(item.reportingManagerId)?.fullName ?? 'Unavailable' }}</strong></span><span>Direct reports<strong>{{ children(item.employeeId).length }}</strong></span></div>
@@ -54,16 +57,20 @@
             <p class="hint">Only active managers can be selected. Employees cannot report to themselves or their own descendants.</p><button class="primary" [disabled]="busy() || loading() || managerId === item.reportingManagerId">{{ busy() ? 'Saving…' : 'Save manager' }}</button>
           </form>
         } @else { <p class="empty">Select an employee to view or change their reporting manager.</p> }
-      </aside>
+      </section>
+      <button type="button" [disabled]="busy()" (click)="managerEditor.set(false); error.set('')">Cancel</button>
+      </app-admin-dialog>
+      }
     </div>
     <section class="panel bulk"><div class="panel-heading"><div><h2>Bulk reassign</h2><p>Move all direct reports to another manager. Their own teams stay together.</p></div></div>
-      <div class="bulk-fields"><label>Move all reports of<select [(ngModel)]="sourceId" (ngModelChange)="sourceChanged()" [disabled]="busy() || loading() || !!bulkReview()"><option [ngValue]="null">Select current manager</option>@for (manager of sources; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }} ({{ children(manager.employeeId).length }})</option> }</select></label>
-        <span class="arrow" aria-hidden="true">→</span><label>To<select [(ngModel)]="targetId" [disabled]="busy() || loading() || !sourceId || !!bulkReview()"><option [ngValue]="null">Select new manager</option>@for (manager of targets; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }}</option> }</select></label><button class="primary" [disabled]="busy() || loading() || targetId == null || !!bulkReview()" (click)="reviewBulk()">Review reassignment</button></div>
+      <div class="bulk-fields"><label>Move all reports of <span class="required-marker" aria-hidden="true">*</span><select [(ngModel)]="sourceId" (ngModelChange)="sourceChanged()" [disabled]="busy() || loading() || !!bulkReview()"><option [ngValue]="null">Select current manager</option>@for (manager of sources; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }} ({{ children(manager.employeeId).length }})</option> }</select></label>
+        <span class="arrow" aria-hidden="true">→</span><label>To <span class="required-marker" aria-hidden="true">*</span><select [(ngModel)]="targetId" [disabled]="busy() || loading() || !sourceId || !!bulkReview()"><option [ngValue]="null">Select new manager</option>@for (manager of targets; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }}</option> }</select></label><button class="primary" [disabled]="busy() || loading() || targetId == null || !!bulkReview()" (click)="reviewBulk()">Review reassignment</button></div>
       @if (!sources.length) { <p class="hint">No employees currently have direct reports to transfer.</p> }
       @if (sourceId && !targets.length) { <p class="hint">No other active manager can receive this entire team without creating a circular reporting line.</p> }
       @if (bulkReview(); as review) {
         <div class="review" role="region" aria-label="Confirm reassignment"><h3>Move {{ review.length }} direct reports to {{ employee(targetId)?.fullName }}?</h3><p>Existing completed changes remain saved if a later update fails. The result will show how many employees were moved.</p>
-          <ul>@for (item of reviewRows; track item.employeeId) { <li>{{ item.fullName }} <small>{{ item.jobTitle }}{{ !item.isActive ? ' · Inactive' : '' }}</small></li> }</ul>
+          <app-sort-control [sorter]="reviewSort" label="Affected employees" [options]="[{key: 'fullName', label: 'Employee'}, {key: 'jobTitle', label: 'Job title'}]" (sortChange)="bulkPage = 1" />
+<ul>@for (item of reviewRows; track item.employeeId) { <li>{{ item.fullName }} <small>{{ item.jobTitle }}{{ !item.isActive ? ' · Inactive' : '' }}</small></li> }</ul>
           <app-pagination [totalItems]="review.length" [pageSize]="pageSize" [page]="bulkPage" label="Affected employees" [disabled]="busy()" (pageChange)="bulkPage = $event" />
           <div class="review-actions"><button [disabled]="busy()" (click)="bulkReview.set(null)">Cancel</button><button class="primary" [disabled]="busy() || loading()" (click)="reassign()">{{ busy() ? 'Reassigning…' : 'Confirm reassignment' }}</button></div>
         </div>

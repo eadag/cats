@@ -53,6 +53,7 @@ create table course_application (
 ) engine=InnoDB default charset=utf8mb4;
 
 create table course_batch (
+    batch_size integer not null default 20,
     course_fee decimal(10,2) not null,
     duration decimal(10,2) not null,
     start_date date not null,

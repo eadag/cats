@@ -12,6 +12,12 @@ export interface PersonalApplication {
   startTime: string;
   trainingDays: number;
   courseFee: number;
+  // 当前批次的最大人数，不代表剩余名额。
+  // Current maximum participants, not available seats.
+  batchSize: number;
+  // 实际占用名额，由后端按有效申请统计。
+  // Occupied seats counted by the backend from qualifying applications.
+  enrolledCount: number;
   status: TrainingStatus;
   justification: string;
   dissemination: string | null;

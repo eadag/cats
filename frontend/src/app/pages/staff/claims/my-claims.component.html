@@ -11,9 +11,9 @@
           </div>
         </header>
         <table [class.history-table]="section.id === 'history'" [attr.aria-label]="section.title">
-          <thead><tr><th scope="col">Claim ID</th><th scope="col">Course</th><th scope="col">Claim amount</th><th scope="col">Submitted on</th><th scope="col">Status</th>
+          <thead><tr><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="claimId" (sortChange)="pages[section.id].set(1)">Claim ID</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="pages[section.id].set(1)">Course</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="claimAmount" (sortChange)="pages[section.id].set(1)">Claim amount</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="submittedAt" (sortChange)="pages[section.id].set(1)">Submitted on</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="status" (sortChange)="pages[section.id].set(1)">Status</th>
             @if (section.id === 'pending') { <th scope="col">Actions</th> }
-            @else { <th scope="col">Reimbursed on</th><th scope="col">Review comment</th> }
+            @else { <th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="reimbursedAt" (sortChange)="pages[section.id].set(1)">Reimbursed on</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="reviewComment" (sortChange)="pages[section.id].set(1)">Review comment</th> }
           </tr></thead>
           <tbody>
             @if (loading()) {
@@ -41,7 +41,7 @@
     @if (mode() === 'edit') {
       <form (ngSubmit)="save()" novalidate>
         <fieldset [disabled]="busy() || conflict() || evidenceLoading() || !!evidenceError()">
-          <label for="edit-claim-amount">Claim amount (SGD) *</label><input id="edit-claim-amount" type="text" inputmode="decimal" name="amount" maxlength="11" [(ngModel)]="amount" required>
+          <label for="edit-claim-amount">Claim amount (SGD) <span class="required-marker" aria-hidden="true">*</span></label><input id="edit-claim-amount" type="text" inputmode="decimal" name="amount" maxlength="11" [(ngModel)]="amount" required>
           <p class="help">Course fee: {{ item.courseFee !== null ? (item.courseFee | currency:'SGD':'code') : 'Unavailable' }}. The claim amount cannot exceed this fee.</p>
           <h3>Supporting documents</h3><p class="help">Choose a new file only to replace an existing attachment. PDF, PNG or JPEG · up to 10 MB per file.</p>
           <div class="upload"><label id="receipt-label" for="choose-receipt">Receipt</label><p class="current-file" [title]="currentFile('receipt')">Current: {{ currentFile('receipt') }}</p><input #receiptInput type="file" hidden accept=".pdf,.png,.jpg,.jpeg" (change)="chooseFile('receipt', $event)"><div class="file-picker"><button id="choose-receipt" type="button" (click)="receiptInput.click()" aria-labelledby="receipt-label choose-receipt">Choose file</button><span aria-live="polite" [title]="receipt?.name || 'Keep current file'">{{ receipt?.name || 'Keep current file' }}</span></div></div>

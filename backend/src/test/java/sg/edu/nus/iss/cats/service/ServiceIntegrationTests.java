@@ -216,7 +216,7 @@ class ServiceIntegrationTests {
         identity.use(adminId, LoginMode.ADMIN);
         assertThrows(IllegalStateException.class, new Executable() {
             @Override public void execute() {
-                batches.updateBatch(batch.getBatchId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), new BigDecimal("3"), new BigDecimal("600"));
+                batches.updateBatch(batch.getBatchId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), new BigDecimal("3"), new BigDecimal("600"), 20);
             }
         });
         assertThrows(IllegalStateException.class, new Executable() {
@@ -230,6 +230,69 @@ class ServiceIntegrationTests {
         assertMoney("10", balances.getMyBalance().getRemainingDays());
     }
 
+    // 分类切换更新所有批次；切回收费类别后必须重新设定正费用。
+    // Category changes reset every batch; switching back requires an explicit positive fee.
+    @Test
+    void internalCategoryResetsAllFeesAndExternalFeesCanBeEditedAgain() {
+        CourseBatch first = newBatch("100", LocalDate.of(2030, 1, 7), "1");
+        Long courseId = first.getCourse().getCourseId();
+        CourseBatch second = batches.createBatch(courseId, LocalDate.of(2030, 1, 8), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("250"), 20);
+        Long internalId = internalCategory();
+        courses.updateCourse(courseId, "Internal course", internalId, domainId, providerId);
+        assertMoney("0", batches.getCourseBatchById(first.getBatchId()).getCourseFee());
+        assertMoney("0", batches.getCourseBatchById(second.getBatchId()).getCourseFee());
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { batches.updateBatch(first.getBatchId(), first.getStartDate(), first.getStartTime(), first.getDuration(), BigDecimal.TEN, 20); }
+        });
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { batches.createBatch(courseId, LocalDate.of(2030, 1, 9), LocalTime.of(9, 0), BigDecimal.ONE, BigDecimal.TEN, 20); }
+        });
+        courses.updateCourse(courseId, "External again", categoryId, domainId, providerId);
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override public void execute() { batches.updateBatch(first.getBatchId(), first.getStartDate(), first.getStartTime(), first.getDuration(), BigDecimal.ZERO, 20); }
+        });
+        batches.updateBatch(first.getBatchId(), first.getStartDate(), first.getStartTime(), first.getDuration(), new BigDecimal("150"), 20);
+        assertMoney("150", batches.getCourseBatchById(first.getBatchId()).getCourseFee());
+        assertMoney("0", batches.getCourseBatchById(second.getBatchId()).getCourseFee());
+    }
+
+    // 申请历史禁止分类变更，避免把已预占的收费批次变成免费。
+    // Application history blocks category changes so reserved fees cannot be rewritten as free.
+    @Test
+    void categoryChangesCannotRewriteReservedFees() {
+        CourseBatch batch = newBatch("100", LocalDate.of(2030, 1, 7), "1");
+        Long internalId = internalCategory();
+        submit(batch); identity.use(adminId, LoginMode.ADMIN);
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { courses.updateCourse(batch.getCourse().getCourseId(), "Internal", internalId, domainId, providerId); }
+        });
+        assertMoney("100", batches.getCourseBatchById(batch.getBatchId()).getCourseFee());
+    }
+
+    // 半天规则不能通过课程分类编辑绕过。
+    // Course category editing must not bypass the internal-only half-day rule.
+    @Test
+    void halfDayCourseCannotSwitchToExternalUntilDurationIsAdjusted() {
+        Course course = courses.createCourse("Internal", internalCategory(), domainId, providerId);
+        CourseBatch batch = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), new BigDecimal("0.5"), BigDecimal.ZERO, 20);
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { courses.updateCourse(course.getCourseId(), "External", categoryId, domainId, providerId); }
+        });
+        assertMoney("0", batches.getCourseBatchById(batch.getBatchId()).getCourseFee());
+        assertEquals("Internal", courses.getCourseById(course.getCourseId()).getCourseName());
+    }
+
+    // 建立隔离的内部培训分类，测试不修改真实数据库。
+    // Create an isolated internal category without touching the live database.
+    private Long internalCategory() {
+        return new TransactionTemplate(transactions).execute(new TransactionCallback<Long>() {
+            @Override public Long doInTransaction(TransactionStatus status) {
+                CourseCategory category = new CourseCategory(CourseCategoryName.INTERNAL, "INT");
+                em.persist(category); return category.getCategoryId();
+            }
+        });
+    }
+
     @Test
     void halfDayIsInternalOnlyAndNewBatchesStartOpen() {
         CourseBatch external = newBatch("100", LocalDate.of(2030, 1, 7), "1");
@@ -241,10 +304,10 @@ class ServiceIntegrationTests {
             }
         });
         Course internalCourse = courses.createCourse("Internal", internalCategory, domainId, providerId);
-        CourseBatch internal = batches.createBatch(internalCourse.getCourseId(), LocalDate.of(2030, 1, 8), LocalTime.of(9, 0), new BigDecimal("0.5"), BigDecimal.ZERO);
+        CourseBatch internal = batches.createBatch(internalCourse.getCourseId(), LocalDate.of(2030, 1, 8), LocalTime.of(9, 0), new BigDecimal("0.5"), BigDecimal.ZERO, 20);
         assertThrows(IllegalArgumentException.class, new Executable() {
             @Override public void execute() {
-                batches.createBatch(external.getCourse().getCourseId(), LocalDate.of(2030, 1, 9), LocalTime.of(9, 0), new BigDecimal("0.5"), BigDecimal.TEN);
+                batches.createBatch(external.getCourse().getCourseId(), LocalDate.of(2030, 1, 9), LocalTime.of(9, 0), new BigDecimal("0.5"), BigDecimal.TEN, 20);
             }
         });
         submit(internal);
@@ -289,7 +352,7 @@ class ServiceIntegrationTests {
         batches.closeRegistration(closed.getBatchId());
         final Long courseId = first.getCourse().getCourseId();
         assertThrows(IllegalArgumentException.class, new Executable() {
-            @Override public void execute() { batches.createBatch(courseId, LocalDate.of(2030, 12, 31), LocalTime.of(9, 0), new BigDecimal("2"), BigDecimal.TEN); }
+            @Override public void execute() { batches.createBatch(courseId, LocalDate.of(2030, 12, 31), LocalTime.of(9, 0), new BigDecimal("2"), BigDecimal.TEN, 20); }
         });
         submit(first);
         assertThrows(IllegalStateException.class, new Executable() {
@@ -491,10 +554,133 @@ class ServiceIntegrationTests {
         identity.use(staffId); assertEquals(1, claims.getMyClaims().size());
     }
 
+    // 满员时不扣额度；撤回、拒绝和取消均释放名额，编辑和批准不重复占位。
+    // Full batches do not charge allowance; withdrawal, rejection and cancellation free seats, while editing and approval retain them.
+    @Test
+    void batchCapacityTracksApplicationLifecycle() {
+        CourseBatch batch = newBatch("100", LocalDate.of(2030, 1, 7), "1");
+        setCapacity(batch, 1);
+        Long other = capacityEmployee();
+        balances.initializeBalance(staffId);
+        identity.use(staffId);
+        CourseApplication first = applications.submitApplication(batch.getBatchId(), "First", null);
+        first = applications.updateApplication(first.getApplicationId(), "Edited", null, first.getVersion());
+        identity.use(other);
+        assertFull(batch);
+        assertMoney("1000", balances.getMyBalance().getRemainingBalance());
+        assertMoney("10", balances.getMyBalance().getRemainingDays());
+        identity.use(staffId);
+        applications.withdrawApplication(first.getApplicationId(), first.getVersion());
+        identity.use(other);
+        CourseApplication second = applications.submitApplication(batch.getBatchId(), "Second", null);
+        identity.use(adminId);
+        second = applications.approveApplication(second.getApplicationId(), "Approved", second.getVersion());
+        identity.use(staffId); assertFull(batch);
+        identity.use(other);
+        applications.cancelApplication(second.getApplicationId(), second.getVersion());
+        identity.use(staffId);
+        CourseApplication third = applications.submitApplication(batch.getBatchId(), "Third", null);
+        identity.use(adminId);
+        applications.rejectApplication(third.getApplicationId(), "Reschedule", third.getVersion());
+        identity.use(other);
+        assertNotNull(applications.submitApplication(batch.getBatchId(), "Seat released", null).getApplicationId());
+    }
+
+    // 有申请历史仍可改容量，但不能降至已占用人数以下；失败后原容量不变。
+    // Capacity remains editable with history, but cannot fall below occupancy; failures retain the original capacity.
+    @Test
+    void batchCapacityUpdatesProtectOccupiedSeats() {
+        CourseBatch batch = newBatch("100", LocalDate.of(2030, 1, 7), "1");
+        Long other = capacityEmployee();
+        balances.initializeBalance(staffId);
+        identity.use(staffId); applications.submitApplication(batch.getBatchId(), "First", null);
+        identity.use(other); applications.submitApplication(batch.getBatchId(), "Second", null);
+        identity.use(adminId, LoginMode.ADMIN);
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { setCapacity(batch, 1); }
+        });
+        assertEquals(20, batches.getCourseBatchById(batch.getBatchId()).getBatchSize());
+        setCapacity(batch, 2);
+        assertEquals(2, batches.getCourseBatchById(batch.getBatchId()).getBatchSize());
+        setCapacity(batch, 3);
+        for (final Integer invalid : Arrays.asList(null, 0, -1)) {
+            assertThrows(IllegalArgumentException.class, new Executable() {
+                @Override public void execute() { setCapacity(batch, invalid); }
+            });
+        }
+        assertEquals(3, batches.getCourseBatchById(batch.getBatchId()).getBatchSize());
+    }
+
+    // 两个员工竞争最后一个名额时只允许一个提交成功，另一个不产生扣款或申请。
+    // Only one of two employees can reserve the last seat; the loser creates no application or deduction.
+    @Test
+    void concurrentEmployeesCannotOverbookLastSeat() throws Exception {
+        final CourseBatch batch = newBatch("100", LocalDate.of(2030, 1, 7), "1");
+        setCapacity(batch, 1);
+        Long other = capacityEmployee();
+        balances.initializeBalance(staffId);
+        final CountDownLatch ready = new CountDownLatch(2);
+        final CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (final Long employeeId : List.of(staffId, other)) {
+                results.add(executor.submit(new Callable<Boolean>() {
+                    @Override public Boolean call() throws Exception {
+                        identity.use(employeeId); ready.countDown();
+                        if (!start.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Test timed out");
+                        try { applications.submitApplication(batch.getBatchId(), "Last seat", null); return true; }
+                        catch (IllegalStateException | org.springframework.dao.DataAccessException error) { return false; }
+                    }
+                }));
+            }
+            assertTrue(ready.await(10, TimeUnit.SECONDS)); start.countDown();
+            int succeeded = 0;
+            for (Future<Boolean> result : results) if (result.get(20, TimeUnit.SECONDS)) succeeded++;
+            assertEquals(1, succeeded);
+        } finally { start.countDown(); executor.shutdownNow(); }
+        BigDecimal total = BigDecimal.ZERO;
+        int count = 0;
+        for (Long employeeId : List.of(staffId, other)) {
+            identity.use(employeeId);
+            total = total.add(balances.getMyBalance().getRemainingBalance());
+            count += applications.getMyApplications().size();
+        }
+        assertMoney("1900", total);
+        assertEquals(1, count);
+    }
+
+    // 创建另一位拥有足额预算的员工，用于隔离人数限制与余额限制。
+    // Create another fully funded employee to distinguish capacity limits from budget limits.
+    private Long capacityEmployee() {
+        identity.use(adminId, LoginMode.ADMIN);
+        Long designationId = designations.getAllDesignations().get(0).getDesignationId();
+        Employee other = employees.createEmployee("other", "test-hash", "Other", "other@example.com",
+                "Developer", designationId, adminId, Set.of("staff"));
+        balances.initializeBalance(other.getEmployeeId());
+        return other.getEmployeeId();
+    }
+
+    // 仅改变人数，保留原有时间及费用。
+    // Change capacity alone while preserving the schedule and fee.
+    private void setCapacity(CourseBatch batch, Integer capacity) {
+        batches.updateBatch(batch.getBatchId(), batch.getStartDate(), batch.getStartTime(),
+                batch.getDuration(), batch.getCourseFee(), capacity);
+    }
+
+    // 检查满员提示来自容量规则。
+    // Verify that the rejection identifies the full batch.
+    private void assertFull(CourseBatch batch) {
+        IllegalStateException failure = assertThrows(IllegalStateException.class, new Executable() {
+            @Override public void execute() { applications.submitApplication(batch.getBatchId(), "Full", null); }
+        });
+        assertTrue(failure.getMessage().contains("full"));
+    }
+
     private CourseBatch newBatch(String fee, LocalDate date, String duration) {
         identity.use(adminId, LoginMode.ADMIN);
         Course course = courses.createCourse("Course " + date, categoryId, domainId, providerId);
-        return batches.createBatch(course.getCourseId(), date, LocalTime.of(9, 0), new BigDecimal(duration), new BigDecimal(fee));
+        return batches.createBatch(course.getCourseId(), date, LocalTime.of(9, 0), new BigDecimal(duration), new BigDecimal(fee), 20);
     }
 
     private CourseApplication submit(CourseBatch batch) {

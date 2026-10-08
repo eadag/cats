@@ -18,12 +18,12 @@ input { width: 190px; }
 select { width: 140px; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
 th { background: #f8fafc; color: #64748b; font-size: 11px; font-weight: 600; padding: 11px 8px; border-block: 1px solid #e2e8f0; overflow-wrap: anywhere; }
-th:nth-child(1) { width: 16%; }
-th:nth-child(2), th:nth-child(4) { width: 11%; }
-th:nth-child(3), th:nth-child(7) { width: 12%; }
-th:nth-child(5) { width: 9%; }
-th:nth-child(8) { width: 19%; }
-th:nth-child(6) { width: 10%; }
+th:nth-child(1) { width: 17%; }
+th:nth-child(2), th:nth-child(6) { width: 10%; }
+th:nth-child(3), th:nth-child(4), th:nth-child(8) { width: 11%; }
+th:nth-child(5) { width: 7%; }
+th:nth-child(7) { width: 6%; }
+th:nth-child(9) { width: 17%; }
 // 实际字段保持单行，长名称通过悬停或详情查看全文。
 // Keep data on one line; use hover text or details to read long names.
 td { font-size: 12px; padding: 10px 8px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -72,7 +72,7 @@ button:disabled { opacity: .5; cursor: default; }
 
 // 历史列表移除操作列后，将空出的宽度分配给课程名称。
 // Give the removed history action column's space to the course name.
-.history-table th:first-child { width: 35%; }
+.history-table th:first-child { width: 34%; }
 
 // 完成表单强调反馈必填，沿用当前模态窗口样式。
 // Emphasize required feedback while reusing the existing modal style.

@@ -1,3 +1,4 @@
+import { PendingTasksService } from './pending-tasks.service';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, forkJoin, from, map, mergeMap, of, switchMap, toArray } from 'rxjs';
@@ -24,7 +25,7 @@ export class AdminManagementService {
   private readonly api = environment.apiBaseUrl;
   // 复用真实会话，不接受前端声明的管理员身份。
   // Reuse the real session without accepting a client-claimed Admin identity.
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly http: HttpClient, private readonly pendingTasks: PendingTasksService) {}
   // 基础资料列表包含停用项，以保留历史引用。
   // Include inactive reference records to preserve historical references.
   records(path: string): Observable<ReferenceRecord[]> {
@@ -40,7 +41,8 @@ export class AdminManagementService {
   // 明确执行启停、取消或初始化动作，读取操作不会产生写入。
   // Execute explicit activation, cancellation or initialization actions; reads never cause writes.
   action(path: string, body: object = {}): Observable<unknown> {
-    return this.http.post(this.api + path, body);
+    const request = this.http.post(this.api + path, body);
+    return path.startsWith('/course-fee-claims/') ? request.pipe(this.pendingTasks.refreshAfterSuccess()) : request;
   }
   // 删除仅用于允许删除的公共假期，历史保护由后端执行。
   // Delete only public holidays that the backend permits after its history checks.

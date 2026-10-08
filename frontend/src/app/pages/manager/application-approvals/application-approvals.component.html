@@ -16,16 +16,16 @@
         </div>
       </header>
       <table [class.history-table]="section.id === 'history'" [attr.aria-label]="section.title">
-        <thead><tr><th>Employee</th><th>Course</th>
-          @if (section.id === 'pending') { <th>Start Date</th><th>Training Days</th><th>Fee (SGD)</th> }
-          @else { <th>Decision</th><th>Reviewed On</th> }
-          <th>Action</th></tr></thead>
+        <thead><tr><th appSortHeader [sorter]="sorts[section.id]" sortKey="employeeName" (sortChange)="pages[section.id].set(1)">Employee</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="pages[section.id].set(1)">Course</th>
+          @if (section.id === 'pending') { <th appSortHeader [sorter]="sorts[section.id]" sortKey="startDate" (sortChange)="pages[section.id].set(1)">Start Date</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="trainingDays" (sortChange)="pages[section.id].set(1)">Training Days</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseFee" (sortChange)="pages[section.id].set(1)">Fee (SGD)</th> }
+          @else { <th appSortHeader [sorter]="sorts[section.id]" sortKey="decision" (sortChange)="pages[section.id].set(1)">Decision</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="reviewedAt" (sortChange)="pages[section.id].set(1)">Reviewed On</th> }
+          </tr></thead>
         <tbody>
-          @if (loading()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 5">Loading {{ section.title.toLowerCase() }}…</td></tr> }
-          @else if (error()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 5">Records could not be loaded. Use Try Again above.</td></tr> }
+          @if (loading()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 5 : 4">Loading {{ section.title.toLowerCase() }}…</td></tr> }
+          @else if (error()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 5 : 4">Records could not be loaded. Use Try Again above.</td></tr> }
           @else {
             @for (item of visible(section.id); track item.applicationId) {
-              <tr><td [title]="item.employeeName">{{ item.employeeName }}</td><td class="course-name" [title]="item.courseName">{{ item.courseName }}</td>
+              <tr><td [title]="item.employeeName">{{ item.employeeName }}</td><td class="course-name" [title]="item.courseName"><button type="button" class="course-details-link" aria-haspopup="dialog" (click)="open(item)" [attr.aria-label]="'View details for ' + item.employeeName + ', ' + item.courseName">{{ item.courseName }}</button></td>
                 @if (section.id === 'pending') {
                   <td [title]="item.startDate">{{ item.startDate | date:'dd MMM yyyy' }}</td><td>{{ item.trainingDays }}</td>
                   <td [title]="(item.courseFee | currency:'SGD':'symbol-narrow') ?? ''">{{ item.courseFee | currency:'SGD':'symbol-narrow' }}</td>
@@ -33,10 +33,10 @@
                   <td><span class="badge" [class.approved]="item.decision === 'APPROVED'" [class.rejected]="item.decision === 'REJECTED'">{{ label(item.decision!) }}</span></td>
                   <td [title]="(item.reviewedAt | date:'dd MMM yyyy, HH:mm') ?? ''">{{ item.reviewedAt | date:'dd MMM yyyy' }}</td>
                 }
-                <td><button type="button" class="view" (click)="open(item)" [attr.aria-label]="(section.id === 'pending' ? 'Review ' : 'View details for ') + item.employeeName + ', ' + item.courseName">{{ section.id === 'pending' ? 'Review' : 'Details' }}</button></td>
+
               </tr>
             } @empty {
-              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 6 : 5">
+              <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 5 : 4">
                 @if (search[section.id]() || (section.id === 'history' && decisionFilter())) { No applications match your filters. }
                 @else { {{ section.id === 'pending' ? 'No applications are awaiting your review.' : 'No approval history yet.' }} }
               </td></tr>
@@ -71,7 +71,7 @@
     </dl>
     @if (isPending(item)) {
       @if (!item.canApprove) { <p class="message">This course has already started. Approval is unavailable; you can still reject this pending application.</p> }
-      <label class="comment-label" for="review-comment">Review Comment <span aria-hidden="true">*</span></label>
+      <label class="comment-label" for="review-comment">Review Comment <span class="required-marker" aria-hidden="true">*</span></label>
       <textarea id="review-comment" rows="3" maxlength="255" required [(ngModel)]="comment" [disabled]="busy() || needsReload()"
         placeholder="Enter your reason for approval or rejection…" aria-describedby="comment-help"></textarea>
       <p id="comment-help">Required for approval and rejection. {{ comment.length }}/255 characters.</p>

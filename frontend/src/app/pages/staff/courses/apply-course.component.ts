@@ -1,3 +1,5 @@
+import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { PaginationComponent } from '../../../components/pagination/pagination.component';
@@ -16,11 +18,13 @@ import type { CourseCatalogue, CourseResponse, CourseFilterOption, CourseListRow
 @Component({
   selector: 'app-apply-course',
   standalone: true,
-  imports: [RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent, RouterLink],
+  imports: [SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent, RouterLink],
   templateUrl: './apply-course.component.html',
   styleUrl: './apply-course.component.scss'
 })
 export class ApplyCourseComponent implements OnInit {
+  readonly listSort = new ListSort();
+
   readonly catalogue = signal<CourseCatalogue>({ courses: [], batches: [], categories: [], domains: [], providers: [] });
   readonly isLoading = signal(false);
   readonly errorMessage = signal('');
@@ -30,12 +34,14 @@ export class ApplyCourseComponent implements OnInit {
   readonly page = signal(1);
   readonly pageSize = LIST_PAGE_SIZE;
   readonly selected = signal<CourseListRow | null>(null);
+  readonly details = signal<CourseListRow | null>(null);
   readonly submitting = signal(false);
   readonly submitError = signal('');
   readonly successMessage = signal('');
   readonly blockedBatches = signal<Set<number>>(new Set());
   justification = '';
   dissemination = '';
+  @ViewChild('detailsDialog') private detailsDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('applicationDialog') private applicationDialog?: ElementRef<HTMLDialogElement>;
 
   // 注入课程 API 服务和销毁通知，以取消离开页面后尚未完成的请求。
@@ -77,6 +83,36 @@ export class ApplyCourseComponent implements OnInit {
   canApply(row: CourseListRow): boolean {
     return !!row.batch && row.batch.batchStatus === 'OPEN' && row.course.active
       && !this.submitting() && !this.blockedBatches().has(row.batch.batchId);
+  }
+
+  // 查看被点击批次的详情，不创建申请或扣减额度。
+  // View the clicked batch without creating an application or reserving allowance.
+  openDetails(row: CourseListRow): void {
+    this.details.set(row);
+    this.detailsDialog?.nativeElement.showModal();
+  }
+
+  // 关闭详情并清空选择，原生弹窗会将焦点还给课程名称按钮。
+  // Close the details and clear selection; the native dialog restores focus to the course button.
+  closeDetails(): void {
+    this.detailsDialog?.nativeElement.close();
+    this.details.set(null);
+  }
+
+  // Escape 与关闭按钮保持一致，避免留下过期的详情状态。
+  // Keep Escape consistent with Close to avoid leaving stale detail state.
+  onDetailsCancel(event: Event): void {
+    event.preventDefault();
+    this.closeDetails();
+  }
+
+  // 复用现有申请限制，先关闭详情再打开同一批次的申请表。
+  // Reuse application restrictions and close details before opening the same batch's form.
+  applyFromDetails(): void {
+    const row = this.details();
+    if (!row || !this.canApply(row)) return;
+    this.closeDetails();
+    this.openApplication(row);
   }
 
   // 点击列表按钮只打开表单，此时不写入数据或扣减额度。
@@ -131,6 +167,9 @@ export class ApplyCourseComponent implements OnInit {
           page.closeApplication();
           page.justification = '';
           page.dissemination = '';
+          // 提交成功后重新读取人数，不在前端猜测并发报名数。
+          // Refresh occupancy after success instead of guessing concurrent submissions locally.
+          page.loadCourses();
           page.successMessage.set('Application #' + result.applicationId + ' submitted successfully. Your training allowance has been reserved.');
         },
         // 保留输入；网络或服务端错误可能已保存申请，因此不盲目重试该批次。
@@ -189,7 +228,7 @@ export class ApplyCourseComponent implements OnInit {
   // Display only the current five rows without a list scrollbar.
   get visibleRows(): CourseListRow[] {
     const start = (this.currentPage - 1) * this.pageSize;
-    return this.courseRows.slice(start, start + this.pageSize);
+    return this.listSort.apply(this.courseRows, this.sortValue.bind(this)).slice(start, start + this.pageSize);
   }
 
   // 优先显示分类名称；参考数据缺失时保留明确的 ID 提示。
@@ -254,5 +293,14 @@ export class ApplyCourseComponent implements OnInit {
     this.search.set('');
     this.categoryId.set('');
     this.domainId.set('');
+  }
+
+  // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
+  // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
+  sortValue(row: CourseListRow, key: string): SortValue {
+    if (key === 'domain') return this.domainName(row.course.domainId);
+    if (key === 'category') return this.categoryName(row.course.categoryId);
+    if (key === 'capacity') return row.batch ? [row.batch.enrolledCount, row.batch.batchSize] : null;
+    return valueAt(row, key);
   }
 }

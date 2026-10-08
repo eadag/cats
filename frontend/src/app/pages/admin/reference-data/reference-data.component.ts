@@ -1,3 +1,6 @@
+import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
+import { AdminDialogComponent } from '../shared/admin-dialog.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { EnglishDateInputComponent } from '../../../components/date-input/english-date-input.component';
 import { Component, OnInit, signal } from '@angular/core';
@@ -19,7 +22,7 @@ import { AdminMonthComponent } from '../shared/admin-month.component';
 @Component({
   selector: 'app-reference-data',
   standalone: true,
-  imports: [
+  imports: [SortHeaderComponent, AdminDialogComponent,
     EnglishDateInputComponent,
     CommonModule,
     FormsModule,
@@ -30,6 +33,9 @@ import { AdminMonthComponent } from '../shared/admin-month.component';
   styleUrl: '../shared/admin-page.scss',
 })
 export class ReferenceDataComponent implements OnInit {
+  readonly listSort = new ListSort();
+  readonly categorySort = new ListSort();
+
   readonly pageSize = LIST_PAGE_SIZE;
   readonly kind: ReferenceKind;
   readonly config;
@@ -120,7 +126,7 @@ export class ReferenceDataComponent implements OnInit {
   // 表格每页五条，不使用内部滚动。
   // Render five table rows per numbered page without internal scrolling.
   get visible(): ReferenceRecord[] {
-    return this.filtered.slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
+    return this.listSort.apply(this.filtered, this.sortValue.bind(this)).slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
   }
   // 可选年份来自已保存假期，同时保留今年和明年。
   // Build year options from saved holidays plus the current and following years.
@@ -231,4 +237,17 @@ export class ReferenceDataComponent implements OnInit {
       });
     return events;
   }
+
+  // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
+  // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
+  sortValue(row: ReferenceRecord, key: string): SortValue {
+    if (key === 'count') return this.count(row);
+    if (key === 'status') return row['active'] ? 'Active' : 'Inactive';
+    if (key === 'halfDay') return row['categoryName'] === 'INTERNAL' ? 'Yes' : 'No';
+    return valueAt(row, key);
+  }
+
+  // 固定分类虽没有分页，也与其他表格共用排序规则。
+  // Apply the same sorting rules to the small unpaginated fixed-category table.
+  get sortedCategories(): ReferenceRecord[] { return this.categorySort.apply(this.categories(), this.sortValue.bind(this)); }
 }

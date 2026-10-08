@@ -1,3 +1,7 @@
+import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
+import { SortControlComponent } from '../../../components/sorting/sort-control.component';
+import { AdminDialogComponent } from '../shared/admin-dialog.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, OnInit, signal } from '@angular/core';
@@ -10,12 +14,16 @@ import { AdminEmployeeService } from '../../../services/admin-employee.service';
 import type { AdminEmployee } from '../../../models/admin-employee.model';
 
 @Component({ selector: 'app-approval-hierarchy', standalone: true,
-  imports: [RetryButtonComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './approval-hierarchy.component.html', styleUrl: './approval-hierarchy.component.scss' })
+  imports: [SortHeaderComponent, SortControlComponent, AdminDialogComponent, RetryButtonComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './approval-hierarchy.component.html', styleUrl: './approval-hierarchy.component.scss' })
 export class ApprovalHierarchyComponent implements OnInit {
+  readonly listSort = new ListSort();
+  readonly reviewSort = new ListSort();
+
   readonly pageSize = LIST_PAGE_SIZE;
   employees = signal<AdminEmployee[]>([]); loading = signal(false); busy = signal(false);
   loaded = signal(false); error = signal(''); notice = signal('');
   view = signal<'chart' | 'table'>('chart'); selectedId = signal<number | null>(null); focusId = signal<number | null>(null);
+  managerEditor = signal(false);
   managerId: number | null = null; search = ''; status = 'all'; missingOnly = false;
   tablePage = 1; branchPage = 1; leafPages: Record<number, number> = {};
   sourceId: number | null = null; targetId: number | null = null;
@@ -134,14 +142,14 @@ export class ApprovalHierarchyComponent implements OnInit {
   // Clicking an employee selects the record without saving or changing reporting relationships.
   select(item: AdminEmployee): void {
     if (this.busy()) return;
-    this.selectedId.set(item.employeeId); this.managerId = item.reportingManagerId; this.error.set(''); this.notice.set('');
+    this.selectedId.set(item.employeeId); this.managerId = item.reportingManagerId; this.error.set(''); this.notice.set(''); this.managerEditor.set(true);
   }
   // 查看团队时将该员工置于顶部，并重置下属分页。
   // Focus a team under its employee and reset report pagination.
   focus(id: number | null): void {
     if (this.busy()) return;
     const item = this.employee(id); if (!item) return;
-    this.focusId.set(id); this.branchPage = 1; this.leafPages = {}; this.select(item);
+    this.focusId.set(id); this.branchPage = 1; this.leafPages = {}; this.selectedId.set(item.employeeId); this.managerId = item.reportingManagerId;
   }
   // 返回当前视图的上一级真实经理。
   // Return to the actual reporting manager above the current view.
@@ -169,7 +177,7 @@ export class ApprovalHierarchyComponent implements OnInit {
   }
   // 表格每页显示十位员工。
   // Show five employees per table page.
-  get tableRows(): AdminEmployee[] { return this.filtered.slice((this.tablePage - 1) * this.pageSize, this.tablePage * this.pageSize); }
+  get tableRows(): AdminEmployee[] { return this.listSort.apply(this.filtered, this.sortValue.bind(this)).slice((this.tablePage - 1) * this.pageSize, this.tablePage * this.pageSize); }
   // 筛选后从第一页开始。
   // Start at page one after filtering.
   filterChanged(): void { this.tablePage = 1; }
@@ -188,7 +196,7 @@ export class ApprovalHierarchyComponent implements OnInit {
     this.busy.set(true); this.error.set(''); this.notice.set('');
     try {
       await firstValueFrom(this.service.manager(item.employeeId, this.managerId));
-      await this.load(); this.notice.set('Reporting manager updated for ' + item.fullName + '.');
+      this.managerEditor.set(false); await this.load(); this.notice.set('Reporting manager updated for ' + item.fullName + '.');
     } catch (error) { this.error.set(this.errorText(error)); }
     finally { this.busy.set(false); }
   }
@@ -225,7 +233,7 @@ export class ApprovalHierarchyComponent implements OnInit {
   }
   // 批量确认中的人员列表也采用页码翻页。
   // Use numbered pagination for the affected-employee confirmation list too.
-  get reviewRows(): AdminEmployee[] { return (this.bulkReview() ?? []).slice((this.bulkPage - 1) * this.pageSize, this.bulkPage * this.pageSize); }
+  get reviewRows(): AdminEmployee[] { return this.reviewSort.apply(this.bulkReview() ?? []).slice((this.bulkPage - 1) * this.pageSize, this.bulkPage * this.pageSize); }
   // 写入前重新检查来源，逐条调用已有接口；出现失败时保留已完成结果并明确说明。
   // Recheck source relationships before using existing write endpoints; retain and report completed changes if one fails.
   async reassign(): Promise<void> {
@@ -254,5 +262,13 @@ export class ApprovalHierarchyComponent implements OnInit {
       if (typeof error.error?.message === 'string') return error.error.message;
     }
     return 'The request could not be completed. Please try again.';
+  }
+
+  // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
+  // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
+  sortValue(row: AdminEmployee, key: string): SortValue {
+    if (key === 'manager') return row.reportingManagerId == null ? null : this.employee(row.reportingManagerId)?.fullName;
+    if (key === 'status') return row.isActive ? 'Active' : 'Inactive';
+    return valueAt(row, key);
   }
 }

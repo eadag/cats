@@ -11,6 +11,7 @@ import sg.edu.nus.iss.cats.enums.*;
 import sg.edu.nus.iss.cats.repository.*;
 import sg.edu.nus.iss.cats.service.*;
 import sg.edu.nus.iss.cats.service.support.*;
+import sg.edu.nus.iss.cats.service.model.MyProfileDetails;
 
 @Service
 @Transactional(readOnly = true)
@@ -19,20 +20,42 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final DesignationRepository designations;
     private final RoleRepository roles;
     private final ServiceAccess access;
+    private final EmployeeTrainingBalanceRepository balances;
 
     // 通过构造器接收并保存所需的 Repository 或辅助组件，供员工资料、角色及汇报关系维护使用；依赖由 Spring 注入。
     // Receive and retain the repositories or helpers needed for employee, role and reporting-line maintenance; Spring supplies these dependencies.
-    public EmployeeServiceImpl(EmployeeRepository employees, DesignationRepository designations, RoleRepository roles, ServiceAccess access) {
+    public EmployeeServiceImpl(EmployeeRepository employees, DesignationRepository designations, RoleRepository roles, ServiceAccess access, EmployeeTrainingBalanceRepository balances) {
         this.employees = employees;
         this.designations = designations;
         this.roles = roles;
         this.access = access;
+        this.balances = balances;
     }
 
     // 取得经过身份验证的当前员工资料，不从前端传入的员工 ID 判断身份。
     // Return the authenticated employee's profile without treating a client-supplied employee ID as identity.
     @Override
     public Employee getMyProfile() { return access.current(); }
+    // 在只读事务中整理本人关联资料；查看页面不会创建或重置培训余额。
+    // Map personal relationships inside a read-only transaction; viewing never creates or resets a balance.
+    @Override
+    public MyProfileDetails getMyProfileDetails() {
+        Employee employee = access.current();
+        Designation designation = employee.getDesignation();
+        Employee manager = employee.getReportingManager();
+        EmployeeTrainingBalance balance = balances.findById(employee.getEmployeeId()).orElse(null);
+        MyProfileDetails.Allowance allowance = null;
+        if (balance != null) {
+            Designation budgetDesignation = balance.getBudgetDesignation();
+            allowance = new MyProfileDetails.Allowance(balance.getRemainingBalance(), balance.getRemainingDays(),
+                    budgetDesignation.getAnnualEntitledBudget(), budgetDesignation.getAnnualEntitledDays(),
+                    budgetDesignation.getDesignationName());
+        }
+        return new MyProfileDetails(employee.getUsername(), employee.getFullName(), employee.getEmail(),
+                employee.getJobTitle(), designation.getDesignationName(), manager == null ? null : manager.getFullName(),
+                designation.getAnnualEntitledBudget(), designation.getAnnualEntitledDays(), allowance);
+    }
+
     // 查询指定员工资料；仅本人、其直属经理或管理员可以查看。
     // Return an employee's profile only to that employee, their direct manager or an admin.
     @Override

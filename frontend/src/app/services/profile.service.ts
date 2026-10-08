@@ -10,10 +10,10 @@ export class ProfileService {
   // Identify the owner through the current session, without a client-supplied employee ID.
   constructor(private readonly http: HttpClient) {}
 
-  // 从已有个人资料接口读取真实用户名。
-  // Read the real username from the existing personal-profile endpoint.
+  // 从本人详情接口读取基本资料及额度，不查询其他员工资料。
+  // Read profile and entitlement details from the owner-only endpoint, without querying other employees.
   getMyProfile(): Observable<MyProfile> {
-    return this.http.get<MyProfile>(environment.apiBaseUrl + '/employees/me');
+    return this.http.get<MyProfile>(environment.apiBaseUrl + '/employees/me/details');
   }
 
   // 当前密码由服务器验证，新密码由服务器哈希保存；前端不比较哈希。

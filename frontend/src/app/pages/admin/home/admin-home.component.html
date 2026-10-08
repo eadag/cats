@@ -55,7 +55,8 @@
     <section class="panel activity" aria-labelledby="activity-heading">
       <div class="panel-heading"><h2 id="activity-heading">Recent Activity</h2><span class="caption">Latest recorded training events</span></div>
       @if (home.activities.length) {
-        <ul class="activity-list">
+        <app-sort-control [sorter]="activitySort" label="Recent activity" [options]="[{key: 'occurredAt', label: 'Date'}, {key: 'kind', label: 'Type'}, {key: 'description', label: 'Description'}]" (sortChange)="activityPage.set(1)" />
+<ul class="activity-list">
           @for (item of visibleActivity; track item.key) {
             <li><time [attr.datetime]="item.occurredAt" [title]="item.occurredAt">{{ item.occurredAt | date:'dd MMM yyyy' }}</time><span class="activity-kind" [attr.data-kind]="item.kind">{{ activityLabel(item.kind) }}</span><p [title]="item.description">{{ item.description }}</p></li>
           }

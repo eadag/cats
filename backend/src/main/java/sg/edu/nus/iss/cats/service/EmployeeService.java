@@ -11,6 +11,9 @@ public interface EmployeeService {
     // 取得经过身份验证的当前员工资料，不从前端传入的员工 ID 判断身份。
     // Return the authenticated employee's profile without treating a client-supplied employee ID as identity.
     Employee getMyProfile();
+    // 查询本人的经理、职位标准额度和已分配余额，不接收目标员工 ID。
+    // Read the current employee's manager, designation entitlement and balance without a target employee ID.
+    MyProfileDetails getMyProfileDetails();
     // 查询指定员工资料；仅本人、其直属经理或管理员可以查看。
     // Return an employee's profile only to that employee, their direct manager or an admin.
     Employee getEmployeeById(Long employeeId);

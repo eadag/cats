@@ -1,3 +1,6 @@
+import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
+import { AdminDialogComponent } from '../shared/admin-dialog.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -9,8 +12,10 @@ import { AdminEmployeeService } from '../../../services/admin-employee.service';
 import type { AdminEmployee, CreateEmployeeInput, EmployeeDesignation, EmployeeDirectory, EmployeeRole, EmployeeRow } from '../../../models/admin-employee.model';
 
 @Component({ selector: 'app-admin-employees', standalone: true,
-  imports: [CommonModule, FormsModule, PaginationComponent], templateUrl: './employees.component.html', styleUrl: './employees.component.scss' })
+  imports: [SortHeaderComponent, AdminDialogComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './employees.component.html', styleUrl: './employees.component.scss' })
 export class EmployeesComponent implements OnInit {
+  readonly listSort = new ListSort();
+
   data = signal<EmployeeDirectory | null>(null);
   loading = signal(false); busy = signal(false); error = signal(''); notice = signal('');
   selected = signal<EmployeeRow | null>(null); mode = signal<'list' | 'view' | 'edit' | 'create'>('list');
@@ -60,7 +65,7 @@ export class EmployeesComponent implements OnInit {
   }
   // 仅渲染当前页，不使用无限滚动。
   // Render only the current numbered page without infinite scrolling.
-  get visibleRows(): EmployeeRow[] { return this.filtered.slice((this.page - 1) * this.pageSize, this.page * this.pageSize); }
+  get visibleRows(): EmployeeRow[] { return this.listSort.apply(this.filtered, this.sortValue.bind(this)).slice((this.page - 1) * this.pageSize, this.page * this.pageSize); }
   // 修改筛选后返回第一页。
   // Return to page one when filters change.
   filterChanged(): void { this.page = 1; }
@@ -153,10 +158,16 @@ export class EmployeesComponent implements OnInit {
   }
   // 每个保存动作只调用一个写入接口，避免多接口部分成功却提示整体已保存。
   // Each save calls one write endpoint to avoid presenting partial multi-request updates as a complete save.
+  // 成功后关闭弹窗并刷新列表；失败则保留表单与错误。
+  // Close and refresh after success; preserve the form and error on failure.
   async save(request: Observable<unknown>, success: string): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true); this.error.set(''); this.notice.set('');
-    try { await firstValueFrom(request); this.notice.set(success); await this.load(); }
+    try {
+      await firstValueFrom(request);
+      this.form.password = ''; this.mode.set('list'); this.selected.set(null); this.confirmation.set(null);
+      this.notice.set(success); await this.load();
+    }
     catch (error) { this.error.set(this.message(error)); }
     finally { this.busy.set(false); }
   }
@@ -218,5 +229,15 @@ export class EmployeesComponent implements OnInit {
     }
     this.notice.set(count + ' of ' + targets.length + ' missing balances initialised. Existing balances were not reset.');
     await this.load(); if (failures.length) this.error.set(failures.join(' ')); this.busy.set(false);
+  }
+
+  // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
+  // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
+  sortValue(row: EmployeeRow, key: string): SortValue {
+    if (key === 'designation') return this.designation(row.employee.designationId)?.designationName;
+    if (key === 'manager') return this.managerName(row.employee.reportingManagerId);
+    if (key === 'roles') return row.employee.roles.map(function (role) { return role.roleName; }).sort().join(', ');
+    if (key === 'status') return row.employee.isActive ? 'Active' : 'Inactive';
+    return valueAt(row, key);
   }
 }

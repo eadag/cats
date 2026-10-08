@@ -50,6 +50,14 @@ public class CourseBatchServiceImpl implements CourseBatchService {
         return calculator.trainingDays(getCourseBatchById(batchId));
     }
 
+    // 复用批次访问检查和现有名额统计，保持显示与报名限制一致。
+    // Reuse batch access checks and seat counting so displayed occupancy matches admission rules.
+    @Override
+    public long getEnrolledCount(Long batchId) {
+        getCourseBatchById(batchId);
+        return applications.countOccupiedSeats(batchId);
+    }
+
     // 登录后查询批次详情；所属课程已停用时，仅管理员可通过此方法查看。
     // Return batch details to an authenticated user; only admins may use this method for an inactive parent course.
     @Override
@@ -88,19 +96,21 @@ public class CourseBatchServiceImpl implements CourseBatchService {
     // Let an admin validate the course, fee and dates and create an OPEN batch that accepts applications immediately.
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
-    public CourseBatch createBatch(Long courseId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee) {
+    public CourseBatch createBatch(Long courseId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee, Integer batchSize) {
         access.admin(); Course course = findCourse(courseId);
         validator.validateBatch(course, startDate, startTime, duration, courseFee);
         // 使用现有 OPEN 状态表示批次已开放，可以接受申请。
         // OPEN is the existing enum value for an active batch accepting applications.
-        return batches.save(new CourseBatch(course, CourseBatchStatus.OPEN, startDate, duration, courseFee, startTime));
+        return batches.save(new CourseBatch(course, CourseBatchStatus.OPEN, startDate, duration, courseFee, startTime, batchSize));
     }
 
-    // 管理员修改未取消批次的日期、时间、时长和费用；只要存在任何申请历史，就禁止改变这些值。
-    // Let an admin edit a non-cancelled batch's date, time, duration and fee; any application history prevents changes to these values.
+    // 管理员可调整人数上限，但不得低于已占用名额；已有申请历史时，日期、时间、时长和费用保持不变。
+    // Admins may adjust capacity without going below occupied seats; any application history preserves the schedule and fee.
     @Override
-    @Transactional(isolation = Isolation.SERIALIZABLE)
-    public CourseBatch updateBatch(Long batchId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee) {
+    // 等待批次锁后读取最新已提交人数，避免旧事务快照遗漏刚成功的申请。
+    // Read the latest committed count after acquiring the batch lock, avoiding a stale transaction snapshot.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CourseBatch updateBatch(Long batchId, LocalDate startDate, LocalTime startTime, BigDecimal duration, BigDecimal courseFee, Integer batchSize) {
         access.admin(); CourseBatch batch = lock(batchId);
         if (batch.getBatchStatus() == CourseBatchStatus.CANCELLED) throw new IllegalStateException("Cancelled batches cannot be changed");
         validator.validateBatch(batch.getCourse(), startDate, startTime, duration, courseFee);
@@ -110,6 +120,11 @@ public class CourseBatchServiceImpl implements CourseBatchService {
         // There is no reservation snapshot. Preserve the original facts even for historical applications.
         if (changed && applications.existsByCourseBatch_BatchId(batchId))
             throw new IllegalStateException("A batch with application history cannot change its dates, duration or fee; create another batch instead");
+        // 与报名共用批次写锁，避免降低上限时与新申请竞争。
+        // Share the submission batch lock so lowering capacity cannot race with new applications.
+        batch.setBatchSize(batchSize);
+        if (batchSize < applications.countOccupiedSeats(batchId))
+            throw new IllegalStateException("Batch size cannot be lower than the number of occupied seats");
         batch.setStartDate(startDate); batch.setStartTime(startTime);
         batch.setDuration(duration); batch.setCourseFee(courseFee);
         return batches.save(batch);

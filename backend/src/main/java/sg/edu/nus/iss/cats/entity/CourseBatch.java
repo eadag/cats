@@ -40,6 +40,11 @@ public class CourseBatch {
     @Column (name = "duration", nullable = false, precision = 10, scale = 2)
     private BigDecimal duration;
 
+    // 每个批次的最大人数，必须为正整数。
+    // Maximum participants for this batch; must be a positive integer.
+    @Column(name = "batch_size", nullable = false)
+    private Integer batchSize;
+
     @Column (name = "course_fee", nullable = false, precision = 10, scale = 2)
     private BigDecimal courseFee;
 
@@ -68,7 +73,7 @@ public class CourseBatch {
         // Default constructor for JPA
     }
 
-    public CourseBatch(Course course, CourseBatchStatus batchStatus, LocalDate startDate, BigDecimal duration, BigDecimal courseFee, LocalTime startTime) 
+    public CourseBatch(Course course, CourseBatchStatus batchStatus, LocalDate startDate, BigDecimal duration, BigDecimal courseFee, LocalTime startTime, Integer batchSize)
     {
         if(course == null )
         {
@@ -95,7 +100,23 @@ public class CourseBatch {
         this.duration = checkedDuration;
         this.courseFee = checkedFee;
         this.startTime = startTime;
+        setBatchSize(batchSize);
     }
+    // 返回批次人数上限。
+    // Return the maximum participant count.
+    public Integer getBatchSize() {
+        return batchSize;
+    }
+
+    // 实体校验正整数；已占用人数由 Service 在批次锁内检查。
+    // Validate positivity here; the service checks occupied seats while holding the batch lock.
+    public void setBatchSize(Integer batchSize) {
+        if (batchSize == null || batchSize <= 0) {
+            throw new IllegalArgumentException("Batch size must be a positive integer");
+        }
+        this.batchSize = batchSize;
+    }
+
     public Long getBatchId() {
         return batchId;
     }

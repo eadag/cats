@@ -14,11 +14,11 @@
     <p class="notice" role="status">No courses are available for a claim. Eligible courses must be completed, require a course fee and have no active or reviewed claim. Internal training is not eligible.</p>
   }
   <form #claimForm="ngForm" (ngSubmit)="submit()" novalidate class="form-card" [attr.aria-busy]="submitting()">
-    <div class="form-heading"><h2>Claim details</h2><span>* Required fields</span></div>
+    <div class="form-heading"><h2>Claim details</h2><span><span class="required-marker" aria-hidden="true">*</span> Required fields</span></div>
     <fieldset [disabled]="loading() || submitting() || !!loadError() || eligibleCourses().length === 0">
       <div class="fields">
         <div class="field course-field">
-          <label for="claim-course">Completed course <span>*</span></label>
+          <label for="claim-course">Completed course <span class="required-marker" aria-hidden="true">*</span></label>
           <select id="claim-course" name="applicationId" [ngModel]="applicationId" (ngModelChange)="changeCourse($event)" required aria-describedby="course-help course-error" [attr.aria-invalid]="!!errors()['applicationId']">
             <option value="">Select a completed course</option>
             @for (course of eligibleCourses(); track course.applicationId) {
@@ -36,7 +36,7 @@
           </div>
         }
         <div class="field amount-field">
-          <label for="claim-amount">Claim amount (SGD) <span>*</span></label>
+          <label for="claim-amount">Claim amount (SGD) <span class="required-marker" aria-hidden="true">*</span></label>
           <input id="claim-amount" name="amount" type="text" inputmode="decimal" placeholder="0.00" maxlength="11" [(ngModel)]="amount" required aria-describedby="amount-help amount-error" [attr.aria-invalid]="!!errors()['amount']">
           <small id="amount-help">Enter the amount you paid, up to the course fee.</small>
           <span id="amount-error" class="field-error">{{ errors()['amount'] }}</span>
@@ -45,7 +45,7 @@
       <div class="section-heading"><h2>Supporting documents</h2><p>Upload one receipt and one completion certificate. PDF, PNG or JPEG · up to 10 MB per file.</p></div>
       <div class="attachments">
         <div class="upload-field">
-          <label id="receipt-label" for="choose-receipt">Receipt <span>*</span></label><p>Proof of your payment for this course.</p>
+          <label id="receipt-label" for="choose-receipt">Receipt <span class="required-marker" aria-hidden="true">*</span></label><p>Proof of your payment for this course.</p>
           <input #receiptInput id="claim-receipt" type="file" hidden accept=".pdf,.png,.jpg,.jpeg" (change)="chooseFile('receipt', $event)">
           <div class="file-picker">
             <button id="choose-receipt" class="choose-file" type="button" (click)="receiptInput.click()" aria-labelledby="receipt-label choose-receipt" aria-describedby="receipt-filename receipt-error" [attr.aria-invalid]="!!errors()['receipt']">Choose file</button>
@@ -54,7 +54,7 @@
           <span id="receipt-error" class="field-error">{{ errors()['receipt'] }}</span>
         </div>
         <div class="upload-field">
-          <label id="certificate-label" for="choose-certificate">Completion certificate <span>*</span></label><p>Proof that you completed this course.</p>
+          <label id="certificate-label" for="choose-certificate">Completion certificate <span class="required-marker" aria-hidden="true">*</span></label><p>Proof that you completed this course.</p>
           <input #certificateInput id="claim-certificate" type="file" hidden accept=".pdf,.png,.jpg,.jpeg" (change)="chooseFile('certificate', $event)">
           <div class="file-picker">
             <button id="choose-certificate" class="choose-file" type="button" (click)="certificateInput.click()" aria-labelledby="certificate-label choose-certificate" aria-describedby="certificate-filename certificate-error" [attr.aria-invalid]="!!errors()['certificate']">Choose file</button>
@@ -63,7 +63,7 @@
           <span id="certificate-error" class="field-error">{{ errors()['certificate'] }}</span>
         </div>
       </div>
-      <label class="confirmation" for="claim-paid"><input id="claim-paid" name="personallyPaid" type="checkbox" [(ngModel)]="personallyPaid" required aria-describedby="paid-error" [attr.aria-invalid]="!!errors()['personallyPaid']"><span>I confirm that I personally paid the course fee being claimed. *</span></label>
+      <label class="confirmation" for="claim-paid"><input id="claim-paid" name="personallyPaid" type="checkbox" [(ngModel)]="personallyPaid" required aria-describedby="paid-error" [attr.aria-invalid]="!!errors()['personallyPaid']"><span>I confirm that I personally paid the course fee being claimed. <span class="required-marker" aria-hidden="true">*</span></span></label>
       <span id="paid-error" class="field-error">{{ errors()['personallyPaid'] }}</span>
     </fieldset>
     <footer>

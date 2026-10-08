@@ -1,3 +1,6 @@
+import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
+import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { EnglishDateInputComponent } from '../../../components/date-input/english-date-input.component';
 import { Component, OnInit, signal } from '@angular/core';
@@ -23,17 +26,22 @@ export interface AdminRecordRow {
   end: string;
   days: number;
   fee: number;
+  batchSize: number;
+  enrolledCount: number;
   status: string;
   reviewer: string;
 }
 @Component({
   selector: 'app-admin-records',
   standalone: true,
-  imports: [EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
+  imports: [SortHeaderComponent, SortControlComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
   templateUrl: './admin-records.component.html',
   styleUrl: '../shared/admin-page.scss',
 })
 export class AdminRecordsComponent implements OnInit {
+  readonly listSort = new ListSort();
+  readonly documentSort = new ListSort();
+
   readonly claimsMode: boolean;
   readonly display = displayName;
   readonly year = new Date().getFullYear();
@@ -145,6 +153,8 @@ export class AdminRecordsComponent implements OnInit {
       end: endDate(batch.startDate, batch.duration),
       days: batch.trainingDays,
       fee: batch.courseFee,
+      batchSize: batch.batchSize,
+      enrolledCount: batch.enrolledCount,
       status: claim?.status ?? app.applicationStatus,
       reviewer: reviewer?.fullName ?? 'Not reviewed',
     };
@@ -193,7 +203,7 @@ export class AdminRecordsComponent implements OnInit {
   // 页码控制可见行数。
   // Use page numbers to bound the visible rows.
   get visible(): AdminRecordRow[] {
-    return this.filtered.slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
+    return this.listSort.apply(this.filtered, this.sortValue.bind(this)).slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
   }
   // 修改筛选或页大小时返回第一页。
   // Return to page one after filter or page-size changes.
@@ -289,7 +299,7 @@ export class AdminRecordsComponent implements OnInit {
   // 附件列表也按页展示。
   // Paginate the attachment list as well.
   get documents(): ClaimAttachment[] {
-    return this.evidence().slice((this.documentPage - 1) * this.pageSize, this.documentPage * this.pageSize);
+    return this.documentSort.apply(this.evidence()).slice((this.documentPage - 1) * this.pageSize, this.documentPage * this.pageSize);
   }
   // 导出当前筛选的全部页，仅在本地生成 CSV。
   // Export all pages of the current filter as a local CSV file.
@@ -329,5 +339,13 @@ export class AdminRecordsComponent implements OnInit {
       new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }),
       this.claimsMode ? 'claims.csv' : 'applications.csv',
     );
+  }
+
+  // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
+  // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
+  sortValue(row: AdminRecordRow, key: string): SortValue {
+    if (key === 'capacity') return [row.enrolledCount, row.batchSize];
+    if (key === 'status') return this.display(row.status);
+    return valueAt(row, key);
   }
 }

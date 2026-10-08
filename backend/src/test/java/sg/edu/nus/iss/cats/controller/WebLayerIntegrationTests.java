@@ -257,14 +257,67 @@ class WebLayerIntegrationTests {
         });
         Course course = courses.createCourse("Calendar course", categoryId, domainId, providerId);
         CourseBatch batch = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 4),
-            LocalTime.of(9, 0), new BigDecimal("5"), new BigDecimal("500"));
+            LocalTime.of(9, 0), new BigDecimal("5"), new BigDecimal("500"), 20);
         identity.use(staffId);
         mvc.perform(get("/api/courses/{id}/batches", course.getCourseId()))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].enrolledCount").value(0))
             .andExpect(jsonPath("$[0].duration").value(5))
             .andExpect(jsonPath("$[0].trainingDays").value(2));
         mvc.perform(get("/api/course-batches/{id}", batch.getBatchId()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.trainingDays").value(2));
+    }
+
+    // 本人详情包含经理及实际余额，不泄露密码，也不受伪造员工 ID 影响。
+    // Personal details include manager and actual balance, without passwords or client-selected employee access.
+    @Test
+    void personalDetailsIncludeEntitlementManagerAndBalance() throws Exception {
+        CourseBatch batch = newBatch();
+        balances.initializeBalance(staffId);
+        identity.use(staffId);
+        applications.submitApplication(batch.getBatchId(), "Learn", null);
+        mvc.perform(get("/api/employees/me/details").param("employeeId", outsiderId.toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.username").value("staff"))
+            .andExpect(jsonPath("$.reportingManagerName").value("Admin"))
+            .andExpect(jsonPath("$.designationName").value("Professional"))
+            .andExpect(jsonPath("$.annualBudget").value(1000))
+            .andExpect(jsonPath("$.annualTrainingDays").value(10))
+            .andExpect(jsonPath("$.allowance.remainingBudget").value(500))
+            .andExpect(jsonPath("$.allowance.remainingDays").value(9))
+            .andExpect(jsonPath("$.allowance.totalBudget").value(1000))
+            .andExpect(content().string(not(containsString("fixture-hash"))));
+        // 改变当前职位后，余额环形图继续使用余额关联的旧标准。
+        // After a designation change, balance rings retain their allocated entitlement basis.
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            @Override public Void doInTransaction(TransactionStatus status) {
+                Designation changed = new Designation("Senior", new BigDecimal("2000"), new BigDecimal("15"));
+                em.persist(changed);
+                em.find(Employee.class, staffId).setDesignation(changed);
+                return null;
+            }
+        });
+        mvc.perform(get("/api/employees/me/details"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.annualBudget").value(2000))
+            .andExpect(jsonPath("$.allowance.totalBudget").value(1000))
+            .andExpect(jsonPath("$.allowance.designationName").value("Professional"));
+    }
+
+    // 两种入口均只读取本人，缺少经理或余额时返回 null，匿名访问被拒绝。
+    // Both entrances read only the owner, return null for missing assignments and reject unauthenticated access.
+    @Test
+    void personalDetailsSupportAdminAndMissingAssignments() throws Exception {
+        for (LoginMode mode : List.of(LoginMode.ADMIN, LoginMode.STAFF)) {
+            identity.use(adminId, mode);
+            mvc.perform(get("/api/employees/me/details"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("admin"))
+                .andExpect(jsonPath("$.reportingManagerName").doesNotExist())
+                .andExpect(jsonPath("$.allowance").doesNotExist());
+        }
+        identity.use(null, LoginMode.STAFF);
+        mvc.perform(get("/api/employees/me/details")).andExpect(status().is4xxClientError());
     }
 
     // 首页仅返回本人数据；匿名和 Admin 入口不能借此读取个人培训资料。
@@ -298,6 +351,8 @@ class WebLayerIntegrationTests {
             .andExpect(jsonPath("$.records[0].courseName").value("Java"))
             .andExpect(jsonPath("$.records[0].categoryName").value("EXTERNAL"))
             .andExpect(jsonPath("$.records[0].trainingDays").value(1))
+            .andExpect(jsonPath("$.records[0].batchSize").value(20))
+            .andExpect(jsonPath("$.records[0].enrolledCount").value(1))
             .andExpect(jsonPath("$.records[0].courseFee").value(500));
         identity.use(outsiderId);
         mvc.perform(get("/api/course-applications/me/records").param("employeeId", staffId.toString()))
@@ -824,8 +879,8 @@ class WebLayerIntegrationTests {
         CourseApplication completed = completedApplication();
         identity.use(adminId, LoginMode.ADMIN);
         Course course = courses.createCourse("Future Java", categoryId, domainId, providerId);
-        CourseBatch first = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 14), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("100"));
-        CourseBatch second = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 15), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("100"));
+        CourseBatch first = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 14), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("100"), 20);
+        CourseBatch second = batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 15), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("100"), 20);
         identity.use(staffId); CourseApplication approved = applications.submitApplication(first.getBatchId(), "Learn", "Emily covers support");
         applications.submitApplication(second.getBatchId(), "Pending request", null);
         identity.use(adminId, LoginMode.STAFF); applications.approveApplication(approved.getApplicationId(), "Relevant", approved.getVersion());
@@ -998,7 +1053,7 @@ class WebLayerIntegrationTests {
     private CourseBatch newBatch() {
         identity.use(adminId, LoginMode.ADMIN);
         Course course = courses.createCourse("Java", categoryId, domainId, providerId);
-        return batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("500"));
+        return batches.createBatch(course.getCourseId(), LocalDate.of(2030, 1, 7), LocalTime.of(9, 0), BigDecimal.ONE, new BigDecimal("500"), 20);
     }
 
     // 准备已完成申请，同时保持调用者为申请员工。

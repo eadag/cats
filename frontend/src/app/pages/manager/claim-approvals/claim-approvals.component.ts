@@ -1,3 +1,6 @@
+import { ListSort } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
+import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
@@ -15,10 +18,13 @@ type Section = 'pending' | 'history';
 
 @Component({
   selector: 'app-claim-approvals', standalone: true,
-  imports: [RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [SortHeaderComponent, SortControlComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './claim-approvals.component.html', styleUrl: './claim-approvals.component.scss'
 })
 export class ClaimApprovalsComponent {
+  readonly sorts = { pending: new ListSort(), history: new ListSort() };
+  readonly documentSort = new ListSort();
+
   private readonly service = inject(ClaimApprovalService);
   private readonly destroyRef = inject(DestroyRef);
   @ViewChild('details') private details?: ElementRef<HTMLDialogElement>;
@@ -91,7 +97,7 @@ export class ClaimApprovalsComponent {
       if (section === 'pending') return a.submittedAt.localeCompare(b.submittedAt) || a.claimId - b.claimId;
       return (b.reviewedAt ?? '').localeCompare(a.reviewedAt ?? '') || b.claimId - a.claimId;
     });
-    return result;
+    return this.sorts[section].apply(result);
   }
 
   // 筛选或审批后列表变短时限制页码，避免空白的越界页。
@@ -156,7 +162,7 @@ export class ClaimApprovalsComponent {
   // 附件列表也采用页码翻页，每页最多五条。
   // Paginate evidence too, with at most five attachments per page.
   get visibleAttachments(): ClaimAttachment[] {
-    const start = (this.attachmentPage() - 1) * this.pageSize; return this.attachments().slice(start, start + this.pageSize);
+    const start = (this.attachmentPage() - 1) * this.pageSize; return this.documentSort.apply(this.attachments()).slice(start, start + this.pageSize);
   }
 
   // 下载文件供经理检查，不在页面中执行或嵌入文件内容。

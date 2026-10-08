@@ -1,3 +1,6 @@
+import { ListSort } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
+import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
@@ -12,10 +15,13 @@ import type { HomeHoliday, CalendarDay, CalendarEvent } from '../../../models/st
 
 @Component({
   selector: 'app-manager-home', standalone: true,
-  imports: [RetryButtonComponent, DatePipe, RouterLink, PaginationComponent],
+  imports: [SortHeaderComponent, SortControlComponent, RetryButtonComponent, DatePipe, RouterLink, PaginationComponent],
   templateUrl: './manager-home.component.html', styleUrl: './manager-home.component.scss'
 })
 export class ManagerHomeComponent {
+  readonly upcomingSort = new ListSort();
+  readonly daySort = new ListSort();
+
   readonly pageSize = LIST_PAGE_SIZE;
   private readonly service = inject(ManagerDashboardService);
   private readonly destroyRef = inject(DestroyRef);
@@ -135,7 +141,7 @@ export class ManagerHomeComponent {
 
   // 只提取当前页数据，避免列表出现内部滚动条。
   // Extract the current page instead of adding an internal list scrollbar.
-  get visibleUpcoming(): TeamTraining[] { const start = (this.currentUpcomingPage - 1) * this.pageSize; return this.upcomingTraining.slice(start, start + this.pageSize); }
+  get visibleUpcoming(): TeamTraining[] { const start = (this.currentUpcomingPage - 1) * this.pageSize; return this.upcomingSort.apply(this.upcomingTraining).slice(start, start + this.pageSize); }
 
   // 将待审批状态统一显示为 Pending。
   // Display both pending states as Pending.
@@ -184,5 +190,5 @@ export class ManagerHomeComponent {
 
   // 展开日期的明细也采用每页五条的编号分页。
   // Use five-record numbered pages for expanded daily details as well.
-  get visibleDayEvents(): CalendarEvent[] { const start = (this.dayPage() - 1) * this.pageSize; return this.selectedEvents.slice(start, start + this.pageSize); }
+  get visibleDayEvents(): CalendarEvent[] { const start = (this.dayPage() - 1) * this.pageSize; return this.daySort.apply(this.selectedEvents).slice(start, start + this.pageSize); }
 }

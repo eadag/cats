@@ -44,7 +44,8 @@
       @if (selectedDay()) {
         <section class="day-details" aria-label="Selected day details">
           <header><h3>{{ selectedDay() | date:'EEEE, d MMMM yyyy' }}</h3><button type="button" class="text-button" (click)="selectedDay.set(null)">Close</button></header>
-          @for (event of visibleDayEvents; track event.key) { <p><i [class]="event.kind"></i>{{ event.detail }}</p> }
+          <app-sort-control [sorter]="daySort" label="Daily events" [options]="[{key: 'name', label: 'Course or holiday'}, {key: 'label', label: 'Status'}, {key: 'detail', label: 'Details'}]" (sortChange)="dayPage.set(1)" />
+@for (event of visibleDayEvents; track event.key) { <p><i [class]="event.kind"></i>{{ event.detail }}</p> }
           <app-pagination label="Daily events" [totalItems]="selectedEvents.length" [pageSize]="pageSize" [page]="dayPage()" (pageChange)="dayPage.set($event)" />
         </section>
       }
@@ -53,7 +54,7 @@
     <section class="panel upcoming-list" aria-labelledby="upcoming-title">
       <header><h2 id="upcoming-title">Upcoming Team Training</h2><p>Approved · Next 30 days</p></header>
       <table><colgroup><col class="employee-col"><col class="course-col"><col class="date-col"></colgroup>
-        <thead><tr><th>Employee</th><th>Course</th><th>Start date</th></tr></thead>
+        <thead><tr><th appSortHeader [sorter]="upcomingSort" sortKey="employeeName" (sortChange)="upcomingPage.set(1)">Employee</th><th appSortHeader [sorter]="upcomingSort" sortKey="courseName" (sortChange)="upcomingPage.set(1)">Course</th><th appSortHeader [sorter]="upcomingSort" sortKey="startDate" (sortChange)="upcomingPage.set(1)">Start date</th></tr></thead>
         <tbody>
           @if (loading()) { <tr><td colspan="3" class="empty">Loading upcoming training…</td></tr> }
           @else if (error()) { <tr><td colspan="3" class="empty">Team training could not be loaded.</td></tr> }

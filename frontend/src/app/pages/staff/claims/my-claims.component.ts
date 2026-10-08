@@ -1,3 +1,5 @@
+import { ListSort } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
@@ -16,10 +18,12 @@ interface ClaimRow extends CourseFeeClaim { courseName: string; courseFee: numbe
 
 @Component({
   selector: 'app-my-claims', standalone: true,
-  imports: [RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './my-claims.component.html', styleUrl: './my-claims.component.scss'
 })
 export class MyClaimsComponent {
+  readonly sorts = { pending: new ListSort(), history: new ListSort() };
+
   private readonly service = inject(CourseFeeClaimService);
   private readonly applications = inject(CourseApplicationService);
   private readonly destroyRef = inject(DestroyRef);
@@ -85,7 +89,7 @@ export class MyClaimsComponent {
       rows.push(item);
     }
     rows.sort(function (a, b) { return b.submittedAt.localeCompare(a.submittedAt) || b.claimId - a.claimId; });
-    return rows;
+    return this.sorts[section].apply(rows);
   }
 
   // 两块列表独立控制页码，删除或筛选后自动限制有效范围。

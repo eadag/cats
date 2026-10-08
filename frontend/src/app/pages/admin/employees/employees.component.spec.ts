@@ -73,4 +73,31 @@ describe('Employees & Entitlement', function () {
     expect(fixture.nativeElement.querySelector('fieldset').disabled).toBe(true);
     expect(fixture.nativeElement.textContent).not.toContain('Save profile');
   });
+  // 管理列表按真实余额跨页排序，未分配余额始终置后。
+  // Sort the full employee list by actual balance, always placing unallocated balances last.
+  it('sorts employee balances numerically across pages and resets only its page', async function () {
+    data.rows = [];
+    for (let id = 1; id <= 7; id++) {
+      const item = row(id);
+      if (id !== 7) item.balance = { employeeId: id, budgetDesignationId: 1, remainingBalance: [0, 200, 10, 1000, 2, 50, 0][id], remainingDays: 5, createdAt: '', updatedAt: '' };
+      data.rows.push(item);
+    }
+    const fixture = TestBed.createComponent(EmployeesComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const page = fixture.componentInstance; page.page = 2;
+    const button = fixture.nativeElement.querySelector('th[sortKey="balance.remainingBalance"] button');
+    button.click(); fixture.detectChanges();
+    expect(page.page).toBe(1);
+    expect(page.visibleRows.map(function (r) { return r.balance?.remainingBalance; })).toEqual([0, 2, 10, 50, 200]);
+    button.click(); fixture.detectChanges(); page.page = 2;
+    expect(page.visibleRows.map(function (r) { return r.balance?.remainingBalance ?? null; })).toEqual([0, null]);
+    expect(service.update).not.toHaveBeenCalled();
+  });
+
+});
+
+// 测试环境不实现原生 dialog；仅模拟打开状态，真实焦点隔离另外在浏览器验证。
+// The test DOM lacks native dialog methods; simulate open state and verify real focus isolation in the browser.
+beforeAll(function () {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
 });

@@ -107,22 +107,23 @@
       <table [attr.aria-label]="claimsMode ? 'Company claims' : 'Company applications'">
         <thead>
           <tr>
-            <th>Employee</th>
-            <th style="width: 20%">Course</th>
+            <th appSortHeader [sorter]="listSort" sortKey="employeeName" (sortChange)="page = 1">Employee</th>
+            <th style="width: 20%" appSortHeader [sorter]="listSort" sortKey="courseName" (sortChange)="page = 1">Course</th>
             @if (claimsMode) {
-              <th>Amount</th>
-              <th>Reviewed by</th>
-              <th>Reviewed date</th>
+              <th appSortHeader [sorter]="listSort" sortKey="claim.claimAmount" (sortChange)="page = 1">Amount</th>
+              <th appSortHeader [sorter]="listSort" sortKey="reviewer" (sortChange)="page = 1">Reviewed by</th>
+              <th appSortHeader [sorter]="listSort" sortKey="claim.reviewedAt" (sortChange)="page = 1">Reviewed date</th>
             } @else {
-              <th>Dates</th>
-              <th>Days</th>
-              <th>Fee</th>
+              <th appSortHeader [sorter]="listSort" sortKey="start" (sortChange)="page = 1">Dates</th>
+              <th appSortHeader [sorter]="listSort" sortKey="days" (sortChange)="page = 1">Days</th>
+              <th appSortHeader [sorter]="listSort" sortKey="fee" (sortChange)="page = 1">Fee</th>
+              <th title="Enrolled / maximum participants" appSortHeader [sorter]="listSort" sortKey="capacity" (sortChange)="page = 1">Batch Size</th>
             }
-            <th>Status</th>
+            <th appSortHeader [sorter]="listSort" sortKey="status" (sortChange)="page = 1">Status</th>
             @if (!claimsMode) {
-              <th>Reviewer</th>
+              <th appSortHeader [sorter]="listSort" sortKey="reviewer" (sortChange)="page = 1">Reviewer</th>
             }
-            <th style="width: 18%">Actions</th>
+            @if (claimsMode) { <th style="width: 18%">Actions</th> }
           </tr>
         </thead>
         <tbody>
@@ -130,8 +131,7 @@
             <tr>
               <td [title]="row.employeeName">{{ row.employeeName }}</td>
               <td [title]="row.courseName">
-                <strong>{{ row.courseName }}</strong
-                ><small>#{{ row.key }}</small>
+                <button type="button" class="course-details-link" [disabled]="busy() || detailLoading()" [attr.aria-label]="'View details for ' + row.employeeName + ', ' + row.courseName" (click)="open(row)">{{ row.courseName }}</button><small>#{{ row.key }}</small>
               </td>
               @if (claimsMode) {
                 <td>{{ row.claim?.claimAmount | currency: 'SGD' : 'symbol-narrow' }}</td>
@@ -146,6 +146,7 @@
                 </td>
                 <td>{{ row.days }}</td>
                 <td>{{ row.fee | currency: 'SGD' : 'symbol-narrow' }}</td>
+                <td>{{ row.enrolledCount ?? '—' }} / {{ row.batchSize ?? '—' }}</td>
               }
               <td>
                 <span class="badge" [attr.data-status]="row.status">{{
@@ -155,10 +156,7 @@
               @if (!claimsMode) {
                 <td [title]="row.reviewer">{{ row.reviewer }}</td>
               }
-              <td class="row-actions">
-                <button class="link" [disabled]="busy() || detailLoading()" (click)="open(row)">
-                  View
-                </button>
+              @if (claimsMode) { <td class="row-actions">
                 @if (claimsMode && row.status === 'APPROVED') {
                   <button
                     class="link"
@@ -168,7 +166,7 @@
                     Mark reimbursed
                   </button>
                 }
-              </td>
+              </td> }
             </tr>
           } @empty {
             <tr>
@@ -206,6 +204,10 @@
           <div>
             <dt>Training days / Course fee</dt>
             <dd>{{ row.days }} days · {{ row.fee | currency: 'SGD' : 'symbol-narrow' }}</dd>
+          </div>
+          <div>
+            <dt>Batch Size</dt>
+            <dd>{{ row.enrolledCount ?? '—' }} / {{ row.batchSize ?? '—' }} (enrolled / maximum)</dd>
           </div>
           <div>
             <dt>Application status</dt>
@@ -262,7 +264,8 @@
             </div>
           </dl>
           <h3>Supporting documents</h3>
-          <ul class="attachments">
+          <app-sort-control [sorter]="documentSort" label="Supporting documents" [options]="[{key: 'attachmentType', label: 'Document type'}, {key: 'fileName', label: 'File name'}, {key: 'uploadedAt', label: 'Upload date'}]" (sortChange)="documentPage = 1" />
+<ul class="attachments">
             @for (item of documents; track item.attachmentId) {
               <li>
                 <span [title]="item.fileName"
@@ -293,7 +296,7 @@
                   not transfer money.
                 </p>
                 <label
-                  >Actual payment time (Singapore) *<app-english-date-input
+                  >Actual payment time (Singapore) <span class="required-marker" aria-hidden="true">*</span><app-english-date-input
                     label="Actual payment time (Singapore)"
                     style="max-width: 320px"
                     mode="datetime-local"

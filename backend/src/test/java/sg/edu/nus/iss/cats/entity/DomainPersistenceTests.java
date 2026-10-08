@@ -160,7 +160,7 @@ class DomainPersistenceTests {
         Course course = new Course("Persistence test course", category, domain, provider);
         entityManager.persist(course);
         CourseBatch batch = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 2),
-                new BigDecimal("1.50"), new BigDecimal("100"), LocalTime.of(9, 0));
+                new BigDecimal("1.50"), new BigDecimal("100"), LocalTime.of(9, 0), 20);
         entityManager.persist(batch);
         CourseApplication application = new CourseApplication("Learn relevant skills", null, balance, batch);
         entityManager.persist(application);

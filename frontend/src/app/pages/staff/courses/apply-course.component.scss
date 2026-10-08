@@ -160,11 +160,13 @@ th {
 }
 
 th { overflow-wrap: anywhere; line-height: 1.5; }
-th:nth-child(1) { width: 20%; }
-th:nth-child(2), th:nth-child(3) { width: 12%; }
-th:nth-child(4) { width: 14%; }
-th:nth-child(5), th:nth-child(7) { width: 12%; }
-th:nth-child(6), th:nth-child(8) { width: 9%; }
+th:nth-child(1) { width: 18%; }
+th:nth-child(2) { width: 10%; }
+th:nth-child(3) { width: 11%; }
+th:nth-child(4) { width: 6%; }
+th:nth-child(5), th:nth-child(8) { width: 12%; }
+th:nth-child(6), th:nth-child(9), th:nth-child(10) { width: 8%; }
+th:nth-child(7) { width: 7%; }
 
 td {
   padding: 18px clamp(6px, 1vw, 16px);
@@ -298,3 +300,18 @@ a { color: #1d4ed8; }
 .application-dialog footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
 .application-dialog footer .submit-button { background: #24558d; color: white; padding: 10px 18px; }
 @media (max-width: 480px) { .application-dialog { padding: 18px; } .batch-summary { gap: 12px; padding: 12px; } }
+
+// 课程名称保留单行省略，详情弹窗展示完整名称和对应批次。
+// Keep course links on one line; show the complete name and matching batch in the details dialog.
+.course-link { display: block; max-width: 100%; padding: 4px 0; border: 0; background: none; color: #245c9e; font: inherit; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.details-dialog { width: min(720px, calc(100vw - 32px)); }
+.details-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.details-header > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.details-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.details-actions .submit-button { background: #24558d; color: white; padding: 8px 18px; }
+.details-dialog h3 { margin: 24px 0 12px; font-size: 16px; }
+@media (max-width: 480px) { .details-header { flex-direction: column; gap: 12px; } }
+
+// 窄视口为表头留出单词宽度，避免排序箭头将英文拆成逐字换行。
+// Preserve whole words in narrow headers so sort indicators do not split English labels into letters.
+@media (max-width: 1100px) { th { padding-left: 6px; padding-right: 6px; font-size: 11px; } }

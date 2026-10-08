@@ -71,7 +71,7 @@ public class CourseApplicationServiceImpl implements CourseApplicationService {
             records.add(new PersonalApplicationRecord(application.getApplicationId(), course.getCourseName(),
                 course.getCourseDomain().getDomainName().name(), course.getCourseCategory().getCategoryName().name(),
                 course.getTrainingProvider().getProviderName(), batch.getStartDate(), batch.getStartTime(),
-                calculator.trainingDays(batch), batch.getCourseFee(), application.getApplicationStatus(),
+                calculator.trainingDays(batch), batch.getCourseFee(), batch.getBatchSize(), applications.countOccupiedSeats(batch.getBatchId()), application.getApplicationStatus(),
                 application.getJustification(), application.getDissemination(), application.getReviewComment(),
                 application.getExperienceComment(), application.getSubmittedAt(), application.getCompletedAt(), application.getVersion(),
                 application.isPendingReview() && validator.isBeforeStart(batch),
@@ -178,12 +178,18 @@ public class CourseApplicationServiceImpl implements CourseApplicationService {
     // 员工或经理提交申请；检查批次、日期、撞课和额度，在同一事务中预占资金与天数并保存为 APPLIED。
     // Submit a staff member's or manager's application; validate availability, dates, overlaps and allowance, then reserve money and days and save APPLIED in one transaction.
     @Override
-    @Transactional(isolation = Isolation.SERIALIZABLE)
+    // 等待批次锁后读取最新已提交人数，避免旧事务快照遗漏刚成功的申请。
+    // Read the latest committed count after acquiring the batch lock, avoiding a stale transaction snapshot.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CourseApplication submitApplication(Long batchId, String justification, String dissemination) {
         Employee employee = access.staff();
         ServiceChecks.id(batchId, "Batch ID");
         String checkedJustification = ServiceChecks.text(justification, "Justification", 255);
         CourseBatch batch = ServiceChecks.found(batches.findForUpdate(batchId), "Course batch");
+        // 持有批次写锁后统计名额；达到上限即拒绝，且尚未扣减员工额度。
+        // Count seats under the batch write lock; reject a full batch before reserving any allowance.
+        if (applications.countOccupiedSeats(batchId) >= batch.getBatchSize())
+            throw new IllegalStateException("This course batch is full. Please choose another batch.");
         EmployeeTrainingBalance balance = reservations.lockBalance(employee.getEmployeeId());
         List<CourseApplication> existing = applications.findActiveForUpdate(employee.getEmployeeId(),
                 List.of(ApplicationStatus.APPLIED, ApplicationStatus.UPDATED, ApplicationStatus.APPROVED));

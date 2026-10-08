@@ -1,3 +1,5 @@
+import { AllowanceCardComponent } from '../staff/home/allowance-card.component';
+import type { MyProfile } from '../../models/profile.model';
 import { RetryButtonComponent } from '../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,7 +9,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProfileService } from '../../services/profile.service';
 
 @Component({
-  selector: 'app-my-profile', standalone: true, imports: [RetryButtonComponent, FormsModule, RouterLink],
+  selector: 'app-my-profile', standalone: true, imports: [AllowanceCardComponent, RetryButtonComponent, FormsModule, RouterLink],
   templateUrl: './my-profile.component.html', styleUrl: './my-profile.component.scss'
 })
 export class MyProfileComponent {
@@ -15,6 +17,7 @@ export class MyProfileComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   readonly username = signal('');
+  readonly profile = signal<MyProfile | null>(null);
   readonly loading = signal(false);
   readonly loadError = signal('');
   readonly editing = signal(false);
@@ -26,8 +29,8 @@ export class MyProfileComponent {
   newPassword = '';
   confirmPassword = '';
 
-  // 进入页面时只读取用户名，不自动打开修改密码表单。
-  // Read the username on entry without automatically opening the password form.
+  // 进入页面读取个人资料，不自动打开修改密码表单。
+  // Read personal details on entry without automatically opening the password form.
   constructor() { this.load(); }
 
   // 保持 Staff、Manager 或 Admin 原有的登录入口。
@@ -38,9 +41,9 @@ export class MyProfileComponent {
   // Show a retry message on load failure without substituting a sample username.
   load(): void {
     if (this.loading() || this.busy()) return;
-    this.loading.set(true); this.loadError.set(''); const page = this;
+    this.loading.set(true); this.loadError.set(''); this.profile.set(null); const page = this;
     this.service.getMyProfile().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: function (profile) { page.username.set(profile.username); page.loading.set(false); },
+      next: function (profile) { page.username.set(profile.username); page.profile.set(profile); page.loading.set(false); },
       error: function () { page.loading.set(false); page.loadError.set('Unable to load your profile. Please try again.'); }
     });
   }

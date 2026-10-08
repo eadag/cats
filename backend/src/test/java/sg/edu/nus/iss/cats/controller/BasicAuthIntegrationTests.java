@@ -138,11 +138,138 @@ class BasicAuthIntegrationTests {
                 TrainingProvider provider = new TrainingProvider("Provider", "p@example.com", "123", "https://example.com");
                 em.persist(provider); providerId = provider.getProviderId();
                 Course course = new Course("Java", category, domain, provider); em.persist(course); courseId = course.getCourseId();
-                CourseBatch batch = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 7), BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(9, 0));
+                CourseBatch batch = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 7), BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(9, 0), 20);
                 em.persist(batch); batchId = batch.getBatchId();
                 return null;
             }
         });
+    }
+
+    // 首页使用真实登录身份，匿名、普通员工和 Admin 入口不能读取经理团队数据。
+    // Use real login identity; anonymous callers, ordinary staff and the Admin entrance cannot read manager team data.
+    @Test
+    void managerDashboardRequiresManagerStaffSessionAndHandlesEmptyTeam() throws Exception {
+        mvc.perform(get("/api/manager/dashboard")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/manager/dashboard").session(loginSession("staff")))
+            .andExpect(status().isForbidden());
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 让测试经理同时拥有 Admin 角色，以验证入口隔离而非仅检查角色。
+            // Give the test manager an Admin role to verify entrance isolation, not just role membership.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                em.find(Employee.class, managerId).addRole(em.find(Role.class, "admin"));
+                return null;
+            }
+        });
+        mvc.perform(get("/api/manager/dashboard").session(loginSession("manager", LoginMode.ADMIN)))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/manager/dashboard").session(loginSession("manager")))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.fullName").value("Manager Example"))
+            .andExpect(jsonPath("$.pendingClaims").value(0)).andExpect(jsonPath("$.applications").isEmpty());
+    }
+
+    // 覆盖直属范围、申请状态、待审批报销统计、跨周末跨度与内部半天，读取不会改动业务数据。
+    // Cover direct-team scope, application states, pending claims, weekend spans and internal half-days without mutating business data.
+    @Test
+    void managerDashboardMatchesFrontendContractAndExcludesUnrelatedRecords() throws Exception {
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 创建专属 H2 测试记录，真实 MySQL 数据不受影响。
+            // Create fixtures in dedicated H2 only; real MySQL data remains untouched.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                Course course = em.find(Course.class, courseId);
+                CourseBatch span = new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 4),
+                    new BigDecimal("5"), new BigDecimal("100"), LocalTime.of(9, 0), 20);
+                em.persist(span);
+                for (ApplicationStatus state : ApplicationStatus.values()) {
+                    dashboardApplication(staffId, span, state);
+                }
+                CourseCategory internal = new CourseCategory(CourseCategoryName.INTERNAL, "INT"); em.persist(internal);
+                Course halfCourse = new Course("Internal half day", internal, course.getCourseDomain(), course.getTrainingProvider());
+                em.persist(halfCourse);
+                CourseBatch half = new CourseBatch(halfCourse, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 9),
+                    new BigDecimal("0.5"), BigDecimal.ZERO, LocalTime.of(13, 0), 20); em.persist(half);
+                dashboardApplication(dualId, half, ApplicationStatus.APPROVED);
+                Employee outsider = em.find(Employee.class, outsiderId);
+                em.persist(new EmployeeTrainingBalance(outsider, new BigDecimal("1000"), BigDecimal.TEN, outsider.getDesignation()));
+                for (Long ownerId : List.of(staffId, outsiderId, managerId)) {
+                    CourseApplication completed = dashboardApplication(ownerId, span, ApplicationStatus.COMPLETED);
+                    em.persist(new CourseFeeClaim(new BigDecimal("50"), completed));
+                    if (!ownerId.equals(staffId)) dashboardApplication(ownerId, span, ApplicationStatus.APPLIED);
+                }
+                for (ClaimStatus state : ClaimStatus.values()) {
+                    if (state == ClaimStatus.SUBMITTED) continue;
+                    CourseApplication completed = dashboardApplication(staffId, span, ApplicationStatus.COMPLETED);
+                    CourseFeeClaim claim = new CourseFeeClaim(new BigDecimal("50"), completed); em.persist(claim); em.flush();
+                    em.createQuery("update CourseFeeClaim c set c.status = :state where c.claimId = :id")
+                        .setParameter("state", state).setParameter("id", claim.getClaimId()).executeUpdate();
+                }
+                return null;
+            }
+        });
+        MockHttpSession session = loginSession("manager");
+        MvcResult first = mvc.perform(get("/api/manager/dashboard").session(session)
+                .param("managerId", outsiderId.toString()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.applications.length()").value(4))
+            .andExpect(jsonPath("$.pendingClaims").value(1))
+            .andExpect(jsonPath("$.applications[*].status", org.hamcrest.Matchers.hasItems("APPLIED", "UPDATED", "APPROVED")))
+            .andExpect(jsonPath("$.applications[?(@.courseName == 'Java')].endDate", org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("2030-01-08"))))
+            .andExpect(jsonPath("$.applications[?(@.courseName == 'Internal half day')].endDate", org.hamcrest.Matchers.contains("2030-01-09")))
+            .andExpect(jsonPath("$.applications[?(@.courseName == 'Internal half day')].duration", org.hamcrest.Matchers.contains(0.5)))
+            .andExpect(jsonPath("$.applications[?(@.courseName == 'Internal half day')].startTime", org.hamcrest.Matchers.contains("13:00:00")))
+            .andExpect(content().string(not(containsString("Outsider"))))
+            .andExpect(content().string(not(containsString("password"))))
+            .andExpect(content().string(not(containsString("remainingBalance")))).andReturn();
+        mvc.perform(get("/api/manager/dashboard").session(session)).andExpect(status().isOk())
+            .andExpect(content().json(first.getResponse().getContentAsString()));
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 首页请求不会写入实体版本或余额。
+            // Dashboard requests do not update entity versions or balances.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                assertEquals(0L, em.createQuery("select count(a) from CourseApplication a where a.version <> 0", Long.class).getSingleResult());
+                assertEquals(0, em.find(EmployeeTrainingBalance.class, staffId).getRemainingBalance().compareTo(new BigDecimal("1000")));
+                return null;
+            }
+        });
+    }
+
+    // 调整直属关系或撤销经理角色后，已有会话下一次读取立即采用最新权限。
+    // Reassignment and manager-role revocation take effect on the existing session's next read.
+    @Test
+    void managerDashboardRechecksReportingScopeAndRole() throws Exception {
+        MockHttpSession manager = loginSession("manager");
+        submitApplication(loginSession("staff"));
+        mvc.perform(get("/api/manager/dashboard").session(manager))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.applications.length()").value(1));
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 从测试经理的直属团队移出员工。
+            // Remove the employee from the test manager's direct team.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                em.find(Employee.class, staffId).setReportingManager(null); return null;
+            }
+        });
+        mvc.perform(get("/api/manager/dashboard").session(manager))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.applications").isEmpty());
+        new TransactionTemplate(transactions).execute(new TransactionCallback<Void>() {
+            // 保留 Staff 登录资格，仅撤销经理权限。
+            // Preserve Staff login eligibility while revoking manager access.
+            @Override public Void doInTransaction(TransactionStatus status) {
+                Employee employee = em.find(Employee.class, managerId);
+                employee.addRole(em.find(Role.class, "staff")); employee.removeRole(em.find(Role.class, "manager")); return null;
+            }
+        });
+        mvc.perform(get("/api/manager/dashboard").session(manager)).andExpect(status().isForbidden());
+    }
+
+    // 在测试事务内建立指定状态的记录，模拟已有历史而不触发真实审批流程。
+    // Seed a requested state inside a test transaction to represent existing history without running live approvals.
+    private CourseApplication dashboardApplication(Long ownerId, CourseBatch batch, ApplicationStatus state) {
+        CourseApplication application = new CourseApplication("Dashboard fixture", null,
+                em.find(EmployeeTrainingBalance.class, ownerId), batch);
+        em.persist(application); em.flush();
+        em.createQuery("update CourseApplication a set a.applicationStatus = :state where a.applicationId = :id")
+            .setParameter("state", state).setParameter("id", application.getApplicationId()).executeUpdate();
+        em.refresh(application);
+        return application;
     }
 
     // 管理员能够读取全公司申请，Staff 入口即使拥有 Admin 角色也不能访问。

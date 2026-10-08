@@ -1,3 +1,6 @@
+import { ListSort } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
+import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { EnglishDateInputComponent } from '../../../components/date-input/english-date-input.component';
 import { Component, Input, OnChanges } from '@angular/core';
@@ -9,14 +12,20 @@ import type { AdminCalendarEvent } from '../../../models/admin-management.model'
 @Component({
   selector: 'app-admin-month',
   standalone: true,
-  imports: [EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
+  imports: [SortHeaderComponent, SortControlComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
   templateUrl: './admin-month.component.html',
   styleUrl: './admin-month.component.scss',
 })
 export class AdminMonthComponent implements OnChanges {
+  readonly listSort = new ListSort();
+  readonly daySort = new ListSort();
+
   readonly pageSize = LIST_PAGE_SIZE;
   @Input() events: AdminCalendarEvent[] = [];
   @Input() holidays: AdminCalendarEvent[] = [];
+  // 培训日历可隐藏假期图例，公共假期页面仍保留该图例。
+  // Let the training calendar hide the holiday legend while retaining it on the public holidays page.
+  @Input() showHolidayLegend = true;
   readonly today = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Singapore',
     year: 'numeric',
@@ -118,7 +127,7 @@ export class AdminMonthComponent implements OnChanges {
   // 月列表使用五条一页。
   // Paginate the month list five records at a time.
   get listRows(): AdminCalendarEvent[] {
-    return this.monthEvents.slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
+    return this.listSort.apply(this.monthEvents).slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
   }
   // 点击日期打开独立分页明细，避免把多个事件挤在格子里。
   // Open paginated day details instead of crowding many events into one cell.
@@ -129,6 +138,6 @@ export class AdminMonthComponent implements OnChanges {
   // 当日详情使用五条一页。
   // Paginate selected-day details five events at a time.
   get dayRows(): AdminCalendarEvent[] {
-    return this.eventsOn(this.selectedDate).slice((this.dayPage - 1) * this.pageSize, this.dayPage * this.pageSize);
+    return this.daySort.apply(this.eventsOn(this.selectedDate)).slice((this.dayPage - 1) * this.pageSize, this.dayPage * this.pageSize);
   }
 }

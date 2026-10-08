@@ -1,3 +1,5 @@
+import { ListSort } from '../../../components/sorting/list-sort';
+import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { PaginationComponent } from '../../../components/pagination/pagination.component';
@@ -14,10 +16,12 @@ import type { StaffDashboard, HomeHoliday, CalendarDay, CalendarEvent } from '..
 // Read-only home: calendar and summaries above the remaining-allowance rings.
 @Component({
   selector: 'app-staff-home', standalone: true,
-  imports: [RetryButtonComponent, CurrencyPipe, DatePipe, RouterLink, AllowanceCardComponent, PaginationComponent],
+  imports: [SortControlComponent, RetryButtonComponent, CurrencyPipe, DatePipe, RouterLink, AllowanceCardComponent, PaginationComponent],
   templateUrl: './staff-home.component.html', styleUrl: './staff-home.component.scss'
 })
 export class StaffHomeComponent {
+  readonly claimSort = new ListSort();
+
   readonly pageSize = LIST_PAGE_SIZE;
   private readonly service = inject(StaffDashboardService);
   private readonly destroyRef = inject(DestroyRef);
@@ -203,7 +207,7 @@ export class StaffHomeComponent {
 
   // 首页报销明细每页五条，不设置内部滚动条。
   // Show five claims per page on Home without an internal scrollbar.
-  get visibleClaims() { const start = (this.claimPage() - 1) * this.pageSize; return (this.data()?.claims ?? []).slice(start, start + this.pageSize); }
+  get visibleClaims() { const start = (this.claimPage() - 1) * this.pageSize; return this.claimSort.apply(this.data()?.claims ?? []).slice(start, start + this.pageSize); }
 
   // 展开首页报销明细并重置页码；申请明细使用独立页面。
   // Expand Home claim details and reset pagination; application details use their own page.

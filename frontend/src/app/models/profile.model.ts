@@ -1,6 +1,22 @@
-// 个人页面只显示用户名，不接收或显示密码哈希。
-// Display only the username without accepting or exposing password hashes.
-export interface MyProfile { username: string; }
+// 当前登录员工的只读资料，缺少经理或余额时保留 null。
+// Read-only current employee details, preserving null for an unassigned manager or balance.
+export interface MyProfile {
+  username: string;
+  fullName: string;
+  email: string;
+  jobTitle: string;
+  designationName: string;
+  reportingManagerName: string | null;
+  annualBudget: number;
+  annualTrainingDays: number;
+  allowance: {
+    remainingBudget: number;
+    remainingDays: number;
+    totalBudget: number;
+    totalDays: number;
+    designationName: string;
+  } | null;
+}
 
 // 密码仅用于本次请求，不写入浏览器存储。
 // Passwords are used only for this request and never saved in browser storage.

@@ -45,7 +45,7 @@ describe('My Claims', function () {
     const page = fixture.componentInstance;
     expect(page.filtered('pending').length).toBe(7); expect(page.filtered('history').length).toBe(7);
     const table: HTMLTableElement = fixture.nativeElement.querySelector('table.history-table');
-    expect(table.querySelector('button')).toBeNull(); expect(table.querySelector('thead')!.textContent).not.toContain('Actions');
+    expect(table.querySelector('tbody button')).toBeNull(); expect(table.querySelector('thead')!.textContent).not.toContain('Actions');
     expect(fixture.nativeElement.querySelectorAll('table:not(.history-table) tbody button').length).toBe(10);
     page.open(page.filtered('history')[0], 'edit'); expect(page.selected()).toBeNull();
   });
@@ -124,7 +124,7 @@ describe('My Claims', function () {
     expect(element.textContent).not.toContain('No claim history yet.');
     request.mockReturnValue(of(fixtures())); fixture.componentInstance.load(); fixture.detectChanges();
     expect(element.querySelectorAll('table:not(.history-table) tbody button').length).toBe(10);
-    expect(element.querySelector('table.history-table button')).toBeNull();
+    expect(element.querySelector('table.history-table tbody button')).toBeNull();
   });
 
 });

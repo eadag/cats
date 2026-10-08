@@ -57,10 +57,10 @@
   <table aria-label="Calendar event list">
     <thead>
       <tr>
-        <th>Event</th>
-        <th>From</th>
-        <th>To</th>
-        <th>Details</th>
+        <th appSortHeader [sorter]="listSort" sortKey="title" (sortChange)="page = 1">Event</th>
+        <th appSortHeader [sorter]="listSort" sortKey="start" (sortChange)="page = 1">From</th>
+        <th appSortHeader [sorter]="listSort" sortKey="end" (sortChange)="page = 1">To</th>
+        <th appSortHeader [sorter]="listSort" sortKey="detail" (sortChange)="page = 1">Details</th>
       </tr>
     </thead>
     <tbody>
@@ -88,8 +88,11 @@
 }
 <div class="legend">
   <span data-kind="INTERNAL">Internal</span><span data-kind="EXTERNAL">External</span
-  ><span data-kind="PROFESSIONALCERTIFICATION">Professional Certification</span
-  ><span data-kind="HOLIDAY">Public holiday</span><span data-kind="WEEKEND">Weekend</span>
+  ><span data-kind="PROFESSIONALCERTIFICATION">Professional Certification</span>
+  @if (showHolidayLegend) {
+    <span data-kind="HOLIDAY">Public holiday</span>
+  }
+  <span data-kind="WEEKEND">Weekend</span>
 </div>
 @if (selectedDate) {
   <section class="day-details">
@@ -97,7 +100,8 @@
       <h3>{{ selectedDate | date: 'EEEE, d MMMM yyyy' : 'UTC' }}</h3>
       <button (click)="selectedDate = ''">Close</button>
     </div>
-    @for (event of dayRows; track event.key) {
+    <app-sort-control [sorter]="daySort" label="Day events" [options]="[{key: 'title', label: 'Event'}, {key: 'start', label: 'From'}, {key: 'end', label: 'To'}, {key: 'detail', label: 'Details'}]" (sortChange)="dayPage = 1" />
+@for (event of dayRows; track event.key) {
       <article>
         <strong>{{ event.title }}</strong>
         <p>{{ event.detail }}</p>

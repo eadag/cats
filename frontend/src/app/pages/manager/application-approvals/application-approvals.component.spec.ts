@@ -134,4 +134,37 @@ describe('Application Approvals', function () {
     expect(page.success()).toBe('Application approved.'); expect(page.error()).toContain('Unable to load');
     expect(fixture.nativeElement.querySelectorAll('tbody button').length).toBe(0);
   });
+  // 审批列表按课程跨页排序，历史的页码与排序不受影响。
+  // Sort review courses across pages without changing history pagination or sort state.
+  it('sorts the whole pending queue without touching approval history', function () {
+    service.records = [];
+    for (let id = 1; id <= 12; id++) service.records.push(record(id));
+    const fixture = rendered(); const page = fixture.componentInstance;
+    page.pages.pending.set(2); page.pages.history.set(3);
+    fixture.nativeElement.querySelector('table th[sortKey="courseName"] button').click(); fixture.detectChanges();
+    expect(page.pages.pending()).toBe(1); expect(page.pages.history()).toBe(3);
+    expect(page.visible('pending').map(function (r) { return r.courseName; })).toEqual(['Java 1', 'Java 2', 'Java 3', 'Java 4', 'Java 5']);
+    expect(page.sorts.history.key()).toBe(''); expect(service.calls.length).toBe(0);
+  });
+
+  // 点击课程名称打开对应审批窗口，历史记录只读且浏览不会提交审批。
+  // Open the selected review from its course name; history stays read-only and browsing submits no decision.
+  it('opens pending and historical records from course names without a separate action column', function () {
+    const fixture = rendered(); const page = fixture.componentInstance;
+    const tables: NodeListOf<HTMLTableElement> = fixture.nativeElement.querySelectorAll('table');
+    for (const table of tables) expect(table.querySelector('thead')!.textContent).not.toContain('Action');
+    const pending = page.visible('pending')[0];
+    tables[0].querySelector<HTMLButtonElement>('tbody .course-details-link')!.click(); fixture.detectChanges();
+    expect(page.selected()).toEqual(pending);
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.textContent).toContain('Approve'); expect(dialog.textContent).toContain('Reject');
+    page.close(); fixture.detectChanges();
+    const history = page.visible('history')[0];
+    tables[1].querySelector<HTMLButtonElement>('tbody .course-details-link')!.click(); fixture.detectChanges();
+    expect(page.selected()).toEqual(history);
+    expect(dialog.querySelector('textarea')).toBeNull();
+    expect(dialog.querySelector('.primary')).toBeNull(); expect(service.calls).toEqual([]);
+  });
+
 });

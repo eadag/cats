@@ -88,36 +88,40 @@
       >
         <table>
           <caption class="sr-only">
-            Course batches with start dates, training days, fees and a submission action
+            Course batches with batch IDs, start dates and times, training days, fees, batch sizes and an apply action
           </caption>
           <thead>
             <tr>
-              <th scope="col">Course Name</th>
-              <th scope="col">Domain</th>
-              <th scope="col">Category</th>
-              <th scope="col">Provider</th>
-              <th scope="col">Start Date</th>
-              <th scope="col">Training Days</th>
-              <th scope="col">Course Fee</th>
-              <th scope="col">Submit</th>
+              <th scope="col" appSortHeader [sorter]="listSort" sortKey="course.courseName" (sortChange)="page.set(1)">Course Name</th>
+              <th scope="col" appSortHeader [sorter]="listSort" sortKey="domain" (sortChange)="page.set(1)">Domain</th>
+              <th scope="col" appSortHeader [sorter]="listSort" sortKey="category" (sortChange)="page.set(1)">Category</th>
+              <th scope="col" appSortHeader [sorter]="listSort" sortKey="batch.batchId" (sortChange)="page.set(1)">Batch ID</th>
+              <th scope="col" appSortHeader [sorter]="listSort" sortKey="batch.startDate" (sortChange)="page.set(1)">Start Date</th>
+              <th scope="col" appSortHeader [sorter]="listSort" sortKey="batch.startTime" (sortChange)="page.set(1)">Start Time</th>
+              <th scope="col" appSortHeader [sorter]="listSort" sortKey="batch.trainingDays" (sortChange)="page.set(1)">Training Days</th>
+              <th scope="col" appSortHeader [sorter]="listSort" sortKey="batch.courseFee" (sortChange)="page.set(1)">Course Fee</th>
+              <th scope="col" title="Enrolled / maximum participants" appSortHeader [sorter]="listSort" sortKey="capacity" (sortChange)="page.set(1)">Batch Size</th>
+              <th scope="col">Apply</th>
             </tr>
           </thead>
           <tbody>
             @for (row of visibleRows; track row.key) {
               <tr>
                 <td class="course-name" [title]="row.course.courseName + (row.batch ? '' : ' — No open batches')">
-                  {{ row.course.courseName }}
+                  <button class="course-link" type="button" (click)="openDetails(row)" aria-haspopup="dialog">{{ row.course.courseName }}</button>
                 </td>
                 <td [title]="domainName(row.course.domainId)">{{ domainName(row.course.domainId) }}</td>
                 <td [title]="categoryName(row.course.categoryId)">{{ categoryName(row.course.categoryId) }}</td>
-                <td [title]="providerName(row.course.providerId)">{{ providerName(row.course.providerId) }}</td>
+                <td>{{ row.batch?.batchId ?? '—' }}</td>
                 <td [title]="row.batch ? row.batch.startDate + ' ' + row.batch.startTime : 'No open batches'">
                   {{ (row.batch?.startDate | date: 'dd MMM yyyy') ?? '—' }}
                 </td>
+                <td>{{ row.batch ? row.batch.startTime.slice(0, 5) : '—' }}</td>
                 <td>{{ row.batch?.trainingDays ?? '—' }}</td>
                 <td class="course-fee" [title]="(row.batch?.courseFee | currency: 'SGD' : 'code' : '1.2-2') ?? '—'">
                   {{ (row.batch?.courseFee | currency: 'SGD' : 'code' : '1.2-2') ?? '—' }}
                 </td>
+                <td>{{ row.batch?.enrolledCount ?? '—' }} / {{ row.batch?.batchSize ?? '—' }}</td>
                 <td>
                   <button
                     class="submit-button"
@@ -126,7 +130,7 @@
                     [title]="!row.batch ? 'No open batches' : blockedBatches().has(row.batch.batchId) ? 'Check My Applications for this batch' : 'Fill in an application for this batch'"
                     (click)="openApplication(row)"
                   >
-                    Submit
+                    Apply
                   </button>
                 </td>
               </tr>
@@ -167,10 +171,11 @@
         <div><dt>Category</dt><dd>{{ categoryName(row.course.categoryId) }}</dd></div>
         <div><dt>Provider</dt><dd>{{ providerName(row.course.providerId) }}</dd></div>
         <div><dt>Start Date &amp; Time</dt><dd>{{ row.batch?.startDate | date:'dd MMM yyyy' }} · {{ row.batch?.startTime?.slice(0, 5) }}</dd></div>
+        <div><dt>Batch Size</dt><dd>{{ row.batch?.enrolledCount ?? '—' }} / {{ row.batch?.batchSize ?? '—' }} (enrolled / maximum)</dd></div>
         <div><dt>Training Days</dt><dd>{{ row.batch?.trainingDays }}</dd></div>
         <div><dt>Course Fee</dt><dd>{{ row.batch?.courseFee | currency:'SGD':'code':'1.2-2' }}</dd></div>
       </dl>
-      <label for="application-reason">Application Reason <span>(required)</span></label>
+      <label for="application-reason">Application Reason <span class="required-marker" aria-hidden="true">*</span></label>
       <textarea id="application-reason" name="justification" [(ngModel)]="justification" required maxlength="255" rows="3" placeholder="Explain how this course supports your work or development." [disabled]="submitting()" aria-describedby="reason-help"></textarea>
       <small id="reason-help">{{ justification.length }} / 255 characters</small>
       <label for="application-dissemination">Work Coverage / Dissemination <span>(optional)</span></label>
@@ -187,5 +192,42 @@
         <button type="submit" class="submit-button" [disabled]="submitting() || applicationForm.invalid || !justification.trim() || !canApply(row)">{{ submitting() ? 'Submitting...' : 'Submit Application' }}</button>
       </footer>
     </form>
+  }
+</dialog>
+
+<dialog #detailsDialog class="application-dialog details-dialog" aria-labelledby="course-details-title" (cancel)="onDetailsCancel($event)">
+  @if (details(); as row) {
+    <header class="details-header">
+      <div>
+        <span class="eyebrow">COURSE DETAILS</span>
+        <h2 id="course-details-title">{{ row.course.courseName }}</h2>
+      </div>
+      <div class="details-actions">
+        <button class="submit-button" type="button" [disabled]="!canApply(row)" (click)="applyFromDetails()">Apply</button>
+        <button class="secondary-button" type="button" (click)="closeDetails()" aria-label="Close course details">Close</button>
+      </div>
+    </header>
+    <dl class="batch-summary">
+      <div><dt>Course ID</dt><dd>{{ row.course.courseId }}</dd></div>
+      <div><dt>Domain</dt><dd>{{ domainName(row.course.domainId) }}</dd></div>
+      <div><dt>Category</dt><dd>{{ categoryName(row.course.categoryId) }}</dd></div>
+      <div><dt>Training Provider</dt><dd>{{ providerName(row.course.providerId) }}</dd></div>
+    </dl>
+    @if (row.batch; as batch) {
+      <h3>Batch Details</h3>
+      <dl class="batch-summary">
+        <div><dt>Batch ID</dt><dd>{{ batch.batchId }}</dd></div>
+        <div><dt>Batch Size</dt><dd>{{ batch.enrolledCount }} / {{ batch.batchSize }} (enrolled / maximum)</dd></div>
+        <div><dt>Start Date</dt><dd>{{ batch.startDate | date: 'dd MMM yyyy' }}</dd></div>
+        <div><dt>Start Time</dt><dd>{{ batch.startTime.slice(0, 5) }}</dd></div>
+        <div><dt>Training Days</dt><dd>{{ batch.trainingDays }}</dd></div>
+        <div><dt>Course Fee</dt><dd>{{ batch.courseFee | currency: 'SGD' : 'code' : '1.2-2' }}</dd></div>
+      </dl>
+      @if (blockedBatches().has(batch.batchId)) {
+        <p class="allowance-note">Check My Applications for this batch before applying again.</p>
+      }
+    } @else {
+      <p class="allowance-note">No open batches are currently available for this course.</p>
+    }
   }
 </dialog>

@@ -2,7 +2,7 @@
   <header>
     <div>
       <h1>Courses & Batches</h1>
-      <p>Course catalogue and the dates each course runs</p>
+      <p>Manage course details, batch dates and participant limits.</p>
     </div>
     <div class="actions">
       <button [disabled]="loading() || busy()" (click)="load()">Refresh</button
@@ -21,30 +21,33 @@
     <p class="empty" role="status">Loading course catalogue…</p>
   }
   @if (pending(); as action) {
-    <section class="notice" role="alertdialog" aria-labelledby="course-confirm">
+    <app-admin-dialog [title]="action.label + '?'" [busy]="busy()" (dismiss)="pending.set(null)">
+      @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
       <h3 id="course-confirm">{{ action.label }}?</h3>
       <p>{{ action.description }}</p>
       <div class="actions">
         <button [disabled]="busy()" (click)="pending.set(null)">Back</button
         ><button class="primary" [disabled]="busy()" (click)="confirm()">Confirm</button>
       </div>
-    </section>
+    </app-admin-dialog>
   }
   @if (data(); as catalogue) {
     @if (courseEditor()) {
-      <section class="panel editor">
-        <h2>{{ courseId == null ? 'Add Course' : 'Edit Course' }}</h2>
+      <app-admin-dialog [title]="courseId == null ? 'Add Course' : 'Edit Course'" [busy]="busy()" (dismiss)="closeCourse()">
+        @if (error() && !batchEditor() && !pending()) { <div class="notice error" role="alert">{{ error() }}</div> }
+        @if (notice()) { <div class="notice success" role="status">{{ notice() }}</div> }
+        <p class="hint">Batch Size is set for each scheduled batch. New batches default to 20 participants.</p>
         <form #courseRef="ngForm" (ngSubmit)="saveCourse()">
           <fieldset class="form-grid" [disabled]="busy() || loading()">
             <label
-              >Course name *<input
+              >Course name <span class="required-marker" aria-hidden="true">*</span><input
                 name="name"
                 [(ngModel)]="courseForm.courseName"
                 required
                 maxlength="255"
                 pattern=".*\S.*" /></label
             ><label
-              >Domain *<select name="domain" [(ngModel)]="courseForm.domainId" required>
+              >Domain <span class="required-marker" aria-hidden="true">*</span><select name="domain" [(ngModel)]="courseForm.domainId" required>
                 <option [ngValue]="null" disabled>Select domain</option>
                 @for (item of catalogue.domains; track item.domainId) {
                   <option
@@ -56,14 +59,14 @@
                 }
               </select></label
             ><label
-              >Category *<select name="category" [(ngModel)]="courseForm.categoryId" required>
+              >Category <span class="required-marker" aria-hidden="true">*</span><select name="category" [(ngModel)]="courseForm.categoryId" required>
                 <option [ngValue]="null" disabled>Select category</option>
                 @for (item of catalogue.categories; track item.categoryId) {
                   <option [ngValue]="item.categoryId">{{ display(item.categoryName) }}</option>
                 }
               </select></label
             ><label
-              >Provider *<select name="provider" [(ngModel)]="courseForm.providerId" required>
+              >Provider <span class="required-marker" aria-hidden="true">*</span><select name="provider" [(ngModel)]="courseForm.providerId" required>
                 <option [ngValue]="null" disabled>Select provider</option>
                 @for (item of catalogue.providers; track item.providerId) {
                   <option
@@ -84,107 +87,13 @@
             </p>
           }
           <div class="actions">
-            <button type="button" [disabled]="busy()" (click)="courseEditor.set(false)">
+            <button type="button" [disabled]="busy()" (click)="closeCourse()">
               Cancel</button
             ><button class="primary" [disabled]="courseRef.invalid || busy() || loading()">
               Save course
             </button>
           </div>
         </form>
-      </section>
-    }
-    <section class="panel">
-      <div class="filters">
-        <label class="search"
-          >Search<input
-            placeholder="Search courses"
-            type="search"
-            [(ngModel)]="search"
-            (ngModelChange)="filterChanged()" /></label
-        ><label
-          >Domain<select [(ngModel)]="domain" (ngModelChange)="filterChanged()">
-            <option value="">All domains</option>
-            @for (item of catalogue.domains; track item.domainId) {
-              <option [value]="item.domainId">{{ display(item.domainName) }}</option>
-            }
-          </select></label
-        ><label
-          >Category<select [(ngModel)]="category" (ngModelChange)="filterChanged()">
-            <option value="">All categories</option>
-            @for (item of catalogue.categories; track item.categoryId) {
-              <option [value]="item.categoryId">{{ display(item.categoryName) }}</option>
-            }
-          </select></label
-        ><label
-          >Status<select [(ngModel)]="status" (ngModelChange)="filterChanged()">
-            <option value="">All statuses</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select></label
-        >
-      </div>
-      <table aria-label="Course catalogue">
-        <thead>
-          <tr>
-            <th style="width: 21%">Course</th>
-            <th>Domain</th>
-            <th>Category</th>
-            <th>Provider</th>
-            <th>Open batches</th>
-            <th>Status</th>
-            <th style="width: 17%">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (course of rows; track course.courseId) {
-            <tr>
-              <td [title]="course.courseName">
-                <strong>{{ course.courseName }}</strong
-                ><small>#{{ course.courseId }}</small>
-              </td>
-              <td [title]="name('domain', course.domainId)">
-                {{ name('domain', course.domainId) }}
-              </td>
-              <td [title]="name('category', course.categoryId)">
-                {{ name('category', course.categoryId) }}
-              </td>
-              <td [title]="name('provider', course.providerId)">
-                {{ name('provider', course.providerId) }}
-              </td>
-              <td>
-                <button class="link" [disabled]="busy()" (click)="showBatches(course)">
-                  {{ openCount(course.courseId) }} · Batches
-                </button>
-              </td>
-              <td>
-                <span class="badge" [attr.data-status]="course.active">{{
-                  course.active ? 'Active' : 'Inactive'
-                }}</span>
-              </td>
-              <td class="row-actions">
-                <button class="link" [disabled]="busy() || loading()" (click)="editCourse(course)">
-                  Edit</button
-                ><button class="link" [disabled]="busy() || loading()" (click)="toggle(course)">
-                  {{ course.active ? 'Deactivate' : 'Activate' }}
-                </button>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="7" class="empty">No courses match your filters.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      <app-pagination
-        [totalItems]="filtered.length"
-        [pageSize]="pageSize"
-        [page]="page"
-        label="Courses"
-        [disabled]="busy() || loading()"
-        (pageChange)="page = $event"
-      />
-    </section>
     @if (selected; as course) {
       <section class="panel batch-panel">
         <div class="panel-heading">
@@ -195,79 +104,91 @@
             </p>
           </div>
           <div class="actions">
-            <button [disabled]="busy()" (click)="selectedId.set(null); batchEditor.set(false)">
-              Close panel</button
-            ><button
+            <button
               class="primary"
-              [disabled]="busy() || loading() || !course.active"
+              [disabled]="busy() || loading() || !course.active || categoryChanged"
               (click)="editBatch()"
             >
               + Add Batch
             </button>
           </div>
         </div>
+        @if (categoryChanged) { <p class="hint">Save the course category before editing its batches.</p> }
         @if (batchEditor()) {
-          <form class="panel editor" #batchRef="ngForm" (ngSubmit)="saveBatch()">
-            <h3>{{ batchId == null ? 'Add Batch' : 'Edit Batch' }}</h3>
+<app-admin-dialog [title]="batchId == null ? 'Add Batch' : 'Edit Batch'" [busy]="busy()" (dismiss)="batchEditor.set(false); error.set('')">
+          @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+          <form #batchRef="ngForm" (ngSubmit)="saveBatch()">
             <fieldset class="form-grid" [disabled]="busy() || loading()">
               <label
-                >Start date *<app-english-date-input
+                >Start date <span class="required-marker" aria-hidden="true">*</span><app-english-date-input
                   label="Start date"
                   name="date"
-                  [disabled]="busy() || loading()"
+                  [disabled]="busy() || loading() || (batchId !== null && hasHistory(batchId))"
                   [(ngModel)]="batchForm.startDate"
                   required /></label
               ><label
-                >Start time *<input
+                >Start time <span class="required-marker" aria-hidden="true">*</span><input
                   name="time"
                   type="text"
                   placeholder="HH:mm"
                   pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
                   maxlength="5"
+                  [readOnly]="batchId !== null && hasHistory(batchId)"
                   [(ngModel)]="batchForm.startTime"
                   required /></label
               ><label
-                >Calendar duration *<input
+                >Calendar duration <span class="required-marker" aria-hidden="true">*</span><input
                   name="duration"
                   type="number"
+                  [readOnly]="batchId !== null && hasHistory(batchId)"
                   [(ngModel)]="batchForm.duration"
                   min="0.5"
                   max="366"
                   step="0.5"
                   required /></label
               ><label
-                >Course fee (SGD) *<input
+                >Course fee (SGD) <span class="required-marker" aria-hidden="true">*</span><input
                   name="fee"
                   type="number"
+                  [readOnly]="internalBatch || (batchId !== null && hasHistory(batchId))"
                   [(ngModel)]="batchForm.courseFee"
                   min="0"
                   max="99999999.99"
                   step="0.01"
                   required
               /></label>
+              @if (batchId !== null) {
+                <label>Enrolled participants<input type="number" [value]="applicants(batchId)" readonly /></label>
+              }
+              <label>Maximum Participants (Batch Size) <span class="required-marker" aria-hidden="true">*</span><input
+                name="batchSize" type="number" min="1" max="2147483647" step="1"
+                [(ngModel)]="batchForm.batchSize" required /></label>
             </fieldset>
             <p class="hint">
               Only Internal Training permits 0.5 day. New batches open for applications immediately.
+              New batches default to 20 participants. Edit Maximum Participants to change the limit.
+              Existing applications protect the schedule and fee. Capacity cannot be lower than occupied seats.
             </p>
             <div class="actions">
-              <button type="button" [disabled]="busy()" (click)="batchEditor.set(false)">
+              <button type="button" [disabled]="busy()" (click)="batchEditor.set(false); error.set('')">
                 Cancel</button
               ><button class="primary" [disabled]="batchRef.invalid || busy() || loading()">
                 Save batch
               </button>
             </div>
           </form>
+          </app-admin-dialog>
         }
         <table aria-label="Course batches">
           <thead>
             <tr>
-              <th>Start date</th>
-              <th>Time</th>
-              <th>End date</th>
-              <th>Training days</th>
-              <th>Fee</th>
-              <th>Status</th>
-              <th>Applicants</th>
+              <th appSortHeader [sorter]="batchSort" sortKey="startDate" (sortChange)="batchPage = 1">Start date</th>
+              <th appSortHeader [sorter]="batchSort" sortKey="startTime" (sortChange)="batchPage = 1">Time</th>
+              <th appSortHeader [sorter]="batchSort" sortKey="end" (sortChange)="batchPage = 1">End date</th>
+              <th appSortHeader [sorter]="batchSort" sortKey="trainingDays" (sortChange)="batchPage = 1">Training days</th>
+              <th appSortHeader [sorter]="batchSort" sortKey="courseFee" (sortChange)="batchPage = 1">Fee</th>
+              <th appSortHeader [sorter]="batchSort" sortKey="batchStatus" (sortChange)="batchPage = 1">Status</th>
+              <th title="Enrolled / maximum participants" appSortHeader [sorter]="batchSort" sortKey="capacity" (sortChange)="batchPage = 1">Batch Size</th>
               <th style="width: 21%">Actions</th>
             </tr>
           </thead>
@@ -284,16 +205,16 @@
                     display(batch.batchStatus)
                   }}</span>
                 </td>
-                <td>{{ applicants(batch.batchId) }}</td>
+                <td>{{ applicants(batch.batchId) }} / {{ batch.batchSize ?? '—' }}</td>
                 <td class="row-actions">
                   @if (batch.batchStatus !== 'CANCELLED') {
                     <button
                       class="link"
-                      [disabled]="busy() || loading() || hasHistory(batch.batchId)"
-                      title="Schedules with application history cannot be edited"
+                      [disabled]="busy() || loading() || categoryChanged"
+                      title="Existing applications protect the schedule and fee; capacity can still be adjusted"
                       (click)="editBatch(batch)"
                     >
-                      Edit</button
+                      Edit Batch</button
                     ><button
                       class="link"
                       [disabled]="busy() || loading()"
@@ -329,6 +250,97 @@
         />
       </section>
     }
+      </app-admin-dialog>
+    }
+    <section class="panel">
+      <div class="filters">
+        <label class="search"
+          >Search<input
+            placeholder="Search courses"
+            type="search"
+            [(ngModel)]="search"
+            (ngModelChange)="filterChanged()" /></label
+        ><label
+          >Domain<select [(ngModel)]="domain" (ngModelChange)="filterChanged()">
+            <option value="">All domains</option>
+            @for (item of catalogue.domains; track item.domainId) {
+              <option [value]="item.domainId">{{ display(item.domainName) }}</option>
+            }
+          </select></label
+        ><label
+          >Category<select [(ngModel)]="category" (ngModelChange)="filterChanged()">
+            <option value="">All categories</option>
+            @for (item of catalogue.categories; track item.categoryId) {
+              <option [value]="item.categoryId">{{ display(item.categoryName) }}</option>
+            }
+          </select></label
+        ><label
+          >Status<select [(ngModel)]="status" (ngModelChange)="filterChanged()">
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select></label
+        >
+      </div>
+      <table aria-label="Course catalogue">
+        <thead>
+          <tr>
+            <th style="width: 17%" appSortHeader [sorter]="listSort" sortKey="courseName" (sortChange)="page = 1">Course</th>
+            <th appSortHeader [sorter]="listSort" sortKey="domain" (sortChange)="page = 1">Domain</th>
+            <th appSortHeader [sorter]="listSort" sortKey="category" (sortChange)="page = 1">Category</th>
+            <th appSortHeader [sorter]="listSort" sortKey="provider" (sortChange)="page = 1">Provider</th>
+            <th title="Enrolled / maximum participants for each batch">Batch Size</th>
+            <th appSortHeader [sorter]="listSort" sortKey="status" (sortChange)="page = 1">Status</th>
+            <th style="width: 17%">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (course of rows; track course.courseId) {
+            <tr>
+              <td [title]="course.courseName">
+                <strong>{{ course.courseName }}</strong
+                ><small>#{{ course.courseId }}</small>
+              </td>
+              <td [title]="name('domain', course.domainId)">
+                {{ name('domain', course.domainId) }}
+              </td>
+              <td [title]="name('category', course.categoryId)">
+                {{ name('category', course.categoryId) }}
+              </td>
+              <td [title]="name('provider', course.providerId)">
+                {{ name('provider', course.providerId) }}
+              </td>
+              <td [title]="'Enrolled / maximum participants per batch: ' + batchSizeSummary(course.courseId)">{{ batchSizeSummary(course.courseId) }}</td>
+              <td>
+                <span class="badge" [attr.data-status]="course.active">{{
+                  course.active ? 'Active' : 'Inactive'
+                }}</span>
+              </td>
+              <td class="row-actions">
+                <button class="link" [disabled]="busy() || loading()" (click)="editCourse(course)">
+                  Edit Course</button
+                ><button class="link" [disabled]="busy() || loading()" (click)="toggle(course)">
+                  {{ course.active ? 'Deactivate' : 'Activate' }}
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="empty">No courses match your filters.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-pagination
+        [totalItems]="filtered.length"
+        [pageSize]="pageSize"
+        [page]="page"
+        label="Courses"
+        [disabled]="busy() || loading()"
+        (pageChange)="page = $event"
+      />
+    </section>
+
   }
   <footer>© {{ year }} Institute of Systems Science · CATS</footer>
 </section>

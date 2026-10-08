@@ -56,6 +56,10 @@ export interface CourseBatchResponse {
   batchId: number;
   courseId: number;
   batchStatus: 'OPEN' | 'CLOSED' | 'CANCELLED';
+  batchSize: number;
+  // 实际占用名额，由后端按有效申请统计。
+  // Occupied seats counted by the backend from qualifying applications.
+  enrolledCount: number;
   startDate: string;
   startTime: string;
   duration: number;

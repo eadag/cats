@@ -1,1 +1,21 @@
 body { margin: 0; font-family: Arial, sans-serif; background: #f5f7fb; color: #334155; }
+
+// 弹窗打开时锁定背景滚动，长表单只在弹窗内滚动。
+// Lock background scrolling while a modal is open; only long dialog content scrolls.
+body:has(app-admin-dialog dialog[open]) { overflow: hidden; }
+
+// 全站必填星号统一为红色，覆盖局部标签提示色而不改变字段名称颜色。
+// Keep required stars red across all pages, overriding local hint colors without changing label text.
+.required-marker { color: #dc2626 !important; font-weight: 700; }
+
+// 课程名称统一作为详情入口，保持单行并提供键盘焦点提示。
+// Use course names as detail controls with single-line text and visible keyboard focus.
+table button.course-details-link {
+  display: inline-block; max-width: 100%; padding: 2px 0; border: 0; border-radius: 2px;
+  background: transparent; color: #24558b; font: inherit; font-weight: 600; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+table button.course-details-link:hover { color: #163d69; }
+table button.course-details-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+table button.course-details-link:disabled { opacity: .5; cursor: default; }

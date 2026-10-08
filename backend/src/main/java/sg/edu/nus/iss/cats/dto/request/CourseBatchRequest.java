@@ -11,5 +11,6 @@ public record CourseBatchRequest(
     @NotNull LocalDate startDate,
     @NotNull LocalTime startTime,
     @NotNull @DecimalMin(value = "0.00", inclusive = false) @Digits(integer = 8, fraction = 2) BigDecimal duration,
-    @NotNull @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal courseFee
+    @NotNull @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) BigDecimal courseFee,
+    @NotNull @Positive Integer batchSize
 ) {}

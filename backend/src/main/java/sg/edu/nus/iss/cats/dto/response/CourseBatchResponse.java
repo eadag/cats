@@ -15,15 +15,17 @@ public record CourseBatchResponse(
     LocalTime startTime, 
     BigDecimal duration,
     BigDecimal trainingDays,
-    BigDecimal courseFee, 
+    BigDecimal courseFee,
+    Integer batchSize,
+    long enrolledCount,
     LocalDateTime createdAt, 
     LocalDateTime updatedAt
 ) {
     // 将实体字段及 Service 计算的实际培训天数转换为响应。
     // Map entity fields and actual training days calculated by the service to a response.
-    public static CourseBatchResponse from(CourseBatch item, BigDecimal trainingDays) {
+    public static CourseBatchResponse from(CourseBatch item, BigDecimal trainingDays, long enrolledCount) {
         return new CourseBatchResponse(item.getBatchId(), item.getCourse().getCourseId(), item.getBatchStatus(), item.getStartDate(),
-            item.getStartTime(), item.getDuration(), trainingDays, item.getCourseFee(), item.getCreateAt(), item.getUpdateAt());
+            item.getStartTime(), item.getDuration(), trainingDays, item.getCourseFee(), item.getBatchSize(), enrolledCount, item.getCreateAt(), item.getUpdateAt());
     }
 
 }

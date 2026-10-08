@@ -124,4 +124,24 @@ describe('Claim Approvals', function () {
     fixture.destroy(); expect(revoke).toHaveBeenCalledWith('blob:test-evidence');
     create.mockRestore(); revoke.mockRestore(); click.mockRestore();
   });
+  // 点击课程名称打开对应审批窗口，历史记录只读且浏览不会提交审批。
+  // Open the selected review from its course name; history stays read-only and browsing submits no decision.
+  it('opens pending and historical records from course names without a separate action column', function () {
+    const fixture = rendered(); const page = fixture.componentInstance;
+    const tables: NodeListOf<HTMLTableElement> = fixture.nativeElement.querySelectorAll('table');
+    for (const table of tables) expect(table.querySelector('thead')!.textContent).not.toContain('Action');
+    const pending = page.visible('pending')[0];
+    tables[0].querySelector<HTMLButtonElement>('tbody .course-details-link')!.click(); fixture.detectChanges();
+    expect(page.selected()).toEqual(pending);
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.textContent).toContain('Approve'); expect(dialog.textContent).toContain('Reject');
+    page.close(); fixture.detectChanges();
+    const history = page.visible('history')[0];
+    tables[1].querySelector<HTMLButtonElement>('tbody .course-details-link')!.click(); fixture.detectChanges();
+    expect(page.selected()).toEqual(history);
+    expect(dialog.querySelector('textarea')).toBeNull();
+    expect(dialog.querySelector('.primary')).toBeNull(); expect(service.calls).toEqual([]);
+  });
+
 });

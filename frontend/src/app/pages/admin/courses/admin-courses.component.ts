@@ -1,3 +1,6 @@
+import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
+import { AdminDialogComponent } from '../shared/admin-dialog.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { EnglishDateInputComponent } from '../../../components/date-input/english-date-input.component';
 import { Component, OnInit, signal } from '@angular/core';
@@ -19,11 +22,14 @@ import { adminError, displayName, endDate } from '../shared/admin-format';
 @Component({
   selector: 'app-admin-courses',
   standalone: true,
-  imports: [EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
+  imports: [SortHeaderComponent, AdminDialogComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
   templateUrl: './admin-courses.component.html',
   styleUrl: '../shared/admin-page.scss',
 })
 export class AdminCoursesComponent implements OnInit {
+  readonly listSort = new ListSort();
+  readonly batchSort = new ListSort();
+
   readonly pageSize = LIST_PAGE_SIZE;
   data = signal<CourseCatalogue | null>(null);
   applications = signal<AdminApplication[]>([]);
@@ -42,7 +48,7 @@ export class AdminCoursesComponent implements OnInit {
     domainId: null as number | null,
     providerId: null as number | null,
   };
-  batchForm = { startDate: '', startTime: '09:00', duration: 1, courseFee: 0 };
+  batchForm = { startDate: '', startTime: '09:00', duration: 1, courseFee: 0, batchSize: 20 as number | null };
   search = '';
   category = '';
   domain = '';
@@ -108,7 +114,7 @@ export class AdminCoursesComponent implements OnInit {
   // 课程使用五条一页。
   // Paginate courses five at a time.
   get rows(): CourseResponse[] {
-    return this.filtered.slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
+    return this.listSort.apply(this.filtered, this.courseSortValue.bind(this)).slice((this.page - 1) * this.pageSize, this.page * this.pageSize);
   }
   // 筛选变化从第一页开始。
   // Reset to the first page after filter changes.
@@ -153,16 +159,18 @@ export class AdminCoursesComponent implements OnInit {
   // 批次独立分页，每页五条。
   // Paginate batches independently, five per page.
   get batchRows(): CourseBatchResponse[] {
-    return this.batches.slice((this.batchPage - 1) * this.pageSize, this.batchPage * this.pageSize);
+    return this.batchSort.apply(this.batches, this.batchSortValue.bind(this)).slice((this.batchPage - 1) * this.pageSize, this.batchPage * this.pageSize);
   }
-  // 统计开放批次。
-  // Count open batches for a course.
-  openCount(id: number): number {
-    let count = 0;
-    for (const batch of this.data()?.batches ?? [])
-      if (batch.courseId === id && batch.batchStatus === 'OPEN') count++;
-    return count;
+  // 总览逐个列出批次的已选人数与上限，不把不同批次合并成一个容量。
+  // List enrolled/maximum pairs per batch without merging separate batch capacities.
+  batchSizeSummary(courseId: number): string {
+    const pairs: string[] = [];
+    for (const batch of this.data()?.batches ?? []) {
+      if (batch.courseId === courseId) pairs.push(this.applicants(batch.batchId) + ' / ' + (batch.batchSize ?? '—'));
+    }
+    return pairs.length === 0 ? '—' : pairs.join('; ');
   }
+
   // 统计有效申请，撤回、取消和拒绝不算当前参与者。
   // Count current applicants, excluding withdrawn, cancelled and rejected requests.
   applicants(id: number): number {
@@ -181,17 +189,16 @@ export class AdminCoursesComponent implements OnInit {
     for (const app of this.applications()) if (app.batchId === id) return true;
     return false;
   }
-  // 打开批次面板时清除上一个课程的批次编辑状态。
-  // Clear the previous batch editor when opening another course.
-  showBatches(course: CourseResponse): void {
-    this.selectedId.set(course.courseId);
-    this.batchPage = 1;
-    this.batchEditor.set(false);
-  }
   // 复制可编辑课程字段，新增时不选择已停用的参考数据。
   // Copy editable course fields; creation does not preselect inactive reference data.
   editCourse(course: CourseResponse | null = null): void {
+    this.notice.set('');
     this.courseId = course?.courseId ?? null;
+    // 批次维护仅在课程编辑区域显示；切换课程时清除旧的批次表单。
+    // Show batch maintenance only inside course editing and reset its form when switching courses.
+    this.selectedId.set(this.courseId);
+    this.batchPage = 1;
+    this.batchEditor.set(false);
     this.courseForm = {
       courseName: course?.courseName ?? '',
       categoryId: course?.categoryId ?? null,
@@ -200,6 +207,12 @@ export class AdminCoursesComponent implements OnInit {
     };
     this.courseEditor.set(true);
     this.error.set('');
+  }
+  // 关闭课程弹窗时一并清除批次编辑状态，保留列表筛选和页码。
+  // Close nested batch editing with the course dialog while preserving list filters and pagination.
+  closeCourse(): void {
+    if (this.busy()) return;
+    this.batchEditor.set(false); this.courseEditor.set(false); this.error.set('');
   }
   // 课程保存成功后重新读取目录。
   // Reload the catalogue after saving a course.
@@ -218,15 +231,27 @@ export class AdminCoursesComponent implements OnInit {
       this.busy.set(false);
     }
   }
-  // 新增批次默认由后端设为 OPEN。
-  // The backend sets new batches to OPEN by default.
+  // 直接检查分类枚举，不依赖页面显示文字。
+  // Check the category enum directly rather than its display label.
+  get internalBatch(): boolean {
+    for (const category of this.data()?.categories ?? []) {
+      if (category.categoryId === this.selected?.categoryId) return category.categoryName === 'INTERNAL';
+    }
+    return false;
+  }
+  // 批次使用已保存的课程分类，未保存的分类修改先通过课程接口确认。
+  // Batch editing uses the saved category; confirm pending category changes through the course endpoint first.
+  get categoryChanged(): boolean { return this.courseEditor() && this.selected != null && this.courseForm.categoryId !== this.selected.categoryId; }
+  // 新增批次默认20人；编辑保留已保存上限，批次状态仍由后端控制。
+  // Default new batches to 20 participants; edits retain saved limits and the backend controls status.
   editBatch(batch: CourseBatchResponse | null = null): void {
     this.batchId = batch?.batchId ?? null;
     this.batchForm = {
       startDate: batch?.startDate ?? '',
       startTime: batch?.startTime.slice(0, 5) ?? '09:00',
       duration: batch?.duration ?? 1,
-      courseFee: batch?.courseFee ?? 0,
+      courseFee: this.internalBatch ? 0 : batch?.courseFee ?? 0,
+      batchSize: batch ? batch.batchSize : 20,
     };
     this.batchEditor.set(true);
     this.error.set('');
@@ -234,7 +259,16 @@ export class AdminCoursesComponent implements OnInit {
   // 日期跨度只接受内部半天或整数天，后端继续检查工作日及历史保护。
   // Accept an internal half-day or whole calendar span; the backend still checks working days and historical constraints.
   async saveBatch(): Promise<void> {
-    if (this.busy() || !this.selected) return;
+    if (this.busy() || !this.selected || this.categoryChanged) return;
+    // 内部培训提交固定零费用，即使浏览器内表单值被更改也不发送其他金额。
+    // Submit zero for internal training even if the in-memory form value was changed.
+    if (this.internalBatch) this.batchForm.courseFee = 0;
+    // 人数必须为正整数，服务端还会在事务内复核已占用名额。
+    // Require a positive integer; the server also rechecks occupied seats within its transaction.
+    if (!Number.isInteger(this.batchForm.batchSize) || this.batchForm.batchSize! < 1 || this.batchForm.batchSize! > 2147483647) {
+      this.error.set('Maximum participants must be a positive integer up to 2147483647.');
+      return;
+    }
     const duration = this.batchForm.duration;
     const internal = this.name('category', this.selected.categoryId) === 'Internal Training';
     if (
@@ -255,8 +289,9 @@ export class AdminCoursesComponent implements OnInit {
     }
     this.busy.set(true);
     this.error.set('');
+    this.notice.set('');
     try {
-      await firstValueFrom(
+      const saved = await firstValueFrom(
         this.api.save(
           this.batchId == null
             ? '/courses/' + this.selected.courseId + '/batches'
@@ -265,6 +300,13 @@ export class AdminCoursesComponent implements OnInit {
           this.batchForm,
         ),
       );
+      // 旧服务可能忽略新字段仍返回成功；只有确认保存的上限后才显示成功。
+      // Older servers may ignore new fields and still return success; confirm capacity before reporting success.
+      const confirmed = saved as Partial<CourseBatchResponse> | null;
+      if (!confirmed || confirmed.batchSize !== this.batchForm.batchSize) {
+        this.error.set('The server did not confirm the batch size. Restart the backend and reload the page before saving again.');
+        return;
+      }
       this.batchEditor.set(false);
       this.notice.set('Batch saved.');
       await this.load();
@@ -313,5 +355,23 @@ export class AdminCoursesComponent implements OnInit {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
+  // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
+  courseSortValue(row: CourseResponse, key: string): SortValue {
+    if (key === 'domain') return this.name('domain', row.domainId);
+    if (key === 'category') return this.name('category', row.categoryId);
+    if (key === 'provider') return this.name('provider', row.providerId);
+    if (key === 'status') return row.active ? 'Active' : 'Inactive';
+    return valueAt(row, key);
+  }
+
+  // 结束日期使用现有日历跨度算法，人数先按已选人数再按上限比较。
+  // Reuse the existing calendar-span end date; compare enrollment before capacity.
+  batchSortValue(row: CourseBatchResponse, key: string): SortValue {
+    if (key === 'end') return this.end(row.startDate, row.duration);
+    if (key === 'capacity') return [this.applicants(row.batchId), row.batchSize];
+    return valueAt(row, key);
   }
 }

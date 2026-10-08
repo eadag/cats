@@ -14,7 +14,7 @@ function fixtures(): PersonalApplication[] {
   const rows: PersonalApplication[] = [];
   for (let id = 1; id <= 17; id++) {
     rows.push({ applicationId: id, courseName: 'Course ' + id, domainName: 'TECHNOLOGY', categoryName: 'INTERNAL', providerName: 'Test Provider',
-      startDate: '2026-01-05', startTime: '09:00:00', trainingDays: 0.5, courseFee: 100, status: id <= 7 ? 'APPROVED' : id <= 14 ? 'COMPLETED' : id === 15 ? 'REJECTED' : id === 16 ? 'CANCELLED' : 'DELETED',
+      startDate: '2026-01-05', startTime: '09:00:00', trainingDays: 0.5, batchSize: 20, enrolledCount: 3, courseFee: 100, status: id <= 7 ? 'APPROVED' : id <= 14 ? 'COMPLETED' : id === 15 ? 'REJECTED' : id === 16 ? 'CANCELLED' : 'DELETED',
       justification: 'Learn', dissemination: null, reviewComment: null, experienceComments: null,
       version: 0, canEdit: id <= 2, canWithdraw: id <= 7, canComplete: false, submittedAt: '2026-01-01T10:00:00', completedAt: id > 7 && id <= 14 ? '2026-01-06T10:00:00' : null });
   }
@@ -69,13 +69,30 @@ describe('My Applications pagination', function () {
     expect(page.visible('history').length).toBe(5);
   });
 
+  // 申请和历史列表均展示人数上限，详情沿用同一接口值。
+  // Both lists show capacity, and the details dialog uses the same API value.
+  it('shows batch size in applications, history and application details', async function () {
+    const fixture = TestBed.createComponent(MyApplicationsComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    for (const table of element.querySelectorAll('table')) {
+      expect(table.querySelectorAll('th')[6].textContent).toBe('Batch Size');
+      expect(table.querySelectorAll('tbody tr')[0].querySelectorAll('td')[6].textContent?.trim()).toBe('3 / 20');
+    }
+    const dialog = element.querySelector('dialog')!;
+    dialog.showModal = function () { dialog.setAttribute('open', ''); };
+    element.querySelector<HTMLButtonElement>('button[aria-label^="View Course"]')!.click();
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain('3 / 20 (enrolled / maximum)');
+  });
+
   // 上方翻页不能改变下方页码，最后一页仅显示剩余记录。
   // Paging the upper list must not change the lower list, and last pages show only remaining records.
   it('supports independent numbered navigation in the rendered page', async function () {
     const fixture = TestBed.createComponent(MyApplicationsComponent);
     fixture.detectChanges(); await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
-    const next = element.querySelector<HTMLButtonElement>('nav[aria-label="My Applications pagination"] [aria-label="Next page"]')!;
+    const next = element.querySelector<HTMLButtonElement>('nav[aria-label="Active Applications pagination"] [aria-label="Next page"]')!;
     next.click(); fixture.detectChanges();
     expect(fixture.componentInstance.pages.applications()).toBe(2);
     expect(fixture.componentInstance.pages.history()).toBe(1);
@@ -224,6 +241,46 @@ describe('My Applications pagination', function () {
     expect(fixture.nativeElement.querySelector('#completion-feedback').required).toBe(true);
     expect(fixture.nativeElement.querySelector('button[form="application-complete"]').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('table.history-table thead').textContent).not.toContain('Actions');
+  });
+
+  // 两块列表排序独立，切换上方表头只重置上方页码并排序所有筛选结果。
+  // Sort both lists independently, resetting only the upper page and sorting every filtered record.
+  it('sorts active and history tables independently across pages and preserves filtering', function () {
+    const fixture = TestBed.createComponent(MyApplicationsComponent); fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.pages.applications.set(2); page.pages.history.set(2); fixture.detectChanges();
+    const header: HTMLTableCellElement = fixture.nativeElement.querySelectorAll('table')[0].querySelector('th[sortKey="courseName"]');
+    header.querySelector('button')!.click(); fixture.detectChanges();
+    expect(page.pages.applications()).toBe(1); expect(page.pages.history()).toBe(2);
+    expect(page.visible('applications').map(function (r) { return r.courseName; })).toEqual(['Course 1', 'Course 2', 'Course 3', 'Course 4', 'Course 5']);
+    expect(page.sorts.history.key()).toBe('');
+    page.search.applications.set('Course 1'); page.resetPage('applications');
+    expect(page.visible('applications').map(function (r) { return r.courseName; })).toEqual(['Course 1', 'Course 15', 'Course 16', 'Course 17']);
+    header.querySelector('button')!.click(); fixture.detectChanges();
+    expect(page.visible('applications')[0].courseName).toBe('Course 17');
+  });
+
+  // 课程名打开只读详情，编辑与撤回入口保留，历史列表不增加业务操作。
+  // Course names open read-only details while edit/withdraw controls remain and history gains no business actions.
+  it('opens course details from names in both sections and keeps existing actions', function () {
+    const fixture = TestBed.createComponent(MyApplicationsComponent); fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const element: HTMLElement = fixture.nativeElement;
+    const dialog = element.querySelector('dialog')!;
+    dialog.showModal = function () { dialog.setAttribute('open', ''); };
+    dialog.close = function () { dialog.removeAttribute('open'); };
+    const tables = element.querySelectorAll('table');
+    for (const [index, section] of ['applications', 'history'].entries()) {
+      tables[index].querySelector<HTMLButtonElement>('tbody .course-details-link')!.click(); fixture.detectChanges();
+      expect(page.selected()).toEqual(page.visible(section as 'applications' | 'history')[0]);
+      expect(page.mode()).toBe('view'); expect(dialog.hasAttribute('open')).toBe(true);
+      page.closeDetails(); fixture.detectChanges();
+    }
+    expect(tables[0].querySelector('.actions')!.textContent).not.toContain('View');
+    page.status.set('PENDING'); page.resetPage('applications'); fixture.detectChanges();
+    expect(tables[0].querySelector('button[aria-label^="Edit "]')).not.toBeNull();
+    expect(tables[1].querySelector('.actions')).toBeNull();
+    expect(service.updates).toEqual([]); expect(service.withdrawals).toEqual([]);
   });
 
 });

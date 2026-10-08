@@ -1,3 +1,4 @@
+import { PendingTasksService } from './pending-tasks.service';
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { forkJoin, map, Observable } from 'rxjs';
@@ -10,7 +11,7 @@ import type { TeamClaim } from '../models/team-claim.model';
 export class ClaimApprovalService {
   // 沿用服务端登录身份和现有接口，不由浏览器指定经理或员工范围。
   // Reuse session identity and existing endpoints without browser-selected manager or employee scopes.
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly http: HttpClient, private readonly pendingTasks: PendingTasksService) {}
 
   // 合并两个已授权团队接口；详情缺失时明确报错，不能静默遗漏某笔报销。
   // Join authorized team endpoints and report missing details instead of silently omitting a claim.
@@ -48,6 +49,6 @@ export class ClaimApprovalService {
   // 意见与显示版本一起提交；付款仍属于管理员职责。
   // Submit the comment with the displayed version; payment remains an administrator responsibility.
   review(claimId: number, decision: 'approve' | 'reject', reviewComment: string, expectedVersion: number): Observable<CourseFeeClaim> {
-    return this.http.post<CourseFeeClaim>(environment.apiBaseUrl + '/course-fee-claims/' + claimId + '/' + decision, { reviewComment, expectedVersion });
+    return this.http.post<CourseFeeClaim>(environment.apiBaseUrl + '/course-fee-claims/' + claimId + '/' + decision, { reviewComment, expectedVersion }).pipe(this.pendingTasks.refreshAfterSuccess());
   }
 }

@@ -17,8 +17,8 @@ const catalogue: CourseCatalogue = {
     { courseId: 3, courseName: 'Data Basics', categoryId: 2, domainId: 10, providerId: 20, active: true, createdAt: null, updatedAt: null }
   ],
   batches: [
-    { batchId: 100, courseId: 1, batchStatus: 'OPEN', startDate: '2026-10-12', startTime: '09:00:00', duration: 5, trainingDays: 3, courseFee: 250, createdAt: null, updatedAt: null },
-    { batchId: 101, courseId: 1, batchStatus: 'OPEN', startDate: '2026-10-19', startTime: '13:00:00', duration: 0.5, trainingDays: 0.5, courseFee: 125, createdAt: null, updatedAt: null }
+    { batchId: 100, courseId: 1, batchStatus: 'OPEN', batchSize: 20, enrolledCount: 3, startDate: '2026-10-12', startTime: '09:00:00', duration: 5, trainingDays: 3, courseFee: 250, createdAt: null, updatedAt: null },
+    { batchId: 101, courseId: 1, batchStatus: 'OPEN', batchSize: 20, enrolledCount: 3, startDate: '2026-10-19', startTime: '13:00:00', duration: 0.5, trainingDays: 0.5, courseFee: 125, createdAt: null, updatedAt: null }
   ],
   categories: [ { categoryId: 1, categoryCode: 'INT', categoryName: 'INTERNAL' }, { categoryId: 2, categoryCode: 'EXT', categoryName: 'EXTERNAL' } ],
   domains: [ { domainId: 10, domainCode: 'TECH', domainName: 'TECHNOLOGY', active: true }, { domainId: 11, domainCode: 'BUS', domainName: 'BUSINESS', active: true } ],
@@ -86,7 +86,7 @@ describe('Course catalogue', function () {
     const element: HTMLElement = fixture.nativeElement;
     const headings: string[] = [];
     for (const heading of element.querySelectorAll('th')) headings.push(heading.textContent!.trim());
-    expect(headings).toEqual(['Course Name', 'Domain', 'Category', 'Provider', 'Start Date', 'Training Days', 'Course Fee', 'Submit']);
+    expect(headings).toEqual(['Course Name', 'Domain', 'Category', 'Batch ID', 'Start Date', 'Start Time', 'Training Days', 'Course Fee', 'Batch Size', 'Apply']);
     const rows = element.querySelectorAll('tbody tr');
     expect(rows.length).toBe(4);
     const cells = rows[0].querySelectorAll('td');
@@ -94,13 +94,16 @@ describe('Course catalogue', function () {
     expect(cells[1].textContent).toContain('TECHNOLOGY');
     expect(cells[2].textContent).toContain('INTERNAL');
     expect(cells[4].textContent).toContain('12 Oct 2026');
-    expect(cells[5].textContent!.trim()).toBe('3');
-    expect(cells[6].textContent).toContain('250.00');
+    expect(cells[3].textContent!.trim()).toBe('100');
+    expect(cells[5].textContent!.trim()).toBe('09:00');
+    expect(cells[6].textContent!.trim()).toBe('3');
+    expect(cells[7].textContent).toContain('250.00');
+    expect(cells[8].textContent!.trim()).toBe('3 / 20');
     expect(rows[1].textContent).toContain('19 Oct 2026');
     expect(rows[1].textContent).toContain('125.00');
     expect(rows[2].querySelector('td')!.title).toContain('No open batches');
-    expect(rows[0].querySelector('button')!.disabled).toBe(false);
-    expect(rows[2].querySelector('button')!.disabled).toBe(true);
+    expect(rows[0].querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(false);
+    expect(rows[2].querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(true);
     expect(element.querySelector('.balance-section')).toBeNull();
     fixture.componentInstance.domainId.set('10');
     fixture.componentInstance.search.set('java');
@@ -157,7 +160,7 @@ describe('Course catalogue', function () {
     const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
     dialog.showModal = function () { dialog.setAttribute('open', ''); };
     dialog.close = function () { dialog.removeAttribute('open'); };
-    const buttons = fixture.nativeElement.querySelectorAll('tbody button');
+    const buttons = fixture.nativeElement.querySelectorAll('tbody .submit-button');
     buttons[1].click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -171,6 +174,7 @@ describe('Course catalogue', function () {
     expect(page.selected()!.batch!.batchId).toBe(101);
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(dialog.textContent).toContain('19 Oct 2026');
+    expect(dialog.textContent).toContain('3 / 20 (enrolled / maximum)');
     expect(dialog.querySelector('textarea[required]')).not.toBeNull();
     expect(dialog.textContent).toContain('Work Coverage / Dissemination');
     expect(applications.requests.length).toBe(0);
@@ -238,6 +242,92 @@ describe('Course catalogue', function () {
     expect(dialog.querySelector('a')!.getAttribute('href')).toBe('/staff/applications');
     page.closeApplication(); page.openApplication(page.courseRows[1]);
     expect(page.selected()).toBeNull();
+  });
+
+  // 验证同名课程的第二期详情与申请表使用相同批次，查看本身不写入数据。
+  // Verify that details and the application form use the same second batch without writing during viewing.
+  it('opens course details and transitions to the matching application form', async function () {
+    const fixture = TestBed.createComponent(ApplyCourseComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    for (const dialog of fixture.nativeElement.querySelectorAll('dialog') as NodeListOf<HTMLDialogElement>) {
+      dialog.showModal = function () { dialog.setAttribute('open', ''); };
+      dialog.close = function () { dialog.removeAttribute('open'); };
+    }
+    fixture.nativeElement.querySelectorAll('.course-link')[1].click();
+    fixture.detectChanges();
+    const details: HTMLDialogElement = fixture.nativeElement.querySelector('.details-dialog');
+    expect(details.open).toBe(true);
+    expect(details.textContent).toContain('19 Oct 2026');
+    expect(details.textContent).toContain('13:00');
+    expect(details.textContent).toContain('125.00');
+    expect(details.textContent).toContain('Test Provider');
+    expect(details.textContent).toContain('3 / 20');
+    expect(applications.requests.length).toBe(0);
+    details.querySelector<HTMLButtonElement>('.submit-button')!.click();
+    fixture.detectChanges();
+    expect(details.open).toBe(false);
+    expect(fixture.componentInstance.details()).toBeNull();
+    expect(fixture.componentInstance.selected()!.batch!.batchId).toBe(101);
+    expect(fixture.nativeElement.querySelector('dialog.application-dialog').open).toBe(true);
+    expect(applications.requests.length).toBe(0);
+  });
+
+  // 无开放批次的课程仍可查看，禁用申请并支持 Escape 关闭。
+  // Allow viewing courses without open batches while disabling Apply and supporting Escape.
+  it('shows unavailable course details and clears them on Escape', async function () {
+    const fixture = TestBed.createComponent(ApplyCourseComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('.details-dialog');
+    dialog.showModal = function () { dialog.setAttribute('open', ''); };
+    dialog.close = function () { dialog.removeAttribute('open'); };
+    fixture.nativeElement.querySelectorAll('.course-link')[2].click();
+    fixture.detectChanges();
+    expect(dialog.textContent).toContain('No open batches');
+    expect(dialog.querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(true);
+    fixture.componentInstance.applyFromDetails();
+    expect(fixture.componentInstance.selected()).toBeNull();
+    const event = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(dialog.open).toBe(false);
+    expect(fixture.componentInstance.details()).toBeNull();
+    expect(applications.requests.length).toBe(0);
+  });
+
+  // 已提交或结果未知的批次在详情中也不能重复申请。
+  // Prevent repeat applications from details for submitted batches or uncertain submission outcomes.
+  it('retains duplicate-submission protection inside details', async function () {
+    const fixture = TestBed.createComponent(ApplyCourseComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('.details-dialog');
+    dialog.showModal = function () { dialog.setAttribute('open', ''); };
+    fixture.componentInstance.blockedBatches.set(new Set([100]));
+    fixture.nativeElement.querySelector('.course-link').click();
+    fixture.detectChanges();
+    expect(dialog.querySelector<HTMLButtonElement>('.submit-button')!.disabled).toBe(true);
+    expect(dialog.textContent).toContain('Check My Applications');
+    fixture.componentInstance.applyFromDetails();
+    expect(fixture.componentInstance.selected()).toBeNull();
+    expect(applications.requests.length).toBe(0);
+  });
+  // 点击表头对全部批次排序后再分页，不会提交申请；费用按数字比较。
+  // Header clicks sort all batches before paging and never submit applications; fees compare numerically.
+  it('sorts every batch before pagination and resets the page through header clicks', async function () {
+    const fixture = TestBed.createComponent(ApplyCourseComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const page = fixture.componentInstance;
+    page.catalogue.set({ ...catalogue, courses: [catalogue.courses[0]], batches: [100, 2, 40, 10, 0, 300, 5].map(function (fee, index) {
+      return { ...catalogue.batches[0], batchId: 100 + index, courseFee: fee };
+    }) });
+    page.page.set(2); fixture.detectChanges();
+    const header: HTMLTableCellElement = fixture.nativeElement.querySelector('th[sortKey="batch.courseFee"]');
+    header.querySelector('button')!.click(); fixture.detectChanges();
+    expect(page.page()).toBe(1); expect(header.getAttribute('aria-sort')).toBe('ascending');
+    expect(page.visibleRows.map(function (r) { return r.batch!.courseFee; })).toEqual([0, 2, 5, 10, 40]);
+    header.querySelector('button')!.click(); fixture.detectChanges();
+    expect(header.getAttribute('aria-sort')).toBe('descending');
+    expect(page.visibleRows.map(function (r) { return r.batch!.courseFee; })).toEqual([300, 100, 40, 10, 5]);
+    expect(applications.requests.length).toBe(0);
   });
 
 });

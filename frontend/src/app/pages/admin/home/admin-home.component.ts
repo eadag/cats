@@ -1,3 +1,5 @@
+import { ListSort } from '../../../components/sorting/list-sort';
+import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
@@ -11,10 +13,12 @@ import type { AdminActivity, AdminHome } from '../../../models/admin-home.model'
 
 @Component({
   selector: 'app-admin-home', standalone: true,
-  imports: [RetryButtonComponent, RouterLink, CurrencyPipe, DatePipe, DecimalPipe, PaginationComponent],
+  imports: [SortControlComponent, RetryButtonComponent, RouterLink, CurrencyPipe, DatePipe, DecimalPipe, PaginationComponent],
   templateUrl: './admin-home.component.html', styleUrl: './admin-home.component.scss'
 })
 export class AdminHomeComponent {
+  readonly activitySort = new ListSort();
+
   readonly pageSize = LIST_PAGE_SIZE;
   private readonly service = inject(AdminHomeService);
   private readonly destroyRef = inject(DestroyRef);
@@ -77,7 +81,7 @@ export class AdminHomeComponent {
 
   // 只显示当前页记录，列表不添加内部滚动条。
   // Show only the current page without an internal list scrollbar.
-  get visibleActivity(): AdminActivity[] { const start = (this.currentPage - 1) * this.pageSize; return (this.data()?.activities ?? []).slice(start, start + this.pageSize); }
+  get visibleActivity(): AdminActivity[] { const start = (this.currentPage - 1) * this.pageSize; return this.activitySort.apply(this.data()?.activities ?? []).slice(start, start + this.pageSize); }
 
   // 动态使用英文类别与颜色同时识别，不只依赖颜色。
   // Identify activity with English category labels as well as colour.

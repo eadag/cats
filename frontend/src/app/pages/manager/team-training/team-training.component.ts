@@ -1,3 +1,5 @@
+import { ListSort } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
@@ -12,10 +14,13 @@ import type { TeamMemberTraining, TeamTrainingOverview, TeamTrainingDetail, Team
 
 @Component({
   selector: 'app-team-training', standalone: true,
-  imports: [RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './team-training.component.html', styleUrl: './team-training.component.scss'
 })
 export class TeamTrainingComponent {
+  readonly memberSort = new ListSort();
+  readonly recordSort = new ListSort();
+
   private readonly service = inject(TeamTrainingService);
   private readonly destroyRef = inject(DestroyRef);
   private detailRequest?: Subscription;
@@ -66,7 +71,7 @@ export class TeamTrainingComponent {
 
   // 员工列表每页最多五条，使用已有的编号分页组件。
   // Show at most five employees per page using the existing numbered pager.
-  get visibleMembers(): TeamMemberTraining[] { const start = (this.currentEmployeePage - 1) * this.pageSize; return this.filteredMembers.slice(start, start + this.pageSize); }
+  get visibleMembers(): TeamMemberTraining[] { const start = (this.currentEmployeePage - 1) * this.pageSize; return this.memberSort.apply(this.filteredMembers).slice(start, start + this.pageSize); }
 
   // 打开员工详情时重置课程筛选，保留员工列表的搜索和页码以供返回。
   // Reset course filters on entry while preserving employee search and pagination for returning.
@@ -119,7 +124,7 @@ export class TeamTrainingComponent {
 
   // 仅显示本页培训记录，不创建上下滚动的列表区域。
   // Display the current training page without a vertically scrolling list region.
-  get visibleRecords(): TeamTrainingRecord[] { const start = (this.currentCoursePage - 1) * this.pageSize; return this.filteredRecords.slice(start, start + this.pageSize); }
+  get visibleRecords(): TeamTrainingRecord[] { const start = (this.currentCoursePage - 1) * this.pageSize; return this.recordSort.apply(this.filteredRecords).slice(start, start + this.pageSize); }
 
   // 将固定枚举转换为英文可读名称。
   // Format fixed enum values into readable English labels.

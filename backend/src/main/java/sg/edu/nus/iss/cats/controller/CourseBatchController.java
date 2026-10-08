@@ -47,15 +47,15 @@ public class CourseBatchController {
     // Let an admin create a course batch; the business layer sets its initial status to OPEN.
     @PostMapping("/courses/{courseId}/batches")
     public ResponseEntity<CourseBatchResponse> createBatch(@PathVariable @Positive Long courseId, @Valid @RequestBody CourseBatchRequest request) {
-        CourseBatchResponse response = toResponse(service.createBatch(courseId, request.startDate(), request.startTime(), request.duration(), request.courseFee()));
+        CourseBatchResponse response = toResponse(service.createBatch(courseId, request.startDate(), request.startTime(), request.duration(), request.courseFee(), request.batchSize()));
         return ResponseEntity.created(URI.create("/api/course-batches/" + response.batchId())).body(response);
     }
 
-    // 管理员修改批次安排；已有申请后的限制由 Service 检查。
-    // Let an admin change a batch schedule subject to application-history checks.
+    // 管理员修改批次安排和人数上限；历史记录保护及容量下限由 Service 检查。
+    // Let an admin edit a batch schedule and capacity; the service checks history and occupied seats.
     @PutMapping("/course-batches/{batchId}")
     public CourseBatchResponse updateBatch(@PathVariable @Positive Long batchId, @Valid @RequestBody CourseBatchRequest request) {
-        return toResponse(service.updateBatch(batchId, request.startDate(), request.startTime(), request.duration(), request.courseFee()));
+        return toResponse(service.updateBatch(batchId, request.startDate(), request.startTime(), request.duration(), request.courseFee(), request.batchSize()));
     }
 
     // 管理员开放批次申请。
@@ -85,7 +85,7 @@ public class CourseBatchController {
     // 响应包含实际培训天数，计算和数据访问仍由 Service 负责。
     // Include actual training days while leaving calculation and data access to the service.
     private CourseBatchResponse toResponse(CourseBatch batch) {
-        return CourseBatchResponse.from(batch, service.getTrainingDays(batch.getBatchId()));
+        return CourseBatchResponse.from(batch, service.getTrainingDays(batch.getBatchId()), service.getEnrolledCount(batch.getBatchId()));
     }
 
     // 使用普通循环转换批次列表，不在 Controller 中计算工作日。

@@ -43,13 +43,13 @@
     </section>
   }
   @if (editing()) {
-    <section class="panel editor">
-      <h2>{{ editId == null ? 'Add' : 'Edit' }} {{ config.singular }}</h2>
+    <app-admin-dialog [title]="(editId == null ? 'Add ' : 'Edit ') + config.singular" [busy]="busy()" (dismiss)="editing.set(false); error.set('')">
+      @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
       <form #formRef="ngForm" (ngSubmit)="save()">
         <fieldset class="form-grid" [disabled]="busy() || loading()">
           @for (field of config.fields; track field.key) {
             <label
-              >{{ field.label }} *
+              >{{ field.label }} <span class="required-marker" aria-hidden="true">*</span>
               @if (field.type === 'select') {
                 <select [name]="field.key" [(ngModel)]="form[field.key]" required>
                   <option value="" disabled>Select an option</option>
@@ -82,13 +82,13 @@
           }
         </fieldset>
         <div class="actions">
-          <button type="button" [disabled]="busy()" (click)="editing.set(false)">Cancel</button
+          <button type="button" [disabled]="busy()" (click)="editing.set(false); error.set('')">Cancel</button
           ><button class="primary" [disabled]="formRef.invalid || busy() || loading()">
             Save {{ config.singular }}
           </button>
         </div>
       </form>
-    </section>
+    </app-admin-dialog>
   }
   @if (loaded()) {
     @if (kind === 'domains') {
@@ -105,13 +105,13 @@
         <table aria-label="Fixed course categories">
           <thead>
             <tr>
-              <th>Category</th>
-              <th>Code</th>
-              <th>Half-day allowed</th>
+              <th appSortHeader [sorter]="categorySort" sortKey="categoryName">Category</th>
+              <th appSortHeader [sorter]="categorySort" sortKey="categoryCode">Code</th>
+              <th appSortHeader [sorter]="categorySort" sortKey="halfDay">Half-day allowed</th>
             </tr>
           </thead>
           <tbody>
-            @for (item of categories(); track item['categoryId']) {
+            @for (item of sortedCategories; track item['categoryId']) {
               <tr>
                 <td>{{ display(item['categoryName']) }}</td>
                 <td>{{ item['categoryCode'] }}</td>
@@ -173,13 +173,13 @@
           <thead>
             <tr>
               @for (field of config.fields; track field.key) {
-                <th>{{ field.label }}</th>
+                <th appSortHeader [sorter]="listSort" [sortKey]="field.key" (sortChange)="page = 1">{{ field.label }}</th>
               }
               @if (kind !== 'holidays') {
-                <th>{{ kind === 'designations' ? 'Employees' : 'Courses' }}</th>
+                <th appSortHeader [sorter]="listSort" sortKey="count" (sortChange)="page = 1">{{ kind === 'designations' ? 'Employees' : 'Courses' }}</th>
               }
               @if (config.status) {
-                <th>Status</th>
+                <th appSortHeader [sorter]="listSort" sortKey="status" (sortChange)="page = 1">Status</th>
               }
               <th>Actions</th>
             </tr>
@@ -201,9 +201,11 @@
                   </td>
                 }
                 <td class="row-actions">
+                  @if (kind !== 'holidays') {
                   <button class="link" [disabled]="busy() || loading()" (click)="edit(row)">
                     Edit
                   </button>
+                  }
                   @if (config.status) {
                     <button
                       class="link"

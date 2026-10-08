@@ -9,7 +9,7 @@ import type { PersonalApplication } from '../../../models/personal-application.m
 // 使用隔离数据验证资格规则，不创建真实报销。
 // Verify eligibility using isolated data without creating real claims.
 function record(id: number): PersonalApplication {
-  return { applicationId: id, courseName: 'Course ' + id, domainName: 'TECHNOLOGY', categoryName: 'EXTERNAL', providerName: 'Provider', startDate: '2026-01-05', startTime: '09:00:00', trainingDays: 1, courseFee: 100, status: 'COMPLETED', justification: 'Learn', dissemination: null, reviewComment: null, experienceComments: null, submittedAt: '2026-01-01T10:00:00', completedAt: '2026-01-06T10:00:00', version: 1, canEdit: false, canWithdraw: false, canComplete: false };
+  return { applicationId: id, courseName: 'Course ' + id, domainName: 'TECHNOLOGY', categoryName: 'EXTERNAL', providerName: 'Provider', startDate: '2026-01-05', startTime: '09:00:00', trainingDays: 1, batchSize: 20, enrolledCount: 3, courseFee: 100, status: 'COMPLETED', justification: 'Learn', dissemination: null, reviewComment: null, experienceComments: null, submittedAt: '2026-01-01T10:00:00', completedAt: '2026-01-06T10:00:00', version: 1, canEdit: false, canWithdraw: false, canComplete: false };
 }
 class ClaimStub {
   response = new Subject<any>();

@@ -74,7 +74,7 @@
 
   @if (session.loginMode === 'ADMIN') {
     @defer (when session.loginMode === 'ADMIN') {
-      <app-admin-navigation />
+      <app-admin-navigation [pendingClaims]="pendingCounts()['/admin/claims']" />
     }
   } @else {
   <nav class="main-navigation" aria-label="Main navigation">
@@ -88,6 +88,7 @@
         (click)="closeAccountMenu()"
       >
         {{ item.label }}
+        <app-pending-count [count]="pendingCounts()[item.path]" />
       </a>
     }
   </nav>

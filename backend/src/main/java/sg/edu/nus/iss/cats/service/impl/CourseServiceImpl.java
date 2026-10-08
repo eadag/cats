@@ -1,6 +1,10 @@
 package sg.edu.nus.iss.cats.service.impl;
 
 import java.util.List;
+import java.math.BigDecimal;
+import sg.edu.nus.iss.cats.entity.CourseBatch;
+import sg.edu.nus.iss.cats.enums.CourseCategoryName;
+import sg.edu.nus.iss.cats.repository.CourseBatchRepository;
 import java.util.Optional;
 import sg.edu.nus.iss.cats.service.support.ServiceAccess;
 import sg.edu.nus.iss.cats.service.support.ServiceChecks;
@@ -25,6 +29,7 @@ import sg.edu.nus.iss.cats.repository.TrainingProviderRepository;
 @Transactional(readOnly = true)
 public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseService {
 
+    private final CourseBatchRepository batches;
     private final ServiceAccess access;
     private final CourseApplicationRepository applications;
     private final CourseRepository courseRepository;
@@ -39,8 +44,9 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
         CourseCategoryRepository courseCategoryRepository,
         CourseDomainRepository courseDomainRepository,
         TrainingProviderRepository trainingProviderRepository,
-        CourseApplicationRepository applications, ServiceAccess access
+        CourseApplicationRepository applications, ServiceAccess access, CourseBatchRepository batches
     ) {
+        this.batches = batches;
         this.access = access;
         this.applications = applications;
         this.courseRepository = courseRepository;
@@ -155,9 +161,22 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
             requireActiveProvider(provider);
         }
 
-        if (!categoryId.equals(course.getCourseCategory().getCategoryId())
-                && applications.existsByCourseBatch_Course_CourseId(courseId))
-            throw new IllegalStateException("A course with application history cannot change category");
+        // 先锁定批次再检查申请历史，避免报名与费用归零并发时改写预占依据。
+        // Lock batches before checking history so concurrent applications cannot have their reserved fees rewritten.
+        if (!categoryId.equals(course.getCourseCategory().getCategoryId())) {
+            List<CourseBatch> courseBatches = batches.findAllForCourseForUpdate(courseId);
+            if (applications.existsByCourseBatch_Course_CourseId(courseId))
+                throw new IllegalStateException("A course with application history cannot change category");
+            for (CourseBatch batch : courseBatches) {
+                if (category.getCategoryName() == CourseCategoryName.INTERNAL) {
+                    batch.setCourseFee(BigDecimal.ZERO);
+                } else if (batch.getDuration().compareTo(new BigDecimal("0.5")) == 0) {
+                    throw new IllegalStateException("Half-day batches are only allowed for internal training; update their duration before changing category");
+                }
+            }
+            // 改回收费类别时不猜测原费用；管理员之后编辑各批次，正费用校验仍保护开放和申请操作。
+            // Never invent a previous fee when switching back; Admin edits each batch and positive-fee validation still guards opening and applying.
+        }
         course.setCourseName(courseName);
         course.setCourseCategory(category);
         course.setCourseDomain(domain);

@@ -4,14 +4,19 @@ import { of, Subject } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MyProfileComponent } from './my-profile.component';
 import { ProfileService } from '../../services/profile.service';
-import type { ChangePasswordRequest } from '../../models/profile.model';
+import type { MyProfile, ChangePasswordRequest } from '../../models/profile.model';
 
 class ProfileStub {
+  profile: MyProfile = {
+    username: 'testuser', fullName: 'Test Employee', email: 'test@example.com', jobTitle: 'Developer',
+    designationName: 'Professional', reportingManagerName: 'Test Manager', annualBudget: 2000, annualTrainingDays: 10,
+    allowance: { remainingBudget: 800, remainingDays: 6.5, totalBudget: 2000, totalDays: 10, designationName: 'Professional' }
+  };
   requests: ChangePasswordRequest[] = [];
   result = new Subject<void>();
   // 返回隔离的测试用户名，不涉及真实账号。
   // Return an isolated test username without accessing a real account.
-  getMyProfile() { return of({ username: 'testuser' }); }
+  getMyProfile() { return of(this.profile); }
   // 延迟密码响应，以检查重复点击和失败处理。
   // Delay password responses to check duplicate clicks and failure handling.
   changePassword(request: ChangePasswordRequest) { this.requests.push(request); return this.result; }
@@ -30,6 +35,30 @@ describe('My Profile', function () {
     element.querySelector<HTMLButtonElement>('.account-row button')!.click(); fixture.detectChanges(); await fixture.whenStable();
     expect(element.querySelectorAll('input[type=password]').length).toBe(3);
     expect(element.textContent).toContain('Current password'); expect(element.textContent).toContain('Confirm new password');
+  });
+  // 展示真实资料和两张环形卡，不将资料变成可编辑表单。
+  // Render details and two rings without making profile fields editable.
+  it('shows personal details and balance rings with remaining and used amounts', async function () {
+    const fixture = TestBed.createComponent(MyProfileComponent); fixture.detectChanges(); await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    for (const text of ['Test Employee', 'test@example.com', 'Developer', 'Professional', 'Test Manager', '2,000', '6.5']) {
+      expect(element.textContent?.replaceAll(' ', '').replaceAll('\u00a0', '')).toContain(text.replaceAll(' ', ''));
+    }
+    expect(element.querySelectorAll('.ring').length).toBe(2);
+    const cards = element.querySelectorAll('app-allowance-card');
+    expect(cards[0].textContent).toContain('1,200');
+    expect(cards[1].textContent).toContain('3.5');
+    expect(element.querySelector('input')).toBeNull();
+  });
+  // 未分配与零余额不同，不能把未分配资料画成已经全部用完。
+  // Unallocated balance differs from zero; do not present it as fully consumed allowance.
+  it('explains an unassigned manager and unallocated balance', async function () {
+    service.profile = { ...service.profile, reportingManagerName: null, allowance: null };
+    const fixture = TestBed.createComponent(MyProfileComponent); fixture.detectChanges(); await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.textContent).toContain('Not assigned');
+    expect(element.textContent).toContain('has not been allocated');
+    expect(element.querySelector('.ring strong')?.textContent).toBe('—');
   });
   it('rejects missing, mismatching, unchanged and oversized passwords before sending', function () {
     const page = TestBed.createComponent(MyProfileComponent).componentInstance; page.startEditing(); page.save();

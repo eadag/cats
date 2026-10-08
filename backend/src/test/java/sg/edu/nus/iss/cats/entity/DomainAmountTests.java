@@ -47,9 +47,9 @@ class DomainAmountTests {
         assertThrows(IllegalArgumentException.class, () -> batch.setCourseFee(invalid));
         assertThrows(IllegalArgumentException.class, () -> batch.setDuration(invalid));
         assertThrows(IllegalArgumentException.class, () -> new CourseBatch(batch.getCourse(), batch.getBatchStatus(),
-                batch.getStartDate(), invalid, batch.getCourseFee(), batch.getStartTime()));
+                batch.getStartDate(), invalid, batch.getCourseFee(), batch.getStartTime(), 20));
         assertThrows(IllegalArgumentException.class, () -> new CourseBatch(batch.getCourse(), batch.getBatchStatus(),
-                batch.getStartDate(), batch.getDuration(), invalid, batch.getStartTime()));
+                batch.getStartDate(), batch.getDuration(), invalid, batch.getStartTime(), 20));
         Designation designation = DomainFixtures.designation();
         assertThrows(IllegalArgumentException.class, () -> designation.setAnnualEntitledBudget(invalid));
         assertThrows(IllegalArgumentException.class, () -> designation.setAnnualEntitledDays(invalid));

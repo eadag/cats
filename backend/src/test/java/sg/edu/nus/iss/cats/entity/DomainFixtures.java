@@ -39,7 +39,7 @@ final class DomainFixtures {
 
     static CourseBatch batch() {
         return new CourseBatch(course(), CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 2),
-                new BigDecimal("1.5"), new BigDecimal("100"), LocalTime.of(9, 0));
+                new BigDecimal("1.5"), new BigDecimal("100"), LocalTime.of(9, 0), 20);
     }
 
     static CourseApplication application() {

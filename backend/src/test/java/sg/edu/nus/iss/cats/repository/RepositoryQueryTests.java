@@ -52,7 +52,7 @@ class RepositoryQueryTests {
         TrainingProvider provider = persist(new TrainingProvider("Provider", "p@example.com", "12345678", "https://example.com"));
         course = persist(new Course("Java Development", category, domain, provider));
         batch = persist(new CourseBatch(course, CourseBatchStatus.OPEN, LocalDate.of(2030, 1, 7),
-                BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(9, 0)));
+                BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(9, 0), 20));
     }
 
     @Test
@@ -70,9 +70,9 @@ class RepositoryQueryTests {
         Course inactive = persist(new Course("Java Archived", course.getCourseCategory(), course.getCourseDomain(), course.getTrainingProvider()));
         inactive.deactivate();
         CourseBatch later = persist(new CourseBatch(course, CourseBatchStatus.OPEN, batch.getStartDate(),
-                BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(14, 0)));
+                BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(14, 0), 20));
         persist(new CourseBatch(course, CourseBatchStatus.CLOSED, batch.getStartDate(),
-                BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(8, 0)));
+                BigDecimal.ONE, new BigDecimal("100"), LocalTime.of(8, 0), 20));
         assertEquals(List.of(course), courses.findByCourseNameContainingIgnoreCaseAndIsActiveTrue("JAVA"));
         assertEquals(List.of(course), courses.findByCourseCategory_CategoryIdAndIsActiveTrue(course.getCourseCategory().getCategoryId()));
         assertEquals(List.of(course), courses.findByCourseDomain_DomainIdAndIsActiveTrue(course.getCourseDomain().getDomainId()));

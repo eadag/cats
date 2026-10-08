@@ -1,6 +1,8 @@
-import { Component, ElementRef, HostListener, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, Input, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { PendingCountComponent } from './pending-count.component';
 
 interface AdminNavigationLink {
   label: string;
@@ -15,11 +17,12 @@ interface AdminNavigationItem extends AdminNavigationLink {
 @Component({
   selector: 'app-admin-navigation',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, PendingCountComponent],
   templateUrl: './admin-navigation.component.html',
   styleUrl: './admin-navigation.component.scss'
 })
 export class AdminNavigationComponent {
+  @Input() pendingClaims: number | null | undefined = null;
   readonly openGroup = signal('');
   readonly currentUrl = signal('');
   readonly items: AdminNavigationItem[] = [

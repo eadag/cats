@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
-<mxfile host="app.diagrams.net">
-  <diagram name="第 1 页" id="5N4XThDZgTAbHVwJdF4B">
+<mxfile host="app.diagrams.net" modified="2026-10-07T10:15:00+08:00">
+  <diagram name="CATS ERD" id="5N4XThDZgTAbHVwJdF4B">
     <mxGraphModel dx="2232" dy="1129" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3760" pageHeight="2260" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -110,10 +110,9 @@
             <mxPoint x="5" y="-5" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="rel_offerings" edge="1" parent="1" source="course" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;endSize=16;startSize=16;strokeColor=#385b94;strokeWidth=1.2;fontColor=#244377;fontFamily=Arial;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.23923444976076555;exitDx=0;exitDy=0;exitPerimeter=0;jettySize=auto;orthogonalLoop=1;" value="">
+        <mxCell id="rel_offerings" edge="1" parent="1" source="course" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;endSize=16;startSize=16;strokeColor=#385b94;strokeWidth=1.2;fontColor=#244377;fontFamily=Arial;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.23923444976076555;exitDx=0;exitDy=0;exitPerimeter=0;jettySize=auto;orthogonalLoop=1;entryX=0;entryY=0.22943722943722944;entryDx=0;entryDy=0;entryPerimeter=0;" value="" target="course_batch">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1110" y="578" as="targetPoint" />
-          </mxGeometry>
+            </mxGeometry>
         </mxCell>
         <mxCell id="label_offerings" connectable="0" parent="rel_offerings" style="text;html=0;strokeColor=none;fillColor=#ffffff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Arial;fontSize=12;fontColor=#244377;spacing=1;resizable=1;" value="has offerings" vertex="1">
           <mxGeometry height="22" relative="1" width="84" as="geometry">
@@ -128,10 +127,10 @@
             <mxPoint x="15" y="-11" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="rel_claim" edge="1" parent="1" source="course_application" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=ERzeroToOne;startArrow=ERmandOne;endFill=0;startFill=0;endSize=16;startSize=16;strokeColor=#385b94;strokeWidth=1.2;fontColor=#244377;fontFamily=Arial;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.3926380368098159;exitDx=0;exitDy=0;entryX=0;entryY=0.1511627906976744;entryDx=0;entryDy=0;exitPerimeter=0;entryPerimeter=0;jettySize=auto;orthogonalLoop=1;" target="course_fee_claim" value="">
+        <mxCell id="rel_claim" edge="1" parent="1" source="course_application" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=ERzeroToMany;startArrow=ERmandOne;endFill=0;startFill=0;endSize=16;startSize=16;strokeColor=#385b94;strokeWidth=1.2;fontColor=#244377;fontFamily=Arial;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.3926380368098159;exitDx=0;exitDy=0;entryX=0;entryY=0.14028776978417265;entryDx=0;entryDy=0;exitPerimeter=0;entryPerimeter=0;jettySize=auto;orthogonalLoop=1;" target="course_fee_claim" value="">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="label_claim" connectable="0" parent="rel_claim" style="text;html=0;strokeColor=none;fillColor=#ffffff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Arial;fontSize=12;fontColor=#244377;spacing=1;resizable=1;" value="has claim" vertex="1">
+        <mxCell id="label_claim" connectable="0" parent="rel_claim" style="text;html=0;strokeColor=none;fillColor=#ffffff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Arial;fontSize=12;fontColor=#244377;spacing=1;resizable=1;" value="has claims" vertex="1">
           <mxGeometry height="22" relative="1" width="68" as="geometry">
             <mxPoint x="-30" y="-30" as="offset" />
           </mxGeometry>
@@ -251,7 +250,7 @@
         <mxCell id="designation_field_1" connectable="0" parent="designation" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="designation_id [PK]" vertex="1">
           <mxGeometry height="20" width="235" x="13" y="40" as="geometry" />
         </mxCell>
-        <mxCell id="designation_field_2" connectable="0" parent="designation" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="designation_name" vertex="1">
+        <mxCell id="designation_field_2" connectable="0" parent="designation" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="designation_name [UNIQUE]" vertex="1">
           <mxGeometry height="20" width="235" x="13" y="60" as="geometry" />
         </mxCell>
         <mxCell id="designation_field_3" connectable="0" parent="designation" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="annual_entitled_budget" vertex="1">
@@ -281,11 +280,11 @@
         <mxCell id="course_category_field_1" connectable="0" parent="course_category" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="category_id [PK]" vertex="1">
           <mxGeometry height="20" width="219" x="13" y="40" as="geometry" />
         </mxCell>
-        <mxCell id="course_category_field_2" connectable="0" parent="course_category" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="category_code" vertex="1">
+        <mxCell id="course_category_field_2" connectable="0" parent="course_category" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="category_code [UNIQUE]" vertex="1">
           <mxGeometry height="20" width="219" x="13" y="60" as="geometry" />
         </mxCell>
-        <mxCell id="course_category_field_3" connectable="0" parent="course_category" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="category_name" vertex="1">
-          <mxGeometry height="20" width="219" x="13" y="80" as="geometry" />
+        <mxCell id="course_category_field_3" connectable="0" parent="course_category" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="category_name [ENUM, UNIQUE]" vertex="1">
+          <mxGeometry height="20" width="225" x="13" y="80" as="geometry" />
         </mxCell>
         <mxCell id="course" parent="1" style="swimlane;html=0;startSize=34;horizontal=1;rounded=1;arcSize=2;absoluteArcSize=1;fillColor=#d5e7fb;swimlaneFillColor=#ffffff;strokeColor=#7e9dc6;strokeWidth=1;fontColor=#102444;fontFamily=Arial;fontSize=16;fontStyle=1;align=left;spacingLeft=12;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;" value="course" vertex="1">
           <mxGeometry height="209" width="239" x="789" y="528" as="geometry" />
@@ -320,11 +319,11 @@
         <mxCell id="course_domain_field_1" connectable="0" parent="course_domain" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="domain_id [PK]" vertex="1">
           <mxGeometry height="20" width="219" x="13" y="40" as="geometry" />
         </mxCell>
-        <mxCell id="course_domain_field_2" connectable="0" parent="course_domain" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="domain_code" vertex="1">
+        <mxCell id="course_domain_field_2" connectable="0" parent="course_domain" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="domain_code [UNIQUE]" vertex="1">
           <mxGeometry height="20" width="219" x="13" y="60" as="geometry" />
         </mxCell>
-        <mxCell id="course_domain_field_3" connectable="0" parent="course_domain" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="domain_name" vertex="1">
-          <mxGeometry height="20" width="219" x="13" y="80" as="geometry" />
+        <mxCell id="course_domain_field_3" connectable="0" parent="course_domain" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="domain_name [ENUM, UNIQUE]" vertex="1">
+          <mxGeometry height="20" width="225" x="13" y="80" as="geometry" />
         </mxCell>
         <mxCell id="course_domain_field_4" connectable="0" parent="course_domain" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="is_active" vertex="1">
           <mxGeometry height="20" width="219" x="13" y="100" as="geometry" />
@@ -347,7 +346,7 @@
         <mxCell id="course_application_field_dissemination" connectable="0" parent="course_application" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="dissemination [NULL]" vertex="1">
           <mxGeometry height="20" width="226" x="13" y="120" as="geometry" />
         </mxCell>
-        <mxCell id="course_application_field_5" connectable="0" parent="course_application" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="application_status" vertex="1">
+        <mxCell id="course_application_field_5" connectable="0" parent="course_application" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="application_status [ENUM]" vertex="1">
           <mxGeometry height="20" width="226" x="13" y="140" as="geometry" />
         </mxCell>
         <mxCell id="course_application_field_6" connectable="0" parent="course_application" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="reviewed_by [FK]" vertex="1">
@@ -375,7 +374,7 @@
           <mxGeometry height="20" width="226" x="13" y="300" as="geometry" />
         </mxCell>
         <mxCell id="course_batch" parent="1" style="swimlane;html=0;startSize=34;horizontal=1;rounded=1;arcSize=2;absoluteArcSize=1;fillColor=#d5e7fb;swimlaneFillColor=#ffffff;strokeColor=#7e9dc6;strokeWidth=1;fontColor=#102444;fontFamily=Arial;fontSize=16;fontStyle=1;align=left;spacingLeft=12;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;" value="course_batch" vertex="1">
-          <mxGeometry height="231" width="242" x="1114" y="525" as="geometry" />
+          <mxGeometry height="251" width="242" x="1114" y="525" as="geometry" />
         </mxCell>
         <mxCell id="course_batch_field_1" connectable="0" parent="course_batch" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="batch_id [PK]" vertex="1">
           <mxGeometry height="20" width="222" x="13" y="40" as="geometry" />
@@ -383,7 +382,7 @@
         <mxCell id="course_batch_field_2" connectable="0" parent="course_batch" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="course_id [FK]" vertex="1">
           <mxGeometry height="20" width="222" x="13" y="60" as="geometry" />
         </mxCell>
-        <mxCell id="course_batch_field_3" connectable="0" parent="course_batch" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="batch_status" vertex="1">
+        <mxCell id="course_batch_field_3" connectable="0" parent="course_batch" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="batch_status [ENUM]" vertex="1">
           <mxGeometry height="20" width="222" x="13" y="80" as="geometry" />
         </mxCell>
         <mxCell id="course_batch_field_4" connectable="0" parent="course_batch" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="start_date" vertex="1">
@@ -426,18 +425,18 @@
           <mxGeometry height="20" width="223" x="13" y="140" as="geometry" />
         </mxCell>
         <mxCell id="course_fee_claim" parent="1" style="swimlane;html=0;startSize=34;horizontal=1;rounded=1;arcSize=2;absoluteArcSize=1;fillColor=#fce4c9;swimlaneFillColor=#ffffff;strokeColor=#7e9dc6;strokeWidth=1;fontColor=#102444;fontFamily=Arial;fontSize=16;fontStyle=1;align=left;spacingLeft=12;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;" value="course_fee_claim" vertex="1">
-          <mxGeometry height="258" width="243" x="1485" y="225" as="geometry" />
+          <mxGeometry height="278" width="243" x="1485" y="225" as="geometry" />
         </mxCell>
         <mxCell id="course_fee_claim_field_1" connectable="0" parent="course_fee_claim" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="claim_id [PK]" vertex="1">
           <mxGeometry height="20" width="223" x="13" y="40" as="geometry" />
         </mxCell>
-        <mxCell id="course_fee_claim_field_2" connectable="0" parent="course_fee_claim" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="application_id [FK, UNIQUE]" vertex="1">
+        <mxCell id="course_fee_claim_field_2" connectable="0" parent="course_fee_claim" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="application_id [FK]" vertex="1">
           <mxGeometry height="20" width="223" x="13" y="60" as="geometry" />
         </mxCell>
         <mxCell id="course_fee_claim_field_3" connectable="0" parent="course_fee_claim" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="claim_amount" vertex="1">
           <mxGeometry height="20" width="223" x="13" y="80" as="geometry" />
         </mxCell>
-        <mxCell id="course_fee_claim_field_4" connectable="0" parent="course_fee_claim" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="status" vertex="1">
+        <mxCell id="course_fee_claim_field_4" connectable="0" parent="course_fee_claim" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="status [ENUM]" vertex="1">
           <mxGeometry height="20" width="223" x="13" y="100" as="geometry" />
         </mxCell>
         <mxCell id="course_fee_claim_field_5" connectable="0" parent="course_fee_claim" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="submitted_at" vertex="1">
@@ -458,6 +457,9 @@
         <mxCell id="course_fee_claim_field_10" connectable="0" parent="course_fee_claim" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="update_at" vertex="1">
           <mxGeometry height="20" width="223" x="13" y="220" as="geometry" />
         </mxCell>
+        <mxCell id="course_fee_claim_field_11" connectable="0" parent="course_fee_claim" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="version" vertex="1">
+          <mxGeometry height="20" width="223" x="13" y="240" as="geometry" />
+        </mxCell>
         <mxCell id="claim_attachment" parent="1" style="swimlane;html=0;startSize=34;horizontal=1;rounded=1;arcSize=2;absoluteArcSize=1;fillColor=#fce4c9;swimlaneFillColor=#ffffff;strokeColor=#7e9dc6;strokeWidth=1;fontColor=#102444;fontFamily=Arial;fontSize=16;fontStyle=1;align=left;spacingLeft=12;whiteSpace=wrap;collapsible=0;container=1;recursiveResize=0;" value="claim_attachment" vertex="1">
           <mxGeometry height="199" width="243" x="1485" y="676" as="geometry" />
         </mxCell>
@@ -467,7 +469,7 @@
         <mxCell id="claim_attachment_field_2" connectable="0" parent="claim_attachment" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="claim_id [FK]" vertex="1">
           <mxGeometry height="20" width="223" x="13" y="60" as="geometry" />
         </mxCell>
-        <mxCell id="claim_attachment_field_3" connectable="0" parent="claim_attachment" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="attachment_type" vertex="1">
+        <mxCell id="claim_attachment_field_3" connectable="0" parent="claim_attachment" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="attachment_type [ENUM]" vertex="1">
           <mxGeometry height="20" width="223" x="13" y="80" as="geometry" />
         </mxCell>
         <mxCell id="claim_attachment_field_4" connectable="0" parent="claim_attachment" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="file_name" vertex="1">
@@ -484,6 +486,45 @@
         </mxCell>
         <mxCell id="label_fk_note" connectable="0" parent="1" style="text;html=0;strokeColor=none;fillColor=#ffffff;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontFamily=Arial;fontSize=12;fontColor=#244377;spacing=1;resizable=1;" value="course_application.employee_id references&#10;employee_training_balance.employee_id" vertex="1">
           <mxGeometry height="38" width="266" x="462" y="426" as="geometry" />
+        </mxCell>
+        <mxCell id="claim_rules_note" parent="1" vertex="1" value="Claim status and resubmission" style="swimlane;html=0;startSize=28;horizontal=1;rounded=1;arcSize=2;absoluteArcSize=1;fillColor=#fce4c9;swimlaneFillColor=#ffffff;strokeColor=#7e9dc6;fontColor=#102444;fontFamily=Arial;fontSize=13;fontStyle=1;align=left;spacingLeft=10;collapsible=0;">
+          <mxGeometry x="1465" y="906" width="283" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="claim_rules_line_0" parent="claim_rules_note" vertex="1" connectable="0" value="SUBMITTED, APPROVED, REJECTED," style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=12;fontColor=#243f76;spacing=0;">
+          <mxGeometry x="10" y="35" width="263" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="claim_rules_line_1" parent="claim_rules_note" vertex="1" connectable="0" value="REIMBURSED, WITHDRAWN" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=12;fontColor=#243f76;spacing=0;">
+          <mxGeometry x="10" y="55" width="263" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="claim_rules_line_2" parent="claim_rules_note" vertex="1" connectable="0" value="Withdrawn records are retained." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=12;fontColor=#243f76;spacing=0;">
+          <mxGeometry x="10" y="75" width="263" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="claim_rules_line_3" parent="claim_rules_note" vertex="1" connectable="0" value="At most one non-withdrawn claim per" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=12;fontColor=#243f76;spacing=0;">
+          <mxGeometry x="10" y="95" width="263" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="claim_rules_line_4" parent="claim_rules_note" vertex="1" connectable="0" value="application (enforced by the service)." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=12;fontColor=#243f76;spacing=0;">
+          <mxGeometry x="10" y="115" width="263" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="erd_notation" parent="1" vertex="1" value="ERD notation" style="swimlane;html=0;startSize=28;horizontal=1;rounded=1;arcSize=2;absoluteArcSize=1;fillColor=#e5e7eb;swimlaneFillColor=#ffffff;strokeColor=#7e9dc6;fontColor=#102444;fontFamily=Arial;fontSize=13;fontStyle=1;align=left;spacingLeft=10;collapsible=0;">
+          <mxGeometry x="789" y="980" width="566" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="erd_notation_line_0" parent="erd_notation" vertex="1" connectable="0" value="PK: primary key. FK: foreign key. ENUM: fixed values defined in code." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=12;fontColor=#243f76;spacing=0;">
+          <mxGeometry x="10" y="35" width="546" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="erd_notation_line_1" parent="erd_notation" vertex="1" connectable="0" value="UNIQUE: an additional single-column unique constraint." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=12;fontColor=#243f76;spacing=0;">
+          <mxGeometry x="10" y="55" width="546" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="erd_notation_line_2" parent="erd_notation" vertex="1" connectable="0" value="The full PK is already unique and NOT NULL; UNIQUE is not repeated." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=12;fontColor=#243f76;spacing=0;">
+          <mxGeometry x="10" y="75" width="546" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="erd_notation_line_3" parent="erd_notation" vertex="1" connectable="0" value="employee_role uses the composite PK (employee_id, role_id)." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=12;fontColor=#243f76;spacing=0;">
+          <mxGeometry x="10" y="95" width="546" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="erd_notation_line_4" parent="erd_notation" vertex="1" connectable="0" value="Its two columns are not individually unique." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;fontFamily=Arial;fontSize=12;fontColor=#243f76;spacing=0;">
+          <mxGeometry x="10" y="115" width="546" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="course_batch_size" connectable="0" parent="course_batch" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;rounded=0;fontFamily=Arial;fontSize=14;fontColor=#243f76;spacing=0;spacingLeft=0;connectable=0;" value="batch_size" vertex="1">
+          <mxGeometry height="20" width="222" x="13" y="220" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

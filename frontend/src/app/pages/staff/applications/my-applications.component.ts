@@ -1,3 +1,5 @@
+import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
@@ -13,10 +15,12 @@ type Section = 'applications' | 'history';
 
 @Component({
   selector: 'app-my-applications', standalone: true,
-  imports: [RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './my-applications.component.html', styleUrl: './my-applications.component.scss'
 })
 export class MyApplicationsComponent {
+  readonly sorts = { applications: new ListSort(), history: new ListSort() };
+
   private readonly service = inject(CourseApplicationService);
   private readonly destroyRef = inject(DestroyRef);
   @ViewChild('details') private details?: ElementRef<HTMLDialogElement>;
@@ -38,7 +42,7 @@ export class MyApplicationsComponent {
   readonly status = signal('');
   readonly year = signal('');
   readonly sections: { id: Section; title: string; description: string }[] = [
-    { id: 'applications', title: 'My Applications', description: 'Track submitted, approved, rejected, cancelled and withdrawn applications.' },
+    { id: 'applications', title: 'Active Applications', description: 'Track submitted, approved, rejected, cancelled and withdrawn applications.' },
     { id: 'history', title: 'Course History', description: 'Courses you have completed.' }
   ];
   readonly statuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'DELETED'];
@@ -79,7 +83,7 @@ export class MyApplicationsComponent {
       const bDate = section === 'history' ? b.completedAt ?? b.startDate : b.submittedAt;
       return bDate.localeCompare(aDate) || b.applicationId - a.applicationId;
     });
-    return result;
+    return this.sorts[section].apply(result, this.sortValue.bind(this));
   }
 
   // 每块列表独立限制页码，筛选后不会出现空白的越界页。
@@ -244,5 +248,13 @@ export class MyApplicationsComponent {
   closeDetails(): void {
     if (this.busy()) return;
     this.details?.nativeElement.close(); this.selected.set(null);
+  }
+
+  // 按显示名称或真实数值排序，不按关联 ID 或格式化货币文本排序。
+  // Sort displayed names or numeric values, not foreign IDs or formatted currency text.
+  sortValue(row: PersonalApplication, key: string): SortValue {
+    if (key === 'capacity') return [row.enrolledCount, row.batchSize];
+    if (key === 'status') return this.label(row.status);
+    return valueAt(row, key);
   }
 }

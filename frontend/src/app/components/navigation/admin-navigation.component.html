@@ -19,7 +19,9 @@
     } @else {
       <a class="navigation-link" [routerLink]="item.path" routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: item.path === '/admin' }"
-        ariaCurrentWhenActive="page" (click)="close()">{{ item.label }}</a>
+        ariaCurrentWhenActive="page" (click)="close()">{{ item.label }}
+        @if (item.path === '/admin/claims') { <app-pending-count [count]="pendingClaims" /> }
+      </a>
     }
   }
 </nav>

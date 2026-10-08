@@ -12,6 +12,7 @@ import sg.edu.nus.iss.cats.dto.request.*;
 import sg.edu.nus.iss.cats.dto.response.*;
 import sg.edu.nus.iss.cats.enums.*;
 import java.nio.charset.StandardCharsets;
+import sg.edu.nus.iss.cats.service.model.MyProfileDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 // 接收 HTTP 请求，调用 Service，并返回 DTO；业务权限和事务由 Service 负责。
@@ -34,6 +35,13 @@ public class EmployeeController {
     @GetMapping("/me")
     public EmployeeResponse getMyProfile() {
         return EmployeeResponse.from(service.getMyProfile());
+    }
+
+    // Staff、Manager 和 Admin 均只能读取自己的详情，不接受前端指定其他员工。
+    // Staff, Manager and Admin can read only their own details, never a client-selected employee.
+    @GetMapping("/me/details")
+    public MyProfileDetails getMyProfileDetails() {
+        return service.getMyProfileDetails();
     }
 
     // 经理查看直属员工。

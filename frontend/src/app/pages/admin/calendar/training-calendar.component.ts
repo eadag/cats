@@ -53,8 +53,8 @@ export class TrainingCalendarComponent implements OnInit {
         }
     return result;
   }
-  // 公共假期独立于员工筛选，始终用于工作日排除。
-  // Keep holidays independent of employee filters and always use them to exclude non-working days.
+  // 公共假期仅用于排除非培训日，不作为培训日历中的事件展示。
+  // Use public holidays only to exclude non-training days, not as visible training calendar events.
   get holidays(): AdminCalendarEvent[] {
     const result: AdminCalendarEvent[] = [];
     for (const item of this.data()?.holidays ?? [])
@@ -71,7 +71,7 @@ export class TrainingCalendarComponent implements OnInit {
   // 仅展示已批准或已完成课程；拒绝和撤回的申请不代表员工离岗。
   // Show approved or completed training only; rejected and withdrawn requests do not mean the employee is away.
   get events(): AdminCalendarEvent[] {
-    const result = [...this.holidays];
+    const result: AdminCalendarEvent[] = [];
     const data = this.data();
     if (!data) return result;
     for (const app of data.applications) {
@@ -111,7 +111,7 @@ export class TrainingCalendarComponent implements OnInit {
           batch.startTime.slice(0, 5) +
           ' · ' +
           batch.trainingDays +
-          ' training days',
+          ' training days · Batch Size: ' + (batch.enrolledCount ?? '—') + ' / ' + (batch.batchSize ?? '—') + ' (enrolled / maximum)',
       });
     }
     return result;

@@ -16,16 +16,16 @@
         </div>
       </header>
       <table [class.history-table]="section.id === 'history'" [attr.aria-label]="section.title">
-        <thead><tr><th>Employee</th><th>Course</th>
-          @if (section.id === 'pending') { <th>Course Fee (SGD)</th><th>Claim Amount (SGD)</th><th>Submitted On</th> }
-          @else { <th>Claim Amount (SGD)</th><th>Decision</th><th>Reviewed On</th> }
-          <th>Action</th></tr></thead>
+        <thead><tr><th appSortHeader [sorter]="sorts[section.id]" sortKey="application.employeeName" (sortChange)="pages[section.id].set(1)">Employee</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="application.courseName" (sortChange)="pages[section.id].set(1)">Course</th>
+          @if (section.id === 'pending') { <th appSortHeader [sorter]="sorts[section.id]" sortKey="application.courseFee" (sortChange)="pages[section.id].set(1)">Course Fee (SGD)</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="claimAmount" (sortChange)="pages[section.id].set(1)">Claim Amount (SGD)</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="submittedAt" (sortChange)="pages[section.id].set(1)">Submitted On</th> }
+          @else { <th appSortHeader [sorter]="sorts[section.id]" sortKey="claimAmount" (sortChange)="pages[section.id].set(1)">Claim Amount (SGD)</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="decision" (sortChange)="pages[section.id].set(1)">Decision</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="reviewedAt" (sortChange)="pages[section.id].set(1)">Reviewed On</th> }
+          </tr></thead>
         <tbody>
-          @if (loading()) { <tr><td class="empty" [attr.colspan]="6">Loading {{ section.title.toLowerCase() }}…</td></tr> }
-          @else if (error()) { <tr><td class="empty" [attr.colspan]="6">Records could not be loaded. Use Try Again above.</td></tr> }
+          @if (loading()) { <tr><td class="empty" [attr.colspan]="5">Loading {{ section.title.toLowerCase() }}…</td></tr> }
+          @else if (error()) { <tr><td class="empty" [attr.colspan]="5">Records could not be loaded. Use Try Again above.</td></tr> }
           @else {
             @for (item of visible(section.id); track item.claimId) {
-              <tr><td [title]="item.application.employeeName">{{ item.application.employeeName }}</td><td class="course-name" [title]="item.application.courseName">{{ item.application.courseName }}</td>
+              <tr><td [title]="item.application.employeeName">{{ item.application.employeeName }}</td><td class="course-name" [title]="item.application.courseName"><button type="button" class="course-details-link" aria-haspopup="dialog" (click)="open(item)" [attr.aria-label]="'View details for ' + item.application.employeeName + ', ' + item.application.courseName">{{ item.application.courseName }}</button></td>
                 @if (section.id === 'pending') {
                   <td>{{ item.application.courseFee | currency:'SGD':'symbol-narrow' }}</td>
                   <td>{{ item.claimAmount | currency:'SGD':'symbol-narrow' }}</td><td>{{ item.submittedAt | date:'dd MMM yyyy' }}</td>
@@ -34,10 +34,10 @@
                   <td><span class="badge" [class.approved]="item.decision === 'APPROVED'" [class.rejected]="item.decision === 'REJECTED'">{{ label(item.decision!) }}</span></td>
                   <td [title]="(item.reviewedAt | date:'dd MMM yyyy, HH:mm') ?? ''">{{ item.reviewedAt | date:'dd MMM yyyy' }}</td>
                 }
-                <td><button type="button" class="view" (click)="open(item)" [attr.aria-label]="(section.id === 'pending' ? 'Review ' : 'View details for ') + item.application.employeeName + ', ' + item.application.courseName">{{ section.id === 'pending' ? 'Review' : 'Details' }}</button></td>
+
               </tr>
             } @empty {
-              <tr><td class="empty" [attr.colspan]="6">
+              <tr><td class="empty" [attr.colspan]="5">
                 @if (search[section.id]() || (section.id === 'history' && decisionFilter())) { No claims match your filters. }
                 @else { {{ section.id === 'pending' ? 'No claims are awaiting your review.' : 'No approval history yet.' }} }
               </td></tr>
@@ -75,7 +75,8 @@
       @if (evidenceLoading()) { <p role="status">Loading supporting documents…</p> }
       @if (evidenceError()) { <p class="message error" role="alert">{{ evidenceError() }} <app-retry-button (retry)="loadEvidence()" /></p> }
       @if (!evidenceLoading() && !evidenceError() && !needsReload()) {
-        @for (file of visibleAttachments; track file.attachmentId) {
+        <app-sort-control [sorter]="documentSort" label="Supporting documents" [options]="[{key: 'attachmentType', label: 'Document type'}, {key: 'fileName', label: 'File name'}, {key: 'uploadedAt', label: 'Upload date'}]" (sortChange)="attachmentPage.set(1)" />
+@for (file of visibleAttachments; track file.attachmentId) {
           <div class="document"><div><strong>{{ label(file.attachmentType) }}</strong><p [title]="file.fileName">{{ file.fileName }}</p></div>
             <button type="button" class="view" [disabled]="downloading() !== null || busy()" (click)="download(file)">{{ downloading() === file.attachmentId ? 'Downloading…' : 'Download' }}</button></div>
         } @empty { <p>No supporting documents are available.</p> }
@@ -85,7 +86,7 @@
     </section>
     @if (isPending(item)) {
       @if (!evidenceLoading() && !evidenceError() && !needsReload() && !hasEvidence) { <p class="message">A receipt and completion certificate are required for approval. You can reject the claim with a reason.</p> }
-      <label class="comment-label" for="review-comment">Review Comment <span aria-hidden="true">*</span></label>
+      <label class="comment-label" for="review-comment">Review Comment <span class="required-marker" aria-hidden="true">*</span></label>
       <textarea id="review-comment" rows="3" maxlength="255" required [(ngModel)]="comment" [disabled]="busy() || needsReload()"
         placeholder="Enter your reason for approval or rejection…" aria-describedby="comment-help"></textarea>
       <p id="comment-help">Required for approval and rejection. {{ comment.length }}/255 characters.</p>

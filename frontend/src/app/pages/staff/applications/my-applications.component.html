@@ -17,20 +17,21 @@
       </header>
       <table [class.history-table]="section.id === 'history'">
         <caption class="sr-only">{{ section.title }}</caption>
-        <thead><tr><th scope="col">Course Name</th><th scope="col">Domain</th><th scope="col">Category</th><th scope="col">Start Date</th><th scope="col">Training Days</th><th scope="col">Course Fee</th><th scope="col">{{ section.id === 'history' ? 'Completed On' : 'Status' }}</th>@if (section.id === 'applications') { <th scope="col">Actions</th> }</tr></thead>
+        <thead><tr><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="resetPage(section.id)">Course Name</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="domainName" (sortChange)="resetPage(section.id)">Domain</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="categoryName" (sortChange)="resetPage(section.id)">Category</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="startDate" (sortChange)="resetPage(section.id)">Start Date</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="trainingDays" (sortChange)="resetPage(section.id)">Training Days</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="courseFee" (sortChange)="resetPage(section.id)">Course Fee</th><th scope="col" title="Enrolled / maximum participants" appSortHeader [sorter]="sorts[section.id]" sortKey="capacity" (sortChange)="resetPage(section.id)">Batch Size</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" [sortKey]="section.id === 'history' ? 'completedAt' : 'status'" (sortChange)="resetPage(section.id)">{{ section.id === 'history' ? 'Completed On' : 'Status' }}</th>@if (section.id === 'applications') { <th scope="col">Actions</th> }</tr></thead>
         <tbody>
           @if (!loading() && !error()) {
             @for (item of visible(section.id); track item.applicationId) {
               <tr>
-                <td class="course-name" [title]="item.courseName">{{ item.courseName }}</td>
+                <td class="course-name" [title]="item.courseName"><button type="button" class="course-details-link" aria-haspopup="dialog" [attr.aria-label]="'View ' + item.courseName" (click)="showDetails(item)">{{ item.courseName }}</button></td>
                 <td [title]="label(item.domainName)">{{ label(item.domainName) }}</td>
                 <td [title]="label(item.categoryName)">{{ label(item.categoryName) }}</td>
                 <td [title]="item.startDate">{{ item.startDate | date: 'dd MMM yyyy' }}</td>
                 <td>{{ item.trainingDays }}</td>
                 <td [title]="(item.courseFee | currency: 'SGD' : 'code') ?? ''">{{ item.courseFee | currency: 'SGD' : 'symbol-narrow' }}</td>
+                <td>{{ item.enrolledCount ?? '—' }} / {{ item.batchSize ?? '—' }}</td>
                 <td>@if (section.id === 'history') { {{ (item.completedAt | date: 'dd MMM yyyy') ?? '—' }} } @else { <span [class]="'status ' + label(item.status).toLowerCase()">{{ label(item.status) }}</span> }</td>
                 @if (section.id === 'applications') {
-                <td class="actions"><button type="button" class="view" [attr.aria-label]="'View ' + item.courseName" (click)="showDetails(item)">View</button>@if (canEdit(item)) { <button type="button" class="view" [attr.aria-label]="'Edit ' + item.courseName" (click)="openAction(item)">Edit</button> } @else if (canWithdraw(item)) { <button type="button" class="view" [attr.aria-label]="'Withdraw ' + item.courseName" (click)="openAction(item)">Withdraw</button> } @else if (canComplete(item)) { <button type="button" class="view" [attr.aria-label]="'Complete ' + item.courseName" (click)="openCompletion(item)">Complete</button> }</td>
+                <td class="actions">@if (canEdit(item)) { <button type="button" class="view" [attr.aria-label]="'Edit ' + item.courseName" (click)="openAction(item)">Edit</button> } @else if (canWithdraw(item)) { <button type="button" class="view" [attr.aria-label]="'Withdraw ' + item.courseName" (click)="openAction(item)">Withdraw</button> } @else if (canComplete(item)) { <button type="button" class="view" [attr.aria-label]="'Complete ' + item.courseName" (click)="openCompletion(item)">Complete</button> }</td>
                 }
               </tr>
             }
@@ -51,6 +52,7 @@
       <div><dt>Provider</dt><dd>{{ item.providerName }}</dd></div>
       <div><dt>Domain / Category</dt><dd>{{ label(item.domainName) }} / {{ label(item.categoryName) }}</dd></div>
       <div><dt>Start</dt><dd>{{ item.startDate | date: 'dd MMM yyyy' }} · {{ item.startTime.slice(0, 5) }}</dd></div>
+      <div><dt>Batch Size</dt><dd>{{ item.enrolledCount ?? '—' }} / {{ item.batchSize ?? '—' }} (enrolled / maximum)</dd></div>
       <div><dt>Training days / Fee</dt><dd>{{ item.trainingDays }} days · {{ item.courseFee | currency: 'SGD' : 'code' }}</dd></div>
       @if (mode() === 'view') {
         <div><dt>Submitted</dt><dd>{{ item.submittedAt | date: 'dd MMM yyyy, HH:mm' }}</dd></div>
@@ -65,14 +67,14 @@
     @if (mode() === 'complete') {
       <p class="completion-note">Tell us what you learned and how you plan to use it at work. Your course will move to Course History after you submit this feedback.</p>
       <form id="application-complete" class="edit-form" (ngSubmit)="complete()" novalidate>
-        <label for="completion-feedback">Training feedback <span aria-hidden="true">*</span></label>
+        <label for="completion-feedback">Training feedback <span class="required-marker" aria-hidden="true">*</span></label>
         <textarea id="completion-feedback" name="feedback" [(ngModel)]="feedback" required maxlength="255" rows="5" placeholder="Share your training experience…" aria-describedby="feedback-limit" [disabled]="busy() || conflict()"></textarea>
         <span id="feedback-limit">{{ feedback.length }} / 255 characters</span>
       </form>
       <footer><button type="button" class="view" [disabled]="busy()" (click)="closeDetails()">Cancel</button><button type="submit" form="application-complete" class="save" [disabled]="busy() || conflict() || !feedback.trim() || feedback.trim().length > 255">{{ busy() ? 'Completing…' : 'Submit Feedback & Complete' }}</button></footer>
     } @else if (mode() === 'edit') {
       <form id="application-edit" class="edit-form" (ngSubmit)="save()">
-        <label for="edit-justification">Justification <span aria-hidden="true">*</span></label>
+        <label for="edit-justification">Justification <span class="required-marker" aria-hidden="true">*</span></label>
         <textarea id="edit-justification" name="justification" [(ngModel)]="justification" required maxlength="255" rows="3" [disabled]="busy() || conflict()"></textarea>
         <label for="edit-dissemination">Work dissemination <span>(optional)</span></label>
         <textarea id="edit-dissemination" name="dissemination" [(ngModel)]="dissemination" maxlength="1000" rows="3" [disabled]="busy() || conflict()"></textarea>

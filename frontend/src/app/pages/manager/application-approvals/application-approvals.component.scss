@@ -16,9 +16,9 @@ input, select, textarea { font: inherit; font-size: 12px; border: 1px solid #dbe
 input { width: 230px; background: #f8fafc; } select { background: #f8fafc; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
 th { background: #f8fafc; color: #64748b; font-size: 11px; padding: 12px; border-block: 1px solid #e2e8f0; overflow-wrap: anywhere; }
-th:nth-child(1) { width: 20%; } th:nth-child(2) { width: 28%; } th:nth-child(3) { width: 16%; }
-th:nth-child(4), th:nth-child(5), th:nth-child(6) { width: 12%; }
-.history-table th:nth-child(2) { width: 34%; }.history-table th:nth-child(4) { width: 18%; }
+th:nth-child(1) { width: 22%; } th:nth-child(2) { width: 34%; } th:nth-child(3) { width: 18%; }
+th:nth-child(4), th:nth-child(5) { width: 13%; }
+.history-table th:nth-child(2) { width: 38%; }.history-table th:nth-child(3), .history-table th:nth-child(4) { width: 20%; }
 // 数据保持单行，长名称在悬停和详情窗口中完整展示。
 // Keep values on one line and expose long names through hover text and the details dialog.
 td { font-size: 13px; padding: 15px 12px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -27,8 +27,8 @@ td { font-size: 13px; padding: 15px 12px; border-bottom: 1px solid #f1f5f9; whit
 .approved, .success { background: #ecfdf5; color: #047857; }
 .rejected, .danger { background: #fff1f2; color: #9f1239; }
 button { cursor: pointer; font: inherit; }
-.view, .secondary, .primary, .danger { border: 1px solid #dbe3ee; padding: 8px 12px; border-radius: 6px; font-size: 12px; }
-.view { background: #eff6ff; color: #234f87; padding: 6px 10px; }
+.secondary, .primary, .danger { border: 1px solid #dbe3ee; padding: 8px 12px; border-radius: 6px; font-size: 12px; }
+
 .primary { background: #234f87; color: white; }.secondary { background: white; color: #334155; }
 button:disabled { opacity: .5; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
@@ -50,4 +50,4 @@ dt { color: #64748b; font-size: 11px; } dd { margin: 5px 0 0; font-size: 13px; w
 .comment-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 textarea { width: 100%; resize: vertical; font-size: 13px; }
 footer { justify-content: flex-end; margin-top: 20px; }
-@media (max-width: 600px) { .approvals-page { padding: 20px 12px; }.list-heading { padding: 14px; }.filters { width: 100%; } input { width: 100%; } td, th { padding-inline: 4px; } td, .view { font-size: 11px; }.view { padding-inline: 5px; } dialog { padding: 18px; } }
+@media (max-width: 600px) { .approvals-page { padding: 20px 12px; }.list-heading { padding: 14px; }.filters { width: 100%; } input { width: 100%; } td, th { padding-inline: 4px; } td { font-size: 11px; } dialog { padding: 18px; } }

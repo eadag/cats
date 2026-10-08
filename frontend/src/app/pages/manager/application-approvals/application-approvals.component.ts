@@ -1,3 +1,5 @@
+import { ListSort } from '../../../components/sorting/list-sort';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
@@ -13,10 +15,12 @@ type Section = 'pending' | 'history';
 
 @Component({
   selector: 'app-application-approvals', standalone: true,
-  imports: [RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './application-approvals.component.html', styleUrl: './application-approvals.component.scss'
 })
 export class ApplicationApprovalsComponent {
+  readonly sorts = { pending: new ListSort(), history: new ListSort() };
+
   private readonly service = inject(ApplicationApprovalService);
   private readonly destroyRef = inject(DestroyRef);
   @ViewChild('details') private details?: ElementRef<HTMLDialogElement>;
@@ -76,7 +80,7 @@ export class ApplicationApprovalsComponent {
       if (section === 'pending') return a.submittedAt.localeCompare(b.submittedAt) || a.applicationId - b.applicationId;
       return (b.reviewedAt ?? '').localeCompare(a.reviewedAt ?? '') || b.applicationId - a.applicationId;
     });
-    return result;
+    return this.sorts[section].apply(result);
   }
 
   // 筛选或审批后列表变短时限制页码，避免空白的越界页。
