@@ -27,15 +27,15 @@ export class AdminNavigationComponent {
   readonly currentUrl = signal('');
   readonly items: AdminNavigationItem[] = [
     { label: 'Home', path: '/admin' },
-    { label: 'People', path: 'people', children: [
-      { label: 'Employees & Entitlement', path: '/admin/employees' },
-      { label: 'Approval Hierarchy', path: '/admin/hierarchy' },
-      { label: 'Designations', path: '/admin/designations' }
+    { label: 'Courses', path: 'catalogue', children: [
+      { label: 'Manage Courses', path: '/admin/courses' },
+      { label: 'Manage Course Domains', path: '/admin/categories' },
+      { label: 'Manage Training Providers', path: '/admin/providers' }
     ] },
-    { label: 'Course Catalogue', path: 'catalogue', children: [
-      { label: 'Courses & Batches', path: '/admin/courses' },
-      { label: 'Course Domains', path: '/admin/categories' },
-      { label: 'Training Providers', path: '/admin/providers' }
+    { label: 'People', path: 'people', children: [
+      { label: 'Manage Employees', path: '/admin/employees' },
+      { label: 'Manage Approval Hierarchy', path: '/admin/hierarchy' },
+      { label: 'Manage Designations', path: '/admin/designations' }
     ] },
     { label: 'Public Holidays', path: '/admin/public-holidays' },
     { label: 'Applications', path: '/admin/applications' },
