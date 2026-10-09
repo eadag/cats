@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
@@ -13,7 +14,7 @@ import type { AdminActivity, AdminHome } from '../../../models/admin-home.model'
 
 @Component({
   selector: 'app-admin-home', standalone: true,
-  imports: [SortControlComponent, RetryButtonComponent, RouterLink, CurrencyPipe, DatePipe, DecimalPipe, PaginationComponent],
+  imports: [IconComponent, SortControlComponent, RetryButtonComponent, RouterLink, CurrencyPipe, DatePipe, DecimalPipe, PaginationComponent],
   templateUrl: './admin-home.component.html', styleUrl: './admin-home.component.scss'
 })
 export class AdminHomeComponent {

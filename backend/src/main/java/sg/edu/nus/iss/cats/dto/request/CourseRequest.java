@@ -12,6 +12,5 @@ public record CourseRequest(
     @NotNull @DecimalMin("0.00") @Digits(integer = 8, fraction = 2) java.math.BigDecimal courseFee,
     @Size(max = 2000) String description,
     sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty,
-    @DecimalMin("0.5") @DecimalMax("366") java.math.BigDecimal standardTrainingDays,
     @NotNull @DecimalMin("0.5") @DecimalMax("366") @Digits(integer = 3, fraction = 2) java.math.BigDecimal duration
 ) {}

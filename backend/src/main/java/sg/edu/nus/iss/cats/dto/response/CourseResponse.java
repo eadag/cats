@@ -20,7 +20,6 @@ public record CourseResponse(
     LocalDateTime updatedAt,
     String description,
     sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty,
-    java.math.BigDecimal standardTrainingDays,
     Integer gemCount,
     String imageUrl,
     java.math.BigDecimal courseFee,
@@ -32,7 +31,7 @@ public record CourseResponse(
         return new CourseResponse(item.getCourseId(), item.getCourseName(), item.getCourseCategory().getCategoryId(),
             item.getCourseDomain().getDomainId(), item.getTrainingProvider().getProviderId(),
             item.getIsActive(), item.getCreateAt(), item.getUpdateAt(), item.getDescription(),
-            item.getDifficulty(), item.getStandardTrainingDays(), item.getGemCount(),
+            item.getDifficulty(), item.getGemCount(),
             item.getImageStorageKey() == null ? null : "/api/courses/" + item.getCourseId() + "/image?v=" + item.getImageStorageKey(), item.getCourseFee(), item.getDuration());
     }
 

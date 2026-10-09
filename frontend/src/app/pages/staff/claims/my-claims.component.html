@@ -1,5 +1,5 @@
 <section class="claims-page">
-  <header class="page-heading"><div><h1>My Claims</h1><p>Track your reimbursement requests and past claims.</p></div><button type="button" (click)="load()" [disabled]="loading() || busy()">Refresh</button></header>
+  <header class="page-heading"><div><h1><app-icon class="heading-icon" name="claim" /> My Claims</h1><p>Track your reimbursement requests and past claims.</p></div><button type="button" (click)="load()" [disabled]="loading() || busy()"><app-icon name="refresh" /> Refresh</button></header>
   @if (success()) { <p class="message success" role="status">{{ success() }}</p> }
   @if (error()) { <p class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></p> }
   @if (loading()) { <p class="message" role="status">Loading your claims…</p> }
@@ -22,7 +22,7 @@
               <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 7 : 8">{{ section.title }} could not be loaded. Use Refresh to try again.</td></tr>
             } @else {
             @for (item of visible(section.id); track item.claimId) {
-              <tr><td class="business-number" [title]="item.courseCode">{{ item.courseCode }}</td><td>{{ item.claimNumber }}</td><td class="course-name" [title]="item.courseName">{{ item.courseName }}</td><td [title]="item.claimAmount | currency:'SGD':'code'">{{ item.claimAmount | currency:'SGD':'code' }}</td><td [title]="item.submittedAt | date:'dd MMM yyyy, HH:mm'">{{ item.submittedAt | date:'dd MMM yyyy' }}</td><td><span class="status" [class]="'status ' + item.status.toLowerCase()">{{ label(item.status) }}</span></td>
+              <tr><td class="business-number" [title]="item.courseCode">{{ item.courseCode }}</td><td>{{ item.claimNumber }}</td><td class="course-name" [title]="item.courseName">@if (section.id === 'history') { <button type="button" class="detail-link" [attr.aria-label]="'View details for claim ' + item.claimNumber + ', ' + item.courseName" (click)="openDetails(item)">{{ item.courseName }}</button> } @else { {{ item.courseName }} }</td><td [title]="item.claimAmount | currency:'SGD':'code'">{{ item.claimAmount | currency:'SGD':'code' }}</td><td [title]="item.submittedAt | date:'dd MMM yyyy, HH:mm'">{{ item.submittedAt | date:'dd MMM yyyy' }}</td><td><span class="status" [class]="'status ' + item.status.toLowerCase()">{{ label(item.status) }}</span></td>
                 @if (section.id === 'pending') { <td class="actions"><button type="button" class="edit" (click)="open(item, 'edit')" [attr.aria-label]="'Edit claim ' + item.claimNumber">Edit</button><button type="button" class="withdraw" (click)="open(item, 'withdraw')" [attr.aria-label]="'Withdraw claim ' + item.claimNumber">Withdraw</button></td> }
                 @else { <td>{{ item.reimbursedAt ? (item.reimbursedAt | date:'dd MMM yyyy') : '—' }}</td><td [title]="item.reviewComment || 'No review comment'">{{ item.reviewComment || '—' }}</td> }
               </tr>
@@ -36,9 +36,35 @@
 </section>
 <dialog #editor (cancel)="onCancel($event)" aria-labelledby="claim-dialog-title">
   @if (selected(); as item) {
-    <header class="dialog-heading"><div><h2 id="claim-dialog-title">{{ mode() === 'edit' ? 'Edit Claim' : 'Withdraw Claim' }} {{ item.claimNumber }}</h2><p>{{ item.courseName }}</p></div><button type="button" class="close" (click)="close()" [disabled]="busy()" aria-label="Close">×</button></header>
+    <header class="dialog-heading"><div><h2 id="claim-dialog-title">{{ mode() === 'details' ? 'Claim Details' : mode() === 'edit' ? 'Edit Claim' : 'Withdraw Claim' }} {{ item.claimNumber }}</h2><p>{{ item.courseName }}</p></div><button type="button" class="close" (click)="close()" [disabled]="busy()" aria-label="Close"><app-icon name="close" /></button></header>
     @if (actionError()) { <p class="message error" role="alert">{{ actionError() }}</p> }
-    @if (mode() === 'edit') {
+    @if (mode() === 'details') {
+      <dl class="claim-details">
+        <div><dt>Claim ID</dt><dd>{{ item.claimNumber }}</dd></div>
+        <div><dt>Application ID</dt><dd>{{ item.applicationNumber }}</dd></div>
+        <div><dt>Course ID</dt><dd>{{ item.courseCode }}</dd></div>
+        <div><dt>Status</dt><dd><span [class]="'status ' + item.status.toLowerCase()">{{ label(item.status) }}</span></dd></div>
+        <div class="wide"><dt>Course</dt><dd>{{ item.courseName }}</dd></div>
+        <div><dt>Claim Amount</dt><dd>{{ item.claimAmount | currency:'SGD':'code' }}</dd></div>
+        <div><dt>Course Fee</dt><dd>{{ item.courseFee === null ? 'Unavailable' : (item.courseFee | currency:'SGD':'code') }}</dd></div>
+        <div><dt>Submitted On</dt><dd>{{ item.submittedAt | date:'dd MMM yyyy, HH:mm' }}</dd></div>
+        <div><dt>Reviewed On</dt><dd>{{ item.reviewedAt ? (item.reviewedAt | date:'dd MMM yyyy, HH:mm') : 'Not reviewed' }}</dd></div>
+        <div><dt>Reimbursed On</dt><dd>{{ item.reimbursedAt ? (item.reimbursedAt | date:'dd MMM yyyy, HH:mm') : 'Not reimbursed' }}</dd></div>
+        <div><dt>Last Updated</dt><dd>{{ item.updatedAt | date:'dd MMM yyyy, HH:mm' }}</dd></div>
+        <div class="wide"><dt>Review Comment</dt><dd>{{ item.reviewComment || 'No review comment' }}</dd></div>
+      </dl>
+      <section class="evidence-details" aria-labelledby="evidence-title" [attr.aria-busy]="evidenceLoading()">
+        <h3 id="evidence-title">Supporting Documents</h3>
+        @if (evidenceLoading()) { <p role="status">Loading attachments…</p> }
+        @else if (evidenceError()) { <p class="message error" role="alert">{{ evidenceError() }} <app-retry-button (retry)="loadEvidence()" /></p> }
+        @else {
+          @for (file of evidence(); track file.attachmentId) {
+            <div class="evidence-file"><span>{{ file.attachmentType === 'RECEIPT' ? 'Receipt' : 'Completion Certificate' }}</span><strong>{{ file.fileName }}</strong></div>
+          } @empty { <p>No attachments available.</p> }
+        }
+      </section>
+      <footer><button type="button" (click)="close()">Close</button></footer>
+    } @else if (mode() === 'edit') {
       <form (ngSubmit)="save()" novalidate>
         <fieldset [disabled]="busy() || conflict() || evidenceLoading() || !!evidenceError()">
           <label for="edit-claim-amount">Claim amount (SGD) <span class="required-marker" aria-hidden="true">*</span></label><input id="edit-claim-amount" type="text" inputmode="decimal" name="amount" maxlength="11" [(ngModel)]="amount" required>

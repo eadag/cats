@@ -43,13 +43,13 @@ describe('App', function () {
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
     expect(router.url).toBe('/staff/login');
-    expect(element.querySelector('h1')?.textContent).toContain('Staff sign in');
+    expect(element.querySelector('.entrance-label')?.textContent).toContain('STAFF WORKSPACE');
     expect(element.querySelector('input[formControlName="username"]')).not.toBeNull();
     expect(element.querySelector('input[formControlName="password"]')).not.toBeNull();
   });
 
-  // 两种登录入口复用页面，但路由切换必须同步更新标题和所选身份。
-  // The login page is shared, but changing entrance routes must update both heading and selected identity.
+  // 两种登录入口复用页面，但路由切换必须同步更新入口标签和所选身份。
+  // The login page is shared, but changing entrance routes must update both entrance label and selected identity.
   it('renders Admin login and switches back to the Staff entrance', async function () {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -58,7 +58,7 @@ describe('App', function () {
     await fixture.whenStable();
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelector('h1')?.textContent).toContain('Admin sign in');
+    expect(element.querySelector('.entrance-label')?.textContent).toContain('ADMIN WORKSPACE');
     expect(element.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe('Admin');
     const staffButton = Array.from(element.querySelectorAll<HTMLButtonElement>('button')).find(function (button) {
       return button.textContent?.trim() === 'Staff';
@@ -68,7 +68,7 @@ describe('App', function () {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(router.url).toBe('/staff/login');
-    expect(element.querySelector('h1')?.textContent).toContain('Staff sign in');
+    expect(element.querySelector('.entrance-label')?.textContent).toContain('STAFF WORKSPACE');
     expect(element.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe('Staff');
   });
 });

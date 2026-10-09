@@ -30,7 +30,7 @@ button {
   color: #345a82;
   padding: 9px 12px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: var(--text-body);
 }
 .active {
   background: #29527e;
@@ -41,7 +41,7 @@ input {
   border: 1px solid #dce4ef;
   border-radius: 6px;
   color: #284463;
-  font-size: 13px;
+  font-size: var(--text-body);
 }
 .month-label {
   font-size: 0;
@@ -58,7 +58,7 @@ input {
   padding: 12px;
   text-align: center;
   color: #75849a;
-  font-size: 11px;
+  font-size: var(--text-body);
   background: #f7f9fc;
   border-right: 1px solid #e0e7f0;
 }
@@ -99,14 +99,14 @@ input {
   text-overflow: ellipsis;
   width: 100%;
   border: 0;
-  font-size: 10px;
+  font-size: var(--text-body);
   border-radius: 4px;
   padding: 5px;
   margin-top: 5px;
   text-align: left;
 }
 .more {
-  font-size: 10px;
+  font-size: var(--text-body);
   padding: 3px 0;
   border: 0;
   background: transparent;
@@ -120,7 +120,7 @@ input {
 .legend span {
   padding: 5px 8px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: var(--text-body);
 }
 [data-kind='INTERNAL'] {
   background: #e4f5eb;
@@ -156,10 +156,10 @@ input {
 .day-details article {
   padding: 12px 0;
   border-bottom: 1px solid #e1e9f3;
-  font-size: 12px;
+  font-size: var(--text-body);
 }
 .day-details p {
-  font-size: 12px;
+  font-size: var(--text-body);
   color: #71839b;
   line-height: 1.5;
 }
@@ -167,7 +167,7 @@ table {
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--text-body);
 }
 th,
 td {
@@ -193,7 +193,7 @@ input:focus-visible {
     padding: 4px;
   }
   .event {
-    font-size: 8px;
+    font-size: var(--text-body);
   }
   .calendar-toolbar {
     flex-wrap: wrap;

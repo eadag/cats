@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
@@ -13,7 +14,7 @@ import { AdminEmployeeService } from '../../../services/admin-employee.service';
 import type { AdminEmployee } from '../../../models/admin-employee.model';
 
 @Component({ selector: 'app-approval-hierarchy', standalone: true,
-  imports: [SortControlComponent, AdminDialogComponent, RetryButtonComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './approval-hierarchy.component.html', styleUrl: './approval-hierarchy.component.scss' })
+  imports: [IconComponent, SortControlComponent, AdminDialogComponent, RetryButtonComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './approval-hierarchy.component.html', styleUrl: './approval-hierarchy.component.scss' })
 export class ApprovalHierarchyComponent implements OnInit {
   readonly reviewSort = new ListSort('fullName');
 

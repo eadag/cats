@@ -2,25 +2,25 @@
 * { box-sizing: border-box; }
 .claims-page { padding: 28px; }
 h1, h2, h3, p { margin: 0; }
-h1 { font-size: 28px; } h2 { font-size: 18px; } h3 { font-size: 14px; margin-top: 20px; }
-p { color: #64748b; font-size: 13px; margin-top: 7px; line-height: 1.6; }
+h1 { font-size: 28px; } h2 { font-size: 18px; } h3 { font-size: var(--text-body); margin-top: 20px; }
+p { color: #64748b; font-size: var(--text-body); margin-top: 7px; line-height: 1.6; }
 .page-heading, .list-heading, .filters, .dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .page-heading { margin-bottom: 22px; }
 .list-heading { padding: 20px; flex-wrap: wrap; }
 .list-card { background: white; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 24px; }
-.count { padding: 3px 8px; color: #24558a; background: #eff6ff; border-radius: 14px; margin-left: 8px; font-size: 12px; }
+.count { padding: 3px 8px; color: #24558a; background: #eff6ff; border-radius: 14px; margin-left: 8px; font-size: var(--text-body); }
 .filters { gap: 8px; }
-input, select, button { font: inherit; font-size: 12px; }
+input, select, button { font: inherit; font-size: var(--text-body); }
 input, select { border: 1px solid #cbd5e1; padding: 10px 12px; border-radius: 7px; color: #334155; background: #fff; }
 input[type=search] { width: 205px; }
 button { cursor: pointer; border: 1px solid #cbd5e1; padding: 9px 14px; border-radius: 7px; background: white; color: #334155; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
-th { background: #f8fafc; border-block: 1px solid #e2e8f0; font-size: 12px; color: #64748b; padding: 12px; overflow-wrap: anywhere; }
-td { padding: 13px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+th { background: #f8fafc; border-block: 1px solid #e2e8f0; font-size: var(--text-body); color: #64748b; padding: 12px; overflow-wrap: anywhere; }
+td { padding: 13px 12px; font-size: var(--text-body); border-bottom: 1px solid #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .course-name { font-weight: 600; }
-.status { font-size: 12px; font-weight: 600; } .submitted { color: #2563eb; } .approved { color: #047857; } .reimbursed { color: #0f766e; } .rejected { color: #b91c1c; } .withdrawn { color: #64748b; }
+.status { font-size: var(--text-body); font-weight: 600; } .submitted { color: #2563eb; } .approved { color: #047857; } .reimbursed { color: #0f766e; } .rejected { color: #b91c1c; } .withdrawn { color: #64748b; }
 .actions button { padding: 6px 10px; } .actions button + button { margin-left: 6px; }
 .edit { color: #24558a; background: #eff6ff; border-color: #c4dcf9; } .withdraw { color: #9f1239; }
 .empty { text-align: center; padding: 28px; color: #64748b; }
@@ -28,24 +28,24 @@ td { padding: 13px 12px; font-size: 13px; border-bottom: 1px solid #f1f5f9; whit
 .success { background: #ecfdf5; color: #047857; } .error { background: #fff1f2; color: #9f1239; }
 .message button { color: inherit; background: none; border: 0; text-decoration: underline; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-dialog { width: min(580px, calc(100vw - 32px)); border: 1px solid #dbe3ee; border-radius: 14px; padding: 24px; color: #1e293b; }
+dialog { width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto; border: 1px solid #dbe3ee; border-radius: 14px; padding: 24px; color: #1e293b; }
 dialog::backdrop { background: #0f172a80; }
 .dialog-heading { align-items: start; margin-bottom: 20px; }.dialog-heading p { overflow-wrap: anywhere; }
 .close { border: 0; padding: 0 4px; font-size: 24px; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 fieldset > input { width: 100%; margin-top: 8px; }
-label { font-size: 13px; font-weight: 600; }
-.help { font-size: 12px; }
+label { font-size: var(--text-body); font-weight: 600; }
+.help { font-size: var(--text-body); }
 .upload { border: 1px dashed #cbd5e1; border-radius: 8px; padding: 14px; margin-top: 14px; }
 .file-picker { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .file-picker button { flex-shrink: 0; }
-.file-picker span, .current-file { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #64748b; }
+.file-picker span, .current-file { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-body); color: #64748b; }
 input[hidden] { display: none; }
 footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
 .primary { background: #24558a; color: white; border-color: #24558a; }
 .danger { background: #be123c; color: white; border-color: #be123c; }
 .withdraw-note { color: #1e293b; margin-bottom: 12px; }
-@media (max-width: 700px) { .claims-page { padding: 18px 8px; } th, td { padding-inline: 5px; font-size: 11px; } .filters { flex-wrap: wrap; } .actions button { padding: 5px 3px; font-size: 10px; } .actions button + button { margin-left: 3px; } }
+@media (max-width: 700px) { .claims-page { padding: 18px 8px; } th, td { padding-inline: 5px; font-size: var(--text-body); } .filters { flex-wrap: wrap; } .actions button { padding: 5px 3px; font-size: var(--text-body); } .actions button + button { margin-left: 3px; } }
 
 // 为业务编号预留空间，表头可换行，数据保持单行。
 // Reserve space for business numbers; headings may wrap while values stay on one line.
@@ -64,3 +64,18 @@ th:nth-child(7) { width: 15%; }
 .history-table th:nth-child(6) { width: 11%; }
 .history-table th:nth-child(7) { width: 11%; }
 .history-table th:nth-child(8) { width: 11%; }
+
+// 历史课程名称作为详情入口，长文本保持表格内单行。
+// Use historical course names as detail links while keeping table values on one line.
+.detail-link { display: block; max-width: 100%; padding: 0; border: 0; border-radius: 2px; background: transparent; color: #24558a; font-size: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.detail-link:hover { color: #1d4ed8; }
+// 只读详情允许长意见及文件名换行，不添加修改历史的按钮。
+// Wrap long comments and filenames in read-only details without mutation controls.
+.claim-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; margin: 0; }
+.claim-details .wide { grid-column: 1 / -1; }
+.claim-details dt, .evidence-file span { color: #64748b; font-size: var(--text-body); }
+.claim-details dd { margin: 5px 0 0; font-size: var(--text-body); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.evidence-details { border-top: 1px solid #e2e8f0; margin-top: 22px; }
+.evidence-file { display: grid; gap: 5px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; margin-top: 10px; }
+.evidence-file strong { font-size: var(--text-body); font-weight: 500; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .claim-details { grid-template-columns: 1fr; } }

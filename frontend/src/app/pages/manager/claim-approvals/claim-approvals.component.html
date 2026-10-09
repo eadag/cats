@@ -1,5 +1,5 @@
 <main class="approvals-page" aria-labelledby="page-title">
-  <header class="page-heading"><h1 id="page-title">Claim Approvals</h1><p>Review reimbursement requests from your direct reports.</p></header>
+  <header class="page-heading"><h1 id="page-title"><app-icon class="heading-icon" name="claim-approval" /> Claim Approvals</h1><p>Review reimbursement requests from your direct reports.</p></header>
   @if (success()) { <p class="message success" role="status">{{ success() }}</p> }
   @if (error()) { <p class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></p> }
   @for (section of sections; track section.id) {
@@ -54,7 +54,7 @@
 <dialog #details (cancel)="onCancel($event)" aria-labelledby="dialog-title" [attr.aria-busy]="busy()">
   @if (selected(); as item) {
     <header class="dialog-heading"><div><p>CLAIM {{ item.claimNumber }}</p><h2 id="dialog-title">{{ isPending(item) ? 'Review Claim' : 'Claim Details' }}</h2></div>
-      <button type="button" class="close" aria-label="Close claim details" [disabled]="busy()" (click)="close()">×</button></header>
+      <button type="button" class="close" aria-label="Close claim details" [disabled]="busy()" (click)="close()"><app-icon name="close" /></button></header>
     <dl class="details-grid"><div><dt>Course ID</dt><dd>{{ item.application.courseCode }}</dd></div><div><dt>Application ID</dt><dd>{{ item.application.applicationNumber }}</dd></div>
       <div><dt>Employee</dt><dd>{{ item.application.employeeName }}</dd></div><div><dt>Course</dt><dd>{{ item.application.courseName }}</dd></div>
       <div><dt>Domain</dt><dd>{{ label(item.application.domainName) }}</dd></div><div><dt>Category</dt><dd>{{ label(item.application.categoryName) }}</dd></div>

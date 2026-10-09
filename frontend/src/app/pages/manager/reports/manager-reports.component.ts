@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -14,7 +15,7 @@ import { adminError, csvCell, displayName, downloadFile } from '../../admin/shar
 type ReportKind = 'attendance' | 'budget' | 'claims';
 @Component({
   selector: 'app-manager-reports', standalone: true,
-  imports: [CurrencyPipe, DatePipe, FormsModule, SortHeaderComponent, PaginationComponent, RetryButtonComponent, EnglishDateInputComponent],
+  imports: [IconComponent, CurrencyPipe, DatePipe, FormsModule, SortHeaderComponent, PaginationComponent, RetryButtonComponent, EnglishDateInputComponent],
   templateUrl: './manager-reports.component.html',
   styleUrls: ['../../admin/shared/admin-page.scss', './manager-reports.component.scss']
 })

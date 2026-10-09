@@ -1,5 +1,5 @@
 <main class="approvals-page" aria-labelledby="page-title">
-  <header class="page-heading"><div><h1 id="page-title">Application Approvals</h1><p>Review course applications from your direct reports.</p></div><button class="secondary" type="button" (click)="load()" [disabled]="loading() || busy()">Refresh</button></header>
+  <header class="page-heading"><div><h1 id="page-title"><app-icon class="heading-icon" name="approval" /> Application Approvals</h1><p>Review course applications from your direct reports.</p></div><button class="secondary" type="button" (click)="load()" [disabled]="loading() || busy()"><app-icon name="refresh" /> Refresh</button></header>
   @if (success()) { <p class="message success" role="status">{{ success() }}</p> }
   @if (error()) { <p class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></p> }
   @for (section of sections; track section.id) {
@@ -16,7 +16,7 @@
         </div>
       </header>
       <table [class.history-table]="section.id === 'history'" [attr.aria-label]="section.title">
-        <thead><tr><th scope="col" class="course-id-column" appSortHeader [sorter]="sorts[section.id]" sortKey="courseId" (sortChange)="pages[section.id].set(1)">Course ID</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="employeeName" (sortChange)="pages[section.id].set(1)">Employee</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="pages[section.id].set(1)">Course</th>
+        <thead><tr><th scope="col" class="application-id-column" appSortHeader [sorter]="sorts[section.id]" sortKey="applicationId" (sortChange)="pages[section.id].set(1)">Application ID</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="employeeName" (sortChange)="pages[section.id].set(1)">Employee</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="pages[section.id].set(1)">Course</th>
           @if (section.id === 'pending') { <th appSortHeader [sorter]="sorts[section.id]" sortKey="startDate" (sortChange)="pages[section.id].set(1)">Start Date</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="trainingDays" (sortChange)="pages[section.id].set(1)">Training Days</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseFee" (sortChange)="pages[section.id].set(1)">Fee (SGD)</th>
             <th class="balance-column" appSortHeader [sorter]="sorts[section.id]" sortKey="remainingBudget" (sortChange)="pages[section.id].set(1)">Remaining Budget (SGD)</th>
             <th class="balance-column" appSortHeader [sorter]="sorts[section.id]" sortKey="remainingDays" (sortChange)="pages[section.id].set(1)">Remaining Training Days</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="submittedAt" (sortChange)="pages[section.id].set(1)">Submitted On</th> }
@@ -27,7 +27,7 @@
           @else if (error()) { <tr><td class="empty" [attr.colspan]="section.id === 'pending' ? 9 : 5">Records could not be loaded. Use Try Again above.</td></tr> }
           @else {
             @for (item of visible(section.id); track item.applicationId) {
-              <tr><td class="business-number" [title]="item.courseCode">{{ item.courseCode }}</td><td [title]="item.employeeName">{{ item.employeeName }}<small class="record-number">{{ item.employeeNumber }}</small></td><td class="course-name" [title]="item.courseName"><button type="button" class="course-details-link" aria-haspopup="dialog" (click)="open(item)" [attr.aria-label]="'View details for ' + item.employeeName + ', ' + item.courseName">{{ item.courseName }}</button></td>
+              <tr><td class="business-number" [title]="item.applicationNumber">{{ item.applicationNumber }}</td><td [title]="item.employeeName"><small class="record-number identifier-above">{{ item.employeeNumber }}</small>{{ item.employeeName }}</td><td class="course-name" [title]="item.courseName"><small class="record-number identifier-above">{{ item.courseCode }}</small><button type="button" class="course-details-link" aria-haspopup="dialog" (click)="open(item)" [attr.aria-label]="'View details for ' + item.employeeName + ', ' + item.courseName">{{ item.courseName }}</button></td>
                 @if (section.id === 'pending') {
                   <td [title]="item.startDate">{{ item.startDate | date:'dd MMM yyyy' }}</td><td>{{ item.trainingDays }}</td>
                   <td [title]="(item.courseFee | currency:'SGD':'symbol-narrow') ?? ''">{{ item.courseFee | currency:'SGD':'symbol-narrow' }}</td>
@@ -57,7 +57,7 @@
 <dialog #details (cancel)="onCancel($event)" aria-labelledby="dialog-title" [attr.aria-busy]="busy()">
   @if (selected(); as item) {
     <header class="dialog-heading"><div><p>APPLICATION {{ item.applicationNumber }}</p><h2 id="dialog-title">{{ isPending(item) ? 'Review Application' : 'Application Details' }}</h2></div>
-      <button type="button" class="close" aria-label="Close application details" [disabled]="busy()" (click)="close()">×</button></header>
+      <button type="button" class="close" aria-label="Close application details" [disabled]="busy()" (click)="close()"><app-icon name="close" /></button></header>
     <dl class="details-grid"><div><dt>Course ID</dt><dd>{{ item.courseCode }}</dd></div>
       <div><dt>Employee</dt><dd>{{ item.employeeName }}</dd></div><div><dt>Course</dt><dd>{{ item.courseName }}</dd></div>
       <div><dt>Domain</dt><dd>{{ label(item.domainName) }}</dd></div><div><dt>Category</dt><dd>{{ label(item.categoryName) }}</dd></div>

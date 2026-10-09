@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
@@ -12,7 +13,7 @@ import { AdminEmployeeService } from '../../../services/admin-employee.service';
 import type { AdminEmployee, CreateEmployeeInput, EmployeeDesignation, EmployeeDirectory, EmployeeRole, EmployeeRow } from '../../../models/admin-employee.model';
 
 @Component({ selector: 'app-admin-employees', standalone: true,
-  imports: [SortHeaderComponent, AdminDialogComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './employees.component.html', styleUrl: './employees.component.scss' })
+  imports: [IconComponent, SortHeaderComponent, AdminDialogComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './employees.component.html', styleUrl: './employees.component.scss' })
 export class EmployeesComponent implements OnInit {
   readonly listSort = new ListSort('employee.employeeId');
 

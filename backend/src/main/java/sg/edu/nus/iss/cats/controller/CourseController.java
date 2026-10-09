@@ -82,7 +82,7 @@ public class CourseController {
     // Let an admin create a course linked to existing reference records.
     @PostMapping("/courses")
     public ResponseEntity<CourseResponse> createCourse(@Valid @RequestBody CourseRequest request) {
-        CourseResponse response = CourseResponse.from(service.createCourse(request.courseName(), request.categoryId(), request.domainId(), request.providerId(), request.description(), request.difficulty(), request.standardTrainingDays(), request.courseFee(), request.duration()));
+        CourseResponse response = CourseResponse.from(service.createCourse(request.courseName(), request.categoryId(), request.domainId(), request.providerId(), request.description(), request.difficulty(), request.courseFee(), request.duration()));
         return ResponseEntity.created(URI.create("/api/courses/" + response.courseId())).body(response);
     }
 
@@ -90,7 +90,7 @@ public class CourseController {
     // Let an admin update course details.
     @PutMapping("/courses/{courseId}")
     public CourseResponse updateCourse(@PathVariable @Positive Long courseId, @Valid @RequestBody CourseRequest request) {
-        return CourseResponse.from(service.updateCourse(courseId, request.courseName(), request.categoryId(), request.domainId(), request.providerId(), request.description(), request.difficulty(), request.standardTrainingDays(), request.courseFee(), request.duration()));
+        return CourseResponse.from(service.updateCourse(courseId, request.courseName(), request.categoryId(), request.domainId(), request.providerId(), request.description(), request.difficulty(), request.courseFee(), request.duration()));
     }
 
     // 管理员启用课程。

@@ -6,20 +6,20 @@
           [class.active]="isActive(item)" [class.expanded]="openGroup() === item.path"
           [attr.aria-expanded]="openGroup() === item.path"
           [attr.aria-controls]="'admin-nav-' + item.path" (click)="toggle(item.path)">
-          {{ item.label }}
-          <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+          <app-icon [name]="item.icon" /> {{ item.label }}
+          <app-icon class="chevron" name="chevron-down" />
         </button>
         <div class="dropdown" [id]="'admin-nav-' + item.path" [hidden]="openGroup() !== item.path">
           @for (child of children; track child.path) {
             <a [routerLink]="child.path" routerLinkActive="selected" ariaCurrentWhenActive="page"
-              (click)="close()">{{ child.label }}</a>
+              (click)="close()"><app-icon [name]="child.icon" /> {{ child.label }}</a>
           }
         </div>
       </div>
     } @else {
       <a class="navigation-link" [routerLink]="item.path" routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: item.path === '/admin' }"
-        ariaCurrentWhenActive="page" (click)="close()">{{ item.label }}
+        ariaCurrentWhenActive="page" (click)="close()"><app-icon [name]="item.icon" /> {{ item.label }}
         @if (item.path === '/admin/claims') { <app-pending-count [count]="pendingClaims" /> }
       </a>
     }

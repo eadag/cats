@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
@@ -15,7 +16,7 @@ type Section = 'pending' | 'history';
 
 @Component({
   selector: 'app-application-approvals', standalone: true,
-  imports: [SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [IconComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './application-approvals.component.html', styleUrl: './application-approvals.component.scss'
 })
 export class ApplicationApprovalsComponent {

@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
@@ -16,7 +17,7 @@ import type { StaffDashboard, HomeHoliday, CalendarDay, CalendarEvent } from '..
 // Read-only home: calendar and summaries above the remaining-allowance rings.
 @Component({
   selector: 'app-staff-home', standalone: true,
-  imports: [SortControlComponent, RetryButtonComponent, CurrencyPipe, DatePipe, RouterLink, AllowanceCardComponent, PaginationComponent],
+  imports: [IconComponent, SortControlComponent, RetryButtonComponent, CurrencyPipe, DatePipe, RouterLink, AllowanceCardComponent, PaginationComponent],
   templateUrl: './staff-home.component.html', styleUrl: './staff-home.component.scss'
 })
 export class StaffHomeComponent {

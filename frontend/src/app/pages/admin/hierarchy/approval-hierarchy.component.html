@@ -1,5 +1,5 @@
 <section class="hierarchy">
-  <header><div><h1>Approval Hierarchy</h1><p>Reporting lines decide who reviews each employee’s applications and claims.</p></div>
+  <header><div><h1><app-icon class="heading-icon" name="hierarchy" /> Approval Hierarchy</h1><p>Reporting lines decide who reviews each employee’s applications and claims.</p></div>
   </header>
   @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
   @if (notice()) { <div class="notice success" role="status">{{ notice() }}</div> }
@@ -10,7 +10,7 @@
     @if (invalidLines) { <div class="notice error">{{ invalidLines }} reporting lines need attention: a manager is unavailable, inactive, lacks the Manager role, or belongs to a circular chain. Select the employee to repair the relationship.</div> }
     <div class="workspace">
       <section class="panel chart-panel">
-        <div class="panel-heading"><h2>Organisation chart</h2><button [disabled]="busy() || loading()" (click)="load()">Refresh</button></div>
+        <div class="panel-heading"><h2>Organisation chart</h2><button [disabled]="busy() || loading()" (click)="load()"><app-icon name="refresh" /> Refresh</button></div>
           <div class="chart-tools"><label>View employee / team<select [ngModel]="focusId()" (ngModelChange)="focus($event)" [disabled]="busy() || loading()"><option [ngValue]="null" disabled>Select an employee</option>@for (item of employees(); track item.employeeId) { <option [ngValue]="item.employeeId">{{ item.fullName }}{{ !item.isActive ? ' (Inactive)' : '' }}</option> }</select></label>
             <button [disabled]="!employee(focused?.reportingManagerId ?? null) || busy() || loading()" (click)="up()">↑ Up one level</button>
           </div>
@@ -26,7 +26,7 @@
                       @if (children(branch.employeeId).length) {
                         <div class="leaves">@for (leaf of leaves(branch.employeeId); track leaf.employeeId) { <div class="leaf"><ng-container *ngTemplateOutlet="person; context: { $implicit: leaf, compact: true }" /></div> }</div>
                         @if (children(branch.employeeId).length > 4) { <app-pagination [totalItems]="children(branch.employeeId).length" [pageSize]="4" [page]="leafPages[branch.employeeId] ?? 1" [label]="branch.fullName + ' reports'" [disabled]="busy() || loading()" (pageChange)="leafPages[branch.employeeId] = $event" /> }
-                        <button class="link explore" [disabled]="busy() || loading()" (click)="focus(branch.employeeId)">Explore team →</button>
+                        <button class="link explore" [disabled]="busy() || loading()" (click)="focus(branch.employeeId)">Explore team <app-icon name="arrow-right" /></button>
                       }
                     </section>
                   }
@@ -55,7 +55,7 @@
     </div>
     <section class="panel bulk"><div class="panel-heading"><div><h2>Bulk reassign</h2><p>Move all direct reports to another manager. Their own teams stay together.</p></div></div>
       <div class="bulk-fields"><label>Move all reports of <span class="required-marker" aria-hidden="true">*</span><select [(ngModel)]="sourceId" (ngModelChange)="sourceChanged()" [disabled]="busy() || loading() || !!bulkReview()"><option [ngValue]="null">Select current manager</option>@for (manager of sources; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }} ({{ children(manager.employeeId).length }})</option> }</select></label>
-        <span class="arrow" aria-hidden="true">→</span><label>To <span class="required-marker" aria-hidden="true">*</span><select [(ngModel)]="targetId" [disabled]="busy() || loading() || !sourceId || !!bulkReview()"><option [ngValue]="null">Select new manager</option>@for (manager of targets; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }}</option> }</select></label><button class="primary" [disabled]="busy() || loading() || targetId == null || !!bulkReview()" (click)="reviewBulk()">Review reassignment</button></div>
+        <app-icon name="arrow-right" class="arrow" /><label>To <span class="required-marker" aria-hidden="true">*</span><select [(ngModel)]="targetId" [disabled]="busy() || loading() || !sourceId || !!bulkReview()"><option [ngValue]="null">Select new manager</option>@for (manager of targets; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }}</option> }</select></label><button class="primary" [disabled]="busy() || loading() || targetId == null || !!bulkReview()" (click)="reviewBulk()">Review reassignment</button></div>
       @if (!sources.length) { <p class="hint">No employees currently have direct reports to transfer.</p> }
       @if (sourceId && !targets.length) { <p class="hint">No other active manager can receive this entire team without creating a circular reporting line.</p> }
       @if (bulkReview(); as review) {
@@ -76,5 +76,5 @@
   <button type="button" class="person" [class.manager]="isManager(item)" [class.offline]="!item.isActive" [class.chosen]="selectedId() === item.employeeId" [class.compact]="compact" [attr.aria-pressed]="selectedId() === item.employeeId" [attr.aria-label]="'Select ' + item.fullName" [disabled]="busy() || loading()" (click)="select(item)">
     <span class="avatar" aria-hidden="true">{{ initials(item.fullName) }}</span><strong [title]="item.fullName">{{ item.fullName }}</strong><small [title]="item.jobTitle">{{ item.jobTitle }}</small><span class="node-meta">{{ isManager(item) ? 'Manager' : 'Employee' }}@if (children(item.employeeId).length) { · {{ children(item.employeeId).length }} reports }@if (!item.isActive) { · Inactive }</span>
   </button>
-  @if (compact && children(item.employeeId).length) { <button class="link deeper" [disabled]="busy() || loading()" (click)="focus(item.employeeId)" [attr.aria-label]="'Explore ' + item.fullName + ' team'">View team →</button> }
+  @if (compact && children(item.employeeId).length) { <button class="link deeper" [disabled]="busy() || loading()" (click)="focus(item.employeeId)" [attr.aria-label]="'Explore ' + item.fullName + ' team'">View team <app-icon name="arrow-right" /></button> }
 </ng-template>

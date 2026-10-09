@@ -1,7 +1,8 @@
+import { IconComponent } from '../../components/icon/icon.component';
 import { AllowanceCardComponent } from '../staff/home/allowance-card.component';
 import type { MyProfile } from '../../models/profile.model';
 import { RetryButtonComponent } from '../../components/retry-button/retry-button.component';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -9,7 +10,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProfileService } from '../../services/profile.service';
 
 @Component({
-  selector: 'app-my-profile', standalone: true, imports: [AllowanceCardComponent, RetryButtonComponent, FormsModule, RouterLink],
+  selector: 'app-my-profile', standalone: true, imports: [IconComponent, AllowanceCardComponent, RetryButtonComponent, FormsModule, RouterLink],
   templateUrl: './my-profile.component.html', styleUrl: './my-profile.component.scss'
 })
 export class MyProfileComponent {
@@ -28,6 +29,23 @@ export class MyProfileComponent {
   currentPassword = '';
   newPassword = '';
   confirmPassword = '';
+  private dialog?: HTMLDialogElement;
+
+  // 表单渲染后打开原生模态框，隔离背景并将焦点放在当前密码输入框。
+  // Open the native modal after rendering, isolating the background and focusing the current password.
+  @ViewChild('passwordDialog')
+  set passwordDialog(element: ElementRef<HTMLDialogElement> | undefined) {
+    this.dialog = element?.nativeElement;
+    this.dialog?.showModal();
+  }
+
+  // Escape 与取消按钮走相同流程；保存期间禁止关闭弹窗。
+  // Handle Escape like Cancel and prevent dismissal while a save is in progress.
+  dismissDialog(event: Event): void {
+    event.preventDefault();
+    this.cancel();
+  }
+
 
   // 进入页面读取个人资料，不自动打开修改密码表单。
   // Read personal details on entry without automatically opening the password form.
@@ -48,8 +66,8 @@ export class MyProfileComponent {
     });
   }
 
-  // 用户点击后才展开三个密码输入框。
-  // Expand the three password inputs only after the user chooses to change the password.
+  // 用户点击后才打开修改密码弹窗。
+  // Open the password dialog only when the user chooses to change the password.
   startEditing(): void {
     if (this.loading() || this.loadError() || this.busy() || this.changed()) return;
     this.clearPasswords(); this.message.set(''); this.editing.set(true);
@@ -59,7 +77,7 @@ export class MyProfileComponent {
   // Clear passwords from memory when cancelling without sending a request.
   cancel(): void {
     if (this.busy()) return;
-    this.clearPasswords(); this.message.set(''); this.editing.set(false);
+    this.dialog?.close(); this.clearPasswords(); this.message.set(''); this.editing.set(false);
   }
 
   // 表单只检查输入格式；当前密码是否正确必须由服务器判断，不裁剪密码。
@@ -75,7 +93,7 @@ export class MyProfileComponent {
     this.busy.set(true); const page = this;
     this.service.changePassword({ currentPassword: this.currentPassword, newPassword: this.newPassword, confirmPassword: this.confirmPassword })
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: function () { page.busy.set(false); page.changed.set(true); page.editing.set(false); page.clearPasswords(); },
+        next: function () { page.busy.set(false); page.changed.set(true); page.dialog?.close(); page.editing.set(false); page.clearPasswords(); },
         error: function (error: HttpErrorResponse) {
           page.busy.set(false);
           if (error.status === 0 || error.status >= 500) {

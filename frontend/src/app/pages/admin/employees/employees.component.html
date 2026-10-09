@@ -1,13 +1,13 @@
 <section class="employees">
   <header class="heading">
-    <div><h1>Employees & Entitlement</h1><p>Staff accounts, roles, reporting managers and current training balances</p></div>
+    <div><h1><app-icon class="heading-icon" name="people" /> Employees & Entitlement</h1><p>Staff accounts, roles, reporting managers and current training balances</p></div>
     <div class="actions">
       <button [disabled]="busy() || loading() || !missing.length" (click)="confirmation.set('bulk')">Initialise missing balances</button>
-      <button class="primary" [disabled]="busy() || loading() || !data()" (click)="add()">+ Add Employee</button>
+      <button class="primary" [disabled]="busy() || loading() || !data()" (click)="add()"><app-icon name="plus" /> Add Employee</button>
     </div>
   </header>
 
-  @if (error()) { <div class="notice error" role="alert">{{ error() }} <button [disabled]="loading() || busy()" (click)="load()">Refresh data</button></div> }
+  @if (error()) { <div class="notice error" role="alert">{{ error() }} <button [disabled]="loading() || busy()" (click)="load()"><app-icon name="refresh" /> Refresh data</button></div> }
   @if (notice()) { <div class="notice success" role="status">{{ notice() }}</div> }
   @if (confirmation(); as action) {
     <app-admin-dialog title="Confirm employee action" [busy]="busy()" (dismiss)="confirmation.set(null)">
@@ -43,8 +43,8 @@
               <td [title]="managerName(row.employee.reportingManagerId)">{{ managerName(row.employee.reportingManagerId) }}</td>
               <td><span class="role-names" [title]="'Assigned roles'">@for (role of row.employee.roles; track role.roleId) { <span class="role">{{ role.roleName | titlecase }}</span> }</span></td>
               @if (row.balance; as balance) {
-                <td><strong>{{ balance.remainingDays | number:'1.0-2' }}</strong><small>/ {{ designation(balance.budgetDesignationId)?.annualEntitledDays ?? '—' }} ref.</small><div class="meter"><i [style.width.%]="percent(row, true)"></i></div></td>
-                <td><strong>{{ balance.remainingBalance | currency:'SGD':'symbol-narrow':'1.0-2' }}</strong><small>/ {{ designation(balance.budgetDesignationId)?.annualEntitledBudget | currency:'SGD':'symbol-narrow':'1.0-2' }} ref.</small><div class="meter budget"><i [style.width.%]="percent(row, false)"></i></div></td>
+                <td><strong>{{ balance.remainingDays | number:'1.0-2' }}</strong><small>/ {{ designation(balance.budgetDesignationId)?.annualEntitledDays ?? '—' }} days</small><div class="meter"><i [style.width.%]="percent(row, true)"></i></div></td>
+                <td><strong>{{ balance.remainingBalance | currency:'SGD':'symbol-narrow':'1.0-2' }}</strong><small>/ {{ designation(balance.budgetDesignationId)?.annualEntitledBudget | number:'1.0-2' }} SGD</small><div class="meter budget"><i [style.width.%]="percent(row, false)"></i></div></td>
               } @else { <td colspan="2" class="unavailable">{{ row.balanceFailed ? 'Balance unavailable' : 'No balance yet' }}
                 @if (!row.balanceFailed && eligible(row)) { <button class="link" [disabled]="busy() || loading()" (click)="initialize(row)">Initialise</button> }
               </td> }
@@ -58,7 +58,7 @@
           <app-pagination [totalItems]="filtered.length" [pageSize]="pageSize" [page]="page" label="Employees" [disabled]="busy() || loading()" (pageChange)="page = $event" />
         </div>
       </div>
-      <p class="footnote">All amounts are in SGD. Reference values use the designation linked to each balance; they are not historical annual allocations.</p>
+      <p class="footnote">Amounts are in SGD. Training time is in days.</p>
     @if (mode() !== 'list') {
       <app-admin-dialog [title]="mode() === 'create' ? 'Add Employee' : mode() === 'edit' ? 'Edit Employee' : 'Employee Details'" [busy]="busy()" (dismiss)="back()">
       @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
@@ -113,7 +113,7 @@
           @if (selected(); as row) {
             @if (row.balance; as balance) {
               <div class="balance-summary"><div><strong>{{ balance.remainingDays | number:'1.0-2' }}</strong><span>days remaining</span></div><div><strong>{{ balance.remainingBalance | currency:'SGD':'symbol-narrow':'1.0-2' }}</strong><span>SGD remaining</span></div></div>
-              <p class="reference">Allocation designation: <strong>{{ designation(balance.budgetDesignationId)?.designationName }}</strong><br>Reference: {{ designation(balance.budgetDesignationId)?.annualEntitledDays }} days · {{ designation(balance.budgetDesignationId)?.annualEntitledBudget | currency:'SGD':'symbol-narrow' }}</p>
+              <p class="reference">Allocation designation: <strong>{{ designation(balance.budgetDesignationId)?.designationName }}</strong><br>{{ designation(balance.budgetDesignationId)?.annualEntitledDays }} days · {{ designation(balance.budgetDesignationId)?.annualEntitledBudget | number:'1.2-2' }} SGD</p>
               @if (mode() === 'edit') {
                 <form #balanceForm="ngForm" (ngSubmit)="saveBalance()"><fieldset [disabled]="busy() || loading()">
                   <label>Remaining days <span class="required-marker" aria-hidden="true">*</span><input type="number" name="days" [(ngModel)]="balanceDays" required min="0" max="99999999.99" step="0.01" pattern="[0-9]+(\.[0-9]{1,2})?"></label>

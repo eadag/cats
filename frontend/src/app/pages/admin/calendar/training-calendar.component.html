@@ -1,10 +1,10 @@
 <section class="admin-page">
   <header>
     <div>
-      <h1>Training Calendar</h1>
+      <h1><app-icon class="heading-icon" name="calendar" /> Training Calendar</h1>
       <p>Approved and completed training across the organisation.</p>
     </div>
-    <button [disabled]="loading()" (click)="load()">Refresh</button>
+    <button [disabled]="loading()" (click)="load()"><app-icon name="refresh" /> Refresh</button>
   </header>
   @if (error()) {
     <div class="notice error" role="alert">{{ error() }}</div>

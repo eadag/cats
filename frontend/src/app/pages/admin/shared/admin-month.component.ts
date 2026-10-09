@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
@@ -12,7 +13,7 @@ import type { AdminCalendarEvent } from '../../../models/admin-management.model'
 @Component({
   selector: 'app-admin-month',
   standalone: true,
-  imports: [SortHeaderComponent, SortControlComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
+  imports: [IconComponent, SortHeaderComponent, SortControlComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
   templateUrl: './admin-month.component.html',
   styleUrl: './admin-month.component.scss',
 })

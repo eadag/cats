@@ -2,26 +2,26 @@
   <header class="welcome">
     <div><p class="eyebrow">TEAM OVERVIEW</p><h1 id="manager-home-title">Welcome back{{ data() ? ', ' + data()!.fullName : '' }}</h1>
       <p>Manage approvals and keep track of your team's training.</p></div>
-    <time [attr.datetime]="today">{{ today | date:'EEEE, d MMMM yyyy' }}</time>
+    <time [attr.datetime]="today"><app-icon name="calendar" /> {{ today | date:'EEEE, d MMMM yyyy' }}</time>
   </header>
   @if (loading()) { <p class="notice" role="status">Loading your team dashboard…</p> }
   @if (error()) { <p class="notice error" role="alert">{{ error() }} <app-retry-button (retry)="loadDashboard()" /></p> }
 
   <section class="stats" aria-label="Team summary">
     <a class="stat applications" routerLink="/staff/manager/application-approvals"><span>Pending Applications</span>
-      <strong>{{ data() ? pendingApplications : '—' }}</strong><small>Awaiting your review <span aria-hidden="true">↗</span></small></a>
+      <strong>{{ data() ? pendingApplications : '—' }}</strong><small>Awaiting your review <app-icon name="arrow-right" /></small></a>
     <a class="stat claims" routerLink="/staff/manager/claim-approvals"><span>Pending Claims</span>
-      <strong>{{ data() ? data()!.pendingClaims : '—' }}</strong><small>Awaiting your review <span aria-hidden="true">↗</span></small></a>
+      <strong>{{ data() ? data()!.pendingClaims : '—' }}</strong><small>Awaiting your review <app-icon name="arrow-right" /></small></a>
     <a class="stat upcoming" routerLink="/staff/manager/team-training"><span>Upcoming Training</span>
-      <strong>{{ data() ? upcomingTraining.length : '—' }}</strong><small>Approved · Next 30 days <span aria-hidden="true">↗</span></small></a>
+      <strong>{{ data() ? upcomingTraining.length : '—' }}</strong><small>Approved · Next 30 days <app-icon name="arrow-right" /></small></a>
   </section>
 
   <div class="overview">
     <section class="panel calendar" aria-labelledby="calendar-title">
-      <header class="panel-heading"><div><h2 id="calendar-title">Team Training Calendar</h2><p>Training schedules for your direct reports</p></div>
-        <div class="calendar-controls"><button type="button" aria-label="Previous month" (click)="changeMonth(-1)">‹</button>
+      <header class="panel-heading"><div><h2 id="calendar-title"><app-icon class="section-icon" name="calendar" /> Team Training Calendar</h2><p>Training schedules for your direct reports</p></div>
+        <div class="calendar-controls"><button type="button" aria-label="Previous month" (click)="changeMonth(-1)"><app-icon name="chevron-left" /></button>
           <strong aria-live="polite">{{ month() | date:'MMMM yyyy' }}</strong>
-          <button type="button" aria-label="Next month" (click)="changeMonth(1)">›</button><button type="button" (click)="goToToday()">Today</button></div>
+          <button type="button" aria-label="Next month" (click)="changeMonth(1)"><app-icon name="chevron-right" /></button><button type="button" (click)="goToToday()">Today</button></div>
       </header>
       @if (holidayLoading()) { <p class="notice" role="status">Loading calendar dates…</p> }
       @if (holidayError()) { <p class="notice error" role="alert">{{ holidayError() }} <app-retry-button (retry)="loadHolidays()" /></p> }
@@ -52,7 +52,7 @@
     </section>
 
     <section class="panel upcoming-list" aria-labelledby="upcoming-title">
-      <header><h2 id="upcoming-title">Upcoming Team Training</h2><p>Approved · Next 30 days</p></header>
+      <header><h2 id="upcoming-title"><app-icon class="section-icon" name="people" /> Upcoming Team Training</h2><p>Approved · Next 30 days</p></header>
       <table><colgroup><col class="id-col"><col class="employee-col"><col class="course-col"><col class="date-col"></colgroup>
         <thead><tr><th scope="col" class="course-id-column" appSortHeader [sorter]="upcomingSort" sortKey="courseId" (sortChange)="upcomingPage.set(1)">Course ID</th><th appSortHeader [sorter]="upcomingSort" sortKey="employeeName" (sortChange)="upcomingPage.set(1)">Employee</th><th appSortHeader [sorter]="upcomingSort" sortKey="courseName" (sortChange)="upcomingPage.set(1)">Course</th><th appSortHeader [sorter]="upcomingSort" sortKey="startDate" (sortChange)="upcomingPage.set(1)">Start date</th></tr></thead>
         <tbody>
@@ -69,7 +69,7 @@
       <app-pagination label="Upcoming team training" [totalItems]="upcomingTraining.length" [pageSize]="pageSize"
         [page]="currentUpcomingPage" [disabled]="loading() || !!error()" (pageChange)="upcomingPage.set($event)" />
       <p class="caption">Each employee's approved application is counted separately.</p>
-      <a class="view-all" routerLink="/staff/manager/team-training">View team training <span aria-hidden="true">→</span></a>
+      <a class="view-all" routerLink="/staff/manager/team-training">View team training <app-icon name="arrow-right" /></a>
     </section>
   </div>
 </main>

@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { CourseRatingComponent } from '../../../components/course-rating/course-rating.component';
 import { CourseLevelComponent } from '../../../components/course-level/course-level.component';
@@ -22,7 +23,7 @@ import type { CourseCatalogue, CourseResponse, CourseFilterOption, CourseListRow
 @Component({
   selector: 'app-apply-course',
   standalone: true,
-  imports: [CourseRatingComponent, CourseLevelComponent, RetryButtonComponent, CurrencyPipe, DatePipe, TitleCasePipe, FormsModule, PaginationComponent, RouterLink],
+  imports: [IconComponent, CourseRatingComponent, CourseLevelComponent, RetryButtonComponent, CurrencyPipe, DatePipe, TitleCasePipe, FormsModule, PaginationComponent, RouterLink],
   templateUrl: './apply-course.component.html',
   styleUrl: './apply-course.component.scss'
 })

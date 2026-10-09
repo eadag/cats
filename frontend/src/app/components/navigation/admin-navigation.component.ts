@@ -1,3 +1,4 @@
+import { IconComponent } from '../icon/icon.component';
 import { Component, ElementRef, HostListener, Input, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -6,6 +7,7 @@ import { PendingCountComponent } from './pending-count.component';
 
 interface AdminNavigationLink {
   label: string;
+  icon: string;
   path: string;
 }
 interface AdminNavigationItem extends AdminNavigationLink {
@@ -17,7 +19,7 @@ interface AdminNavigationItem extends AdminNavigationLink {
 @Component({
   selector: 'app-admin-navigation',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, PendingCountComponent],
+  imports: [IconComponent, IconComponent, RouterLink, RouterLinkActive, PendingCountComponent],
   templateUrl: './admin-navigation.component.html',
   styleUrl: './admin-navigation.component.scss'
 })
@@ -26,21 +28,21 @@ export class AdminNavigationComponent {
   readonly openGroup = signal('');
   readonly currentUrl = signal('');
   readonly items: AdminNavigationItem[] = [
-    { label: 'Home', path: '/admin' },
-    { label: 'Courses', path: 'catalogue', children: [
-      { label: 'Manage Courses', path: '/admin/courses' },
-      { label: 'Manage Course Domains', path: '/admin/categories' },
-      { label: 'Manage Training Providers', path: '/admin/providers' }
+    { label: 'Home', icon: 'home', path: '/admin' },
+    { label: 'Courses', icon: 'book', path: 'catalogue', children: [
+      { label: 'Manage Courses', icon: 'course', path: '/admin/courses' },
+      { label: 'Manage Course Domains', icon: 'domain', path: '/admin/categories' },
+      { label: 'Manage Training Providers', icon: 'provider', path: '/admin/providers' }
     ] },
-    { label: 'People', path: 'people', children: [
-      { label: 'Manage Employees', path: '/admin/employees' },
-      { label: 'Manage Approval Hierarchy', path: '/admin/hierarchy' },
-      { label: 'Manage Designations', path: '/admin/designations' }
+    { label: 'People', icon: 'people', path: 'people', children: [
+      { label: 'Manage Employees', icon: 'people', path: '/admin/employees' },
+      { label: 'Manage Approval Hierarchy', icon: 'hierarchy', path: '/admin/hierarchy' },
+      { label: 'Manage Designations', icon: 'designation', path: '/admin/designations' }
     ] },
-    { label: 'Public Holidays', path: '/admin/public-holidays' },
-    { label: 'Applications', path: '/admin/applications' },
-    { label: 'Claims', path: '/admin/claims' },
-    { label: 'Training Calendar', path: '/admin/calendar' }
+    { label: 'Applications', icon: 'applications', path: '/admin/applications' },
+    { label: 'Claims', icon: 'claim', path: '/admin/claims' },
+    { label: 'Training Calendar', icon: 'calendar', path: '/admin/calendar' },
+    { label: 'Public Holidays', icon: 'holiday', path: '/admin/public-holidays' }
   ];
 
   // 监听已完成的导航，关闭下拉框并同步当前分组的高亮。

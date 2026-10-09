@@ -1,4 +1,7 @@
-body { margin: 0; font-family: Arial, sans-serif; background: #f5f7fb; color: #334155; }
+// 全站统一文字尺度，表头、字段名和常规控件保持可读，不随窄屏缩成小字。
+// Share readable typography tokens; do not shrink labels, headers or controls on narrow screens.
+:root { --font-ui: Arial, sans-serif; --text-body: 14px; --text-page-title: 28px; --text-section-title: 20px; --text-subtitle: 16px; }
+body { margin: 0; font-family: var(--font-ui); font-size: var(--text-body); background: #f5f7fb; color: #334155; }
 
 // 弹窗打开时锁定背景滚动，长表单只在弹窗内滚动。
 // Lock background scrolling while a modal is open; only long dialog content scrolls.
@@ -22,6 +25,29 @@ table button.course-details-link:disabled { opacity: .5; cursor: default; }
 
 // 编号保持单行及等宽数字，便于快速核对记录。
 // Keep business numbers on one line with tabular digits for quick record matching.
-.business-number { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 12px; }
-.record-number { display: block; color: #64748b; font-size: 11px; margin-top: 4px; }
-th.course-id-column, th.employee-id-column { width: 110px; }
+.business-number { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--text-body); }
+.record-number { display: block; color: #64748b; font-size: var(--text-body); margin-top: 4px; }
+th.course-id-column, th.employee-id-column, th.application-id-column { width: 120px; }
+
+// 申请列表将编号放在名称上方，名称与编号各自保持单行。
+// Application lists place identifiers above names, keeping each value on one line.
+table td .record-number.identifier-above { margin: 0 0 4px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+// 图标保持统一尺寸与间距，装饰图标不改变原按钮的可访问名称。
+// Keep shared icon sizing and spacing without changing accessible control names.
+button > app-icon, a > app-icon, time > app-icon { vertical-align: middle; }
+button > app-icon:not(:only-child):first-child, a > app-icon:not(:only-child):first-child, time > app-icon { margin-right: 5px; }
+button > app-icon:only-child { display: inline-flex; }
+app-icon.heading-icon { width: 34px; height: 34px; padding: 7px; box-sizing: border-box; margin-right: 10px; border-radius: 9px; background: #e8f0fc; color: #2c67b6; vertical-align: -6px; }
+app-icon.section-icon { width: 28px; height: 28px; padding: 5px; box-sizing: border-box; margin-right: 7px; border-radius: 7px; background: #edf4ff; color: #2c67b6; vertical-align: -6px; }
+
+// 登录后的页面共享标题和表单字体；数字指标和装饰图形保留原来的强调尺寸。
+// Authenticated pages share heading and form fonts; metric values and artwork retain their emphasis.
+#main-content h1 { font-size: var(--text-page-title); }
+#main-content h2 { font-size: var(--text-section-title); }
+#main-content h3 { font-size: var(--text-subtitle); }
+button, input, select, textarea { font-family: var(--font-ui); }
+
+// 字数提示等原生 small 元素也使用统一字号，避免浏览器自动缩小。
+// Keep native small elements, including character counters, at the shared readable size.
+small { font-size: var(--text-body); }

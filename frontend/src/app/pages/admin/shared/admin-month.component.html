@@ -1,13 +1,13 @@
 <div class="calendar-toolbar">
   <div class="controls">
-    <button aria-label="Previous month" (click)="move(-1)">‹</button
+    <button aria-label="Previous month" (click)="move(-1)"><app-icon name="chevron-left" /></button
     ><label class="month-label"
       >Month<app-english-date-input
         mode="month"
         label="Calendar month"
         [(ngModel)]="month"
         (ngModelChange)="changed()" /></label
-    ><button aria-label="Next month" (click)="move(1)">›</button
+    ><button aria-label="Next month" (click)="move(1)"><app-icon name="chevron-right" /></button
     ><button (click)="goToday()">Today</button>
   </div>
   <div class="controls">

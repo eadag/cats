@@ -8,7 +8,6 @@ export interface CourseResponse {
   duration: number;
   description?: string | null;
   difficulty?: 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | null;
-  standardTrainingDays?: number | null;
   gemCount?: number | null;
   averageRating?: number | null;
   ratingCount?: number;

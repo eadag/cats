@@ -21,7 +21,7 @@ input,
 button,
 select {
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-body);
   color: #2b405c;
   background: white;
 }
@@ -93,7 +93,7 @@ select:focus-visible {
 .grid span {
   text-align: center;
   color: #75849a;
-  font-size: 11px;
+  font-size: var(--text-body);
   padding: 5px 0;
 }
 .grid button {
@@ -129,6 +129,6 @@ select:focus-visible {
   background: #edf3fc;
 }
 .picker p {
-  font-size: 11px;
+  font-size: var(--text-body);
   color: #75849a;
 }

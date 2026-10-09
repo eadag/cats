@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
@@ -18,7 +19,7 @@ type Section = 'pending' | 'history';
 
 @Component({
   selector: 'app-claim-approvals', standalone: true,
-  imports: [SortHeaderComponent, SortControlComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [IconComponent, SortHeaderComponent, SortControlComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './claim-approvals.component.html', styleUrl: './claim-approvals.component.scss'
 })
 export class ClaimApprovalsComponent {

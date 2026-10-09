@@ -10,7 +10,7 @@ import { DecimalPipe } from '@angular/common';
       <span class="star"><svg viewBox="0 0 24 24"><path [attr.d]="path" /></svg><span class="fill" [style.width.%]="fill(star)"><svg viewBox="0 0 24 24"><path [attr.d]="path" /></svg></span></span>
     }</span><span class="score">{{ average == null ? 'No ratings' : (average | number:'1.1-1') }}</span>
     </span>`,
-  styles: [`.rating{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.stars{display:inline-flex;gap:1px}.star{position:relative;display:block;width:var(--rating-star-size,13px);height:var(--rating-star-size,13px)}.star svg{display:block;width:var(--rating-star-size,13px);height:var(--rating-star-size,13px);fill:#dce2eb}.fill{position:absolute;inset:0 auto 0 0;overflow:hidden}.fill svg{fill:#e8a015}.score{font-size:var(--rating-score-size,10px);font-weight:600;color:#65738a;letter-spacing:0}`]
+  styles: [`.rating{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.stars{display:inline-flex;gap:1px}.star{position:relative;display:block;width:var(--rating-star-size,13px);height:var(--rating-star-size,13px)}.star svg{display:block;width:var(--rating-star-size,13px);height:var(--rating-star-size,13px);fill:#dce2eb}.fill{position:absolute;inset:0 auto 0 0;overflow:hidden}.fill svg{fill:#e8a015}.score{font-size:max(var(--text-body), var(--rating-score-size,14px));font-weight:600;color:#65738a;letter-spacing:0}`]
 })
 export class CourseRatingComponent {
   @Input() average: number | null | undefined;

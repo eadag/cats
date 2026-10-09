@@ -24,23 +24,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  min-height: 76px;
+  min-height: 72px;
   padding: 14px 28px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #274a78;
+  background: linear-gradient(110deg, #1b355b, #203f6b);
+  color: #f4f8ff;
 }
 
 // 在头像旁显示当前使用的角色。
 // Display the current role next to the avatar.
-.header-role {
-  color: #334155;
-  font-size: 14px;
-  font-weight: 600;
-}
 
 // 品牌按钮返回当前入口的首页。
 // The brand link returns to the current entrance's home page.
 .brand {
-  color: #1d4ed8;
+  color: #f4f8ff;
   font-size: 26px;
   font-weight: 800;
   letter-spacing: 2px;
@@ -71,7 +68,7 @@
   border-radius: 0;
   background: transparent;
   color: #475569;
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 600;
   line-height: 1.4;
   text-decoration: none;
@@ -87,8 +84,9 @@
 // 当前菜单沿用 Admin 的深蓝下划线，透明边框预留空间以避免切换时跳动。
 // Match Admin with a navy active underline; reserve border space to prevent layout shifts.
 .navigation-link.active {
-  color: #172b45;
-  border-bottom-color: #2b5481;
+  color: #245fbd;
+  background: #edf4ff;
+  border-bottom-color: #3079df;
 }
 
 // 将账号下拉框定位在头像下方。
@@ -100,30 +98,17 @@
   gap: 12px;
 }
 
-.avatar-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid #bfdbfe;
-  border-radius: 50%;
-  background: #dbeafe;
-  color: #1e40af;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.avatar-button:hover:not(:disabled) {
-  background: #bfdbfe;
-}
-
-.avatar-button[aria-expanded='true'] {
-  box-shadow: 0 0 0 3px #eff6ff;
-}
+.avatar-button { display: inline-flex; align-items: center; gap: 10px; padding: 3px; border: 0; border-radius: 9px; background: transparent; color: #f4f8ff; font: inherit; cursor: pointer; }
+.avatar-initials { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid #83b5ff66; border-radius: 50%; background: linear-gradient(145deg, #528ded, #3165b4); font-size: var(--text-body); font-weight: 700; }
+.header-person { display: grid; gap: 4px; text-align: left; }
+.header-person strong { font-size: var(--text-body); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+// 不可切换的角色放在头像左侧，与切换器保持一致的位置。
+// Place a non-switchable role left of the avatar, aligned with the workspace switcher.
+.workspace-badge { padding: 10px 16px; border: 1px solid #9bbce442; border-radius: 999px; background: #112e5280; color: #e7f0fe; font-size: var(--text-body); font-weight: 600; white-space: nowrap; }
+.account-chevron { --icon-size: 14px; color: #c2d5ef; }
+.avatar-button:hover { background: #ffffff0c; }
+.avatar-button[aria-expanded='true'] { outline: 1px solid #7fa7dd; }
+@media(max-width:760px) { .header-person, .account-chevron { display: none; } }
 
 // 限制下拉框宽度，避免小屏幕出现横向溢出。
 // Limit the panel width to prevent overflow on small screens.
@@ -137,6 +122,7 @@
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   background: #ffffff;
+  color: #1e293b;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
 }
 
@@ -165,6 +151,7 @@
 .logout-button {
   display: flex;
   align-items: center;
+  gap: 9px;
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -173,7 +160,7 @@
   background: transparent;
   color: #334155;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-body);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -211,7 +198,7 @@ button:disabled {
   border-bottom: 1px solid #fecaca;
   background: #fef2f2;
   color: #b91c1c;
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.5;
 }
 
@@ -251,9 +238,9 @@ button:disabled {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 192px;
   padding: 4px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #9bbce442;
   border-radius: 999px;
-  background: #f1f5f9;
+  background: #112e5280;
 }
 
 .role-switcher::before {
@@ -265,7 +252,7 @@ button:disabled {
   left: 4px;
   width: calc((100% - 8px) / 2);
   border-radius: 999px;
-  background: #1d4ed8;
+  background: #e7f0fe;
   box-shadow: 0 2px 5px rgba(29, 78, 216, 0.18);
   transition: transform 180ms ease;
 }
@@ -281,20 +268,20 @@ button:disabled {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #475569;
+  color: #d5e3f7;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-body);
   font-weight: 600;
   cursor: pointer;
   transition: color 180ms ease;
 }
 
 .role-option:hover:not(.selected):not(:disabled) {
-  color: #1d4ed8;
+  color: #ffffff;
 }
 
 .role-option.selected {
-  color: #ffffff;
+  color: #214574;
 }
 
 // 窄屏缩小切换器，保留品牌和头像的显示空间。

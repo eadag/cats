@@ -32,7 +32,7 @@ describe('Admin Home', function () {
     const root: HTMLElement = fixture.nativeElement;
     expect(root.textContent).toContain('Welcome back, Alex');
     expect(root.querySelectorAll('.stat').length).toBe(5);
-    expect(root.textContent).toContain('Reference entitlement');
+    expect(root.textContent).toContain('Training budget (SGD)');
     expect(root.textContent).not.toContain('Used / Reserved');
     expect(root.textContent).toContain('No public holidays set for 2031');
     expect(root.querySelector<HTMLAnchorElement>('.stat a')!.getAttribute('href')).toBe('/admin/employees');
@@ -65,11 +65,11 @@ describe('Admin Home', function () {
     const data = fixtureData(); data.budget.referenceEntitlement = 0; data.budget.remaining = 0;
     service.requests[0].next(data); fixture.detectChanges();
     expect(fixture.componentInstance.percentage).toBe(0);
-    expect(fixture.nativeElement.textContent).toContain('No reference entitlement available.');
+    expect(fixture.nativeElement.textContent).toContain('No training budget available.');
     fixture.componentInstance.data.set({ ...data, budget: { referenceEntitlement: 1000, remaining: 1200, allocatedEmployees: 1 } });
     fixture.detectChanges();
     expect(fixture.componentInstance.percentage).toBe(100);
-    expect(fixture.nativeElement.textContent).toContain('120% of reference entitlement');
+    expect(fixture.nativeElement.textContent).toContain('120% remaining');
     expect(fixture.nativeElement.textContent).toContain('$1,200');
   });
 });

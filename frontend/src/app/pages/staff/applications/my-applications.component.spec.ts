@@ -246,9 +246,17 @@ describe('My Applications pagination', function () {
     expect(fixture.nativeElement.querySelector('#completion-feedback').required).toBe(true);
     const options: HTMLInputElement[] = Array.from(fixture.nativeElement.querySelectorAll('input[name="satisfactionRating"]'));
     expect(options.length).toBe(5);
-    options[3].click(); fixture.detectChanges(); await fixture.whenStable();
-    expect(page.satisfactionRating).toBe(4);
-    expect(fixture.nativeElement.querySelectorAll('.rating-options label.lit').length).toBe(4);
+    // 提交前可以反复提高或降低评分，始终只点亮最左侧选定数量的星星。
+    // Repeatedly raise or lower the rating before submitting, lighting only the leftmost selected stars.
+    for (const score of [3, 5, 1, 4, 3]) {
+      options[score - 1].click(); fixture.detectChanges(); await fixture.whenStable();
+      expect(page.satisfactionRating).toBe(score);
+      const labels: NodeListOf<HTMLLabelElement> = fixture.nativeElement.querySelectorAll('.rating-options label');
+      labels.forEach(function (label, index) { expect(label.classList.contains('lit')).toBe(index < score); });
+      expect(options[score - 1].checked).toBe(true);
+      expect(fixture.nativeElement.querySelector('.satisfaction-picker').textContent).not.toMatch(/\d\s*\/\s*5/);
+    }
+    expect(service.completions.length).toBe(0);
 
     expect(fixture.nativeElement.querySelector('button[form="application-complete"]').disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('table.history-table thead').textContent).not.toContain('Actions');

@@ -1,0 +1,56 @@
+// SVG 渐变表现外壳层次，位移动画独立于表单，不需要额外的 3D 库。
+// SVG gradients give the shell depth; movement stays independent of the form without a 3D library.
+:host { display: block; width: 100%; --gaze-x: 0px; --gaze-y: 0px; --head-turn: 0deg; }
+svg { display: block; width: 100%; overflow: visible; }
+.floating-robot { animation: hover 4s ease-in-out infinite; }
+.ground-shadow { transform-origin: 210px 332px; animation: shadow 4s ease-in-out infinite; }
+.robot-head { transform-origin: 210px 200px; transform: rotate(var(--head-turn)); transition: transform .25s ease-out; }
+.pupils { transform: translate(var(--gaze-x), var(--gaze-y)); transition: transform .15s ease-out; }
+.eye-blink { transform-origin: 210px 150px; animation: blink 6s infinite; }
+.tail { transform-origin: 266px 285px; animation: tail 5s ease-in-out infinite; }
+.heart-light { animation: pulse 3s ease-in-out infinite; }
+// 手掌嵌套在前臂、前臂嵌套在上臂中，旋转关节时始终保持连接。
+// Nest each hand inside its forearm and upper arm so joint rotations never detach the limb.
+.upper-arm, .forearm { transform-box: view-box; transform-origin: 0 0; transition: transform .65s cubic-bezier(.22, 1, .36, 1); }
+// 放下时手肘保持同向的小幅弯曲，抬起过程不跨越反向关节角度。
+// Keep a gentle same-direction elbow bend when lowering, avoiding reversed joints during the transition.
+.upper-arm { transform: rotate(20deg) scale(.85); }
+.forearm { transform: rotate(25deg); }
+:host(.private), :host(.peeking) {
+  .robot-head { transform: rotate(0); }
+  .upper-arm { transform: rotate(160deg); }
+  .forearm { transform: rotate(50deg); }
+}
+// 遮眼时同时闭眼，摇头或抬手的过渡期间也不会露出睁开的眼睛。
+// Close the eyes while protecting so shaking or raising the hands never exposes open eyes.
+:host(.private) .eyes { visibility: hidden; }
+// 只放下靠近表单的一侧手臂：Admin 在屏幕左侧睁眼，Staff 在右侧睁眼。
+// Lower only the form-facing arm: screen-left for Admin and screen-right for Staff.
+:host(.peeking.peek-left) .arm-left, :host(.peeking:not(.peek-left)) .arm-right {
+  .upper-arm { transform: rotate(20deg) scale(.85); }
+  .forearm { transform: rotate(25deg); }
+}
+:host(.listening) .robot-head { transform: rotate(-5deg) translateY(2px); }
+:host(.thinking) .heart-light { animation-duration: .5s; }
+:host(.concerned) .mouth { transform: translate(0, 370px) scaleY(-1); }
+// 凭据错误时只摇头一次，每次重新提交都会重置触发状态。
+// Shake the head once after rejected credentials; a new submission resets the trigger.
+:host(.shaking) .robot-head { animation: shake-head .7s ease-in-out; }
+@keyframes shake-head {
+  0%, 100% { transform: rotate(0); }
+  15%, 55% { transform: rotate(-10deg) translateX(-4px); }
+  35%, 75% { transform: rotate(10deg) translateX(4px); }
+  90% { transform: rotate(-3deg); }
+}
+@keyframes hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes shadow { 50% { transform: scaleX(.88); opacity: .6; } }
+@keyframes blink { 0%, 42%, 46%, 100% { transform: scaleY(1); } 44% { transform: scaleY(.08); } }
+@keyframes tail { 50% { transform: rotate(-7deg); } }
+@keyframes pulse { 50% { opacity: .55; } }
+// 尊重减少动态效果的系统设置，仍保留遮眼和显示密码的明确状态。
+// Respect reduced motion while retaining clear covered-eye and reveal states.
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .pupils { transform: none; }
+  .robot-head { transform: none !important; }
+}

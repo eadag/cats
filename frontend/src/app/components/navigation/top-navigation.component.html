@@ -1,7 +1,7 @@
 <header class="top-navigation">
   <div class="header-row">
     <a class="brand" [routerLink]="homePath" aria-label="CATS home" (click)="closeAccountMenu()">
-      CATS
+      <app-brand />
     </a>
 
     <div class="account-area" (keydown.escape)="closeAccountMenu(); avatarButton.focus()">
@@ -35,7 +35,7 @@
           </button>
         </div>
       } @else {
-        <span class="header-role">{{ roleLabel }}</span>
+        <span class="workspace-badge">{{ roleLabel }}</span>
       }
 
       <button
@@ -48,7 +48,9 @@
         [disabled]="isLoggingOut()"
         (click)="toggleAccountMenu()"
       >
-        {{ initials }}
+        <span class="avatar-initials">{{ initials }}</span>
+        <span class="header-person"><strong>{{ session.fullName }}</strong></span>
+        <app-icon name="chevron-down" class="account-chevron" />
       </button>
 
       <div
@@ -62,11 +64,11 @@
         </div>
 
         <a class="account-link" [routerLink]="profilePath" (click)="closeAccountMenu()">
-          My Profile
+          <app-icon name="user" /> My Profile
         </a>
 
         <button class="logout-button" type="button" [disabled]="isLoggingOut()" (click)="logout()">
-          {{ isLoggingOut() ? 'Signing out...' : 'Log out' }}
+          <app-icon name="logout" /> {{ isLoggingOut() ? 'Signing out...' : 'Log out' }}
         </button>
       </div>
     </div>
@@ -88,7 +90,7 @@
         ariaCurrentWhenActive="page"
         (click)="closeAccountMenu()"
       >
-        {{ item.label }}
+        <app-icon [name]="item.icon" /> {{ item.label }}
         <app-pending-count [count]="pendingCounts()[item.path]" />
       </a>
     }

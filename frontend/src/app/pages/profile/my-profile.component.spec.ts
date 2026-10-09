@@ -25,6 +25,10 @@ class ProfileStub {
 describe('My Profile', function () {
   let service: ProfileStub;
   beforeEach(function () {
+    // 测试环境模拟原生弹窗状态，真实焦点行为另外在浏览器检查。
+    // Simulate native dialog state in tests; verify real focus behavior in the browser.
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
     service = new ProfileStub();
     TestBed.configureTestingModule({ imports: [MyProfileComponent], providers: [provideRouter([]), { provide: ProfileService, useValue: service }] });
   });
@@ -33,7 +37,8 @@ describe('My Profile', function () {
     const element: HTMLElement = fixture.nativeElement;
     expect(element.textContent).toContain('testuser'); expect(element.querySelector('input')).toBeNull();
     element.querySelector<HTMLButtonElement>('.account-row button')!.click(); fixture.detectChanges(); await fixture.whenStable();
-    expect(element.querySelectorAll('input[type=password]').length).toBe(3);
+    expect(element.querySelector('dialog[open]')).not.toBeNull();
+    expect(element.querySelectorAll('dialog input[type=password]').length).toBe(3);
     expect(element.textContent).toContain('Current password'); expect(element.textContent).toContain('Confirm new password');
   });
   // 展示职位默认额度，不把余额或旧职位的额度当成默认值。
@@ -63,6 +68,30 @@ describe('My Profile', function () {
     expect(element.textContent).toContain('Not assigned');
     expect(element.textContent).toContain('Default Training Entitlement');
     expect(element.querySelector('.ring strong')?.textContent).toContain('2,000');
+  });
+  it('blocks Escape while saving and closes the modal after a successful response', function () {
+    const fixture = TestBed.createComponent(MyProfileComponent); fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.startEditing(); fixture.detectChanges();
+    page.currentPassword = 'Old123!'; page.newPassword = 'New123!'; page.confirmPassword = 'New123!';
+    page.save(); fixture.detectChanges();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    const event = new Event('cancel', { cancelable: true }); dialog.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true); expect(page.editing()).toBe(true); expect(dialog.open).toBe(true);
+    service.result.next(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    expect(page.currentPassword + page.newPassword + page.confirmPassword).toBe('');
+  });
+  it('closes with Escape when idle and reopens with empty inputs', function () {
+    const fixture = TestBed.createComponent(MyProfileComponent); fixture.detectChanges();
+    const page = fixture.componentInstance; page.startEditing(); fixture.detectChanges();
+    page.currentPassword = 'Old'; page.newPassword = 'New'; page.confirmPassword = 'New';
+    fixture.nativeElement.querySelector('dialog').dispatchEvent(new Event('cancel', { cancelable: true }));
+    fixture.detectChanges(); expect(fixture.nativeElement.querySelector('dialog')).toBeNull();
+    page.startEditing(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog[open]')).not.toBeNull();
+    expect(page.currentPassword + page.newPassword + page.confirmPassword).toBe('');
+    expect(service.requests.length).toBe(0);
   });
   it('rejects missing, mismatching, unchanged and oversized passwords before sending', function () {
     const page = TestBed.createComponent(MyProfileComponent).componentInstance; page.startEditing(); page.save();

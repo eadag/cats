@@ -84,9 +84,6 @@ public class Course {
     @Column(name = "difficulty", length = 20)
     private CourseDifficulty difficulty;
 
-    @Column(name = "standard_training_days", precision = 5, scale = 1)
-    private BigDecimal standardTrainingDays;
-
     @Column(name = "image_storage_key", length = 100)
     private String imageStorageKey;
 
@@ -229,18 +226,11 @@ public class Course {
 
     // 一次验证全部展示字段，旧课程在管理员补充之前允许没有评级。
     // Validate all presentation fields together; legacy courses remain unrated until Admin supplies them.
-    public void updatePresentation(String description, CourseDifficulty difficulty, BigDecimal days) {
+    public void updatePresentation(String description, CourseDifficulty difficulty) {
         if (description != null && description.length() > 2000)
             throw new IllegalArgumentException("Description cannot exceed 2,000 characters");
-        if ((difficulty == null) != (days == null))
-            throw new IllegalArgumentException("Difficulty and standard training days must be provided together");
-        if (days != null && (days.compareTo(new BigDecimal("0.5")) < 0
-                || days.compareTo(new BigDecimal("366")) > 0
-                || days.remainder(new BigDecimal("0.5")).signum() != 0))
-            throw new IllegalArgumentException("Standard training days must be 0.5 to 366 in half-day increments");
         this.description = description == null || description.isBlank() ? null : description.strip();
         this.difficulty = difficulty;
-        this.standardTrainingDays = days;
     }
 
     // 返回课程简介，完整内容在详情中显示。
@@ -251,18 +241,14 @@ public class Course {
     // Return the difficulty assigned by Admin.
     public CourseDifficulty getDifficulty() { return difficulty; }
 
-    // 返回评级用的标准天数，不替代批次实际扣减天数。
-    // Return rating days without replacing the actual days charged for a batch.
-    public BigDecimal getStandardTrainingDays() { return standardTrainingDays; }
-
-    // 按难度分加时长分减一计算宝石；缺少依据时不虚构评级。
-    // Derive gems as difficulty plus duration minus one; never invent a rating without its inputs.
+    // 用课程统一时长与难度计算 1–5 级闪电；未设置难度的旧课程保持未评级。
+    // Derive 1–5 lightning from the shared course duration and difficulty; legacy courses without difficulty remain unrated.
     @Transient
     public Integer getGemCount() {
-        if (difficulty == null || standardTrainingDays == null) return null;
+        if (difficulty == null || duration == null) return null;
         int difficultyScore = switch (difficulty) { case BASIC -> 1; case INTERMEDIATE -> 2; case ADVANCED -> 3; };
-        int durationScore = standardTrainingDays.compareTo(BigDecimal.ONE) <= 0 ? 1
-                : standardTrainingDays.compareTo(new BigDecimal("3")) <= 0 ? 2 : 3;
+        int durationScore = duration.compareTo(BigDecimal.ONE) <= 0 ? 1
+                : duration.compareTo(new BigDecimal("3")) <= 0 ? 2 : 3;
         return difficultyScore + durationScore - 1;
     }
 

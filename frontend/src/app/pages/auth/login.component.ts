@@ -1,4 +1,9 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { IconComponent } from '../../components/icon/icon.component';
+import { BrandComponent } from '../../components/brand/brand.component';
+import { Component, DestroyRef, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LoginRobotComponent } from '../../components/auth/login-robot.component';
+import type { ParamMap } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   FormControl,
@@ -19,7 +24,7 @@ import type {
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [IconComponent, BrandComponent, ReactiveFormsModule, LoginRobotComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
 })
@@ -51,37 +56,69 @@ export class LoginComponent implements OnInit {
   // Store submission state and error messages and update the view when they change.
   readonly isSubmitting = signal(false);
   readonly errorMessage = signal('');
+  // 只有凭据错误时摇头，网络或权限错误仍使用普通提示。
+  // Shake only for rejected credentials; network and access errors retain their normal feedback.
+  readonly credentialsRejected = signal(false);
+  readonly mode = signal<LoginMode>('STAFF');
+  readonly showPassword = signal(false);
+  readonly passwordFocused = signal(false);
+  readonly usernameFocused = signal(false);
 
   // 注入登录服务、页面路由和当前入口的路由配置。
   // Inject authentication, navigation and the current entrance's route configuration.
   constructor(
     private readonly authService: AuthService,
     private readonly router: Router,
-    private readonly route: ActivatedRoute
+    private readonly route: ActivatedRoute,
+    private readonly destroyRef: DestroyRef
   ) {}
 
-  // 从路由配置确定入口；后续路由表会为两个登录地址设置 loginMode。
-  // Read the entrance from route data; the route table will assign loginMode to both login URLs.
+  // 两个登录地址共用同一路由定义，切换时保留组件，让面板平滑移动。
+  // Share one route definition between both URLs so the component survives panel transitions.
   ngOnInit(): void {
-    const mode = this.route.snapshot.data['loginMode'];
-
-    this.loginForm.controls.loginMode.setValue(
-      mode === 'ADMIN' ? 'ADMIN' : 'STAFF'
-    );
+    const page = this;
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(function (params: ParamMap) {
+      const mode: LoginMode = params.get('loginEntrance') === 'admin' ? 'ADMIN' : 'STAFF';
+      page.mode.set(mode);
+      page.loginForm.controls.loginMode.setValue(mode);
+      // 入口切换或浏览器后退时清除旧密码和错误，保留用户名方便使用。
+      // Clear the previous password and error on entrance changes or browser navigation, retaining the username.
+      page.loginForm.controls.password.reset();
+      page.showPassword.set(false);
+      page.passwordFocused.set(false);
+      page.errorMessage.set('');
+      page.credentialsRejected.set(false);
+    });
   }
 
-  // 登录前通过不同 URL 选择入口；提交过程中禁止重复切换。
-  // Choose an entrance through its URL before login; prevent switching while submitting.
+  // 切换 URL 而不创建第二份表单；提交中禁止切换，权限仍由后端核验。
+  // Change the URL without duplicating the form; block changes during submission and keep server-side access checks.
   selectLoginMode(mode: LoginMode): void {
-    if (this.isSubmitting()) {
-      return;
+    if (this.isSubmitting() || mode === this.mode()) return;
+    void this.router.navigate([mode === 'ADMIN' ? '/admin/login' : '/staff/login']);
+  }
+
+  // 为键盘提供与鼠标一致的左右入口切换。
+  // Offer the same left/right entrance selection to keyboard users.
+  onModeKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    this.selectLoginMode(event.key === 'ArrowRight' ? 'ADMIN' : 'STAFF');
+  }
+
+  // 仅切换输入框的显示类型，不更改密码内容，也不把密码交给机器人。
+  // Change only the input display type, without changing the password or sharing it with the robot.
+  togglePassword(): void {
+    if (!this.isSubmitting()) this.showPassword.update(function (visible) { return !visible; });
+  }
+
+  // 在密码框与显示按钮之间移动焦点时保持遮眼状态，离开整个区域后恢复。
+  // Retain the privacy pose between the password and reveal button; reset it after leaving the region.
+  leavePasswordField(event: FocusEvent): void {
+    const field = event.currentTarget as HTMLElement;
+    if (!(event.relatedTarget instanceof Node) || !field.contains(event.relatedTarget)) {
+      this.passwordFocused.set(false);
     }
-
-    const path = mode === 'ADMIN'
-      ? '/admin/login'
-      : '/staff/login';
-
-    void this.router.navigate([path]);
   }
 
   // 校验表单并订阅登录请求；后端确认成功后进入对应功能页面。
@@ -92,6 +129,7 @@ export class LoginComponent implements OnInit {
     }
 
     this.errorMessage.set('');
+    this.credentialsRejected.set(false);
 
     // 浏览器或密码管理器可能填入输入框但不触发 input 事件；提交前同步实际值。
     // Browsers or password managers may fill inputs without input events; synchronize actual values before submission.
@@ -121,6 +159,7 @@ export class LoginComponent implements OnInit {
         }
 
         page.loginForm.controls.password.reset();
+        page.showPassword.set(false);
 
         const path = response.loginMode === 'ADMIN'
           ? '/admin'
@@ -134,6 +173,7 @@ export class LoginComponent implements OnInit {
       error(error: HttpErrorResponse): void {
         page.isSubmitting.set(false);
         page.errorMessage.set(page.getLoginErrorMessage(error));
+        page.credentialsRejected.set(error.status === 401);
       }
     });
   }

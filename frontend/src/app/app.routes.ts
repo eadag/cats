@@ -3,7 +3,7 @@ import { MyProfileComponent } from './pages/profile/my-profile.component';
 import { MyClaimsComponent } from './pages/staff/claims/my-claims.component';
 import { SubmitClaimComponent } from './pages/staff/claims/submit-claim.component';
 import { MyApplicationsComponent } from './pages/staff/applications/my-applications.component';
-import { Routes } from '@angular/router';
+import { Routes, UrlSegment, UrlMatchResult } from '@angular/router';
 import { StaffHomeComponent } from './pages/staff/home/staff-home.component';
 
 import { LoginComponent } from './pages/auth/login.component';
@@ -11,6 +11,14 @@ import { MainLayoutComponent } from './layouts/main-layout.component';
 import { authGuard } from './guards/auth.guard';
 import { ApplyCourseComponent } from './pages/staff/courses/apply-course.component';
 import { ManagerHomeComponent } from './pages/manager/home/manager-home.component';
+
+// 只匹配两个合法登录地址，复用组件以保留滑动动画，不扩大受保护页面的访问范围。
+// Match only the two valid login URLs and reuse the component for sliding, without widening access to protected pages.
+export function matchLoginEntrance(segments: UrlSegment[]): UrlMatchResult | null {
+  if (segments.length !== 2 || segments[1].path !== 'login'
+      || (segments[0].path !== 'staff' && segments[0].path !== 'admin')) return null;
+  return { consumed: segments, posParams: { loginEntrance: segments[0] } };
+}
 
 export const routes: Routes = [
   // 打开网站根地址时，进入 Staff 登录页面。
@@ -21,20 +29,11 @@ export const routes: Routes = [
     pathMatch: 'full',
   },
 
-  // 普通员工和经理共用 Staff 登录入口。
-  // Staff and managers share the Staff login entrance.
+  // 登录组件通过参数区分 Staff 与 Admin；经理仍从 Staff 入口进入。
+  // The login component reads the Staff/Admin parameter; managers still enter through Staff.
   {
-    path: 'staff/login',
+    matcher: matchLoginEntrance,
     component: LoginComponent,
-    data: { loginMode: 'STAFF' },
-  },
-
-  // 管理员登录入口，复用同一个登录组件。
-  // Reuse the login component for the Admin entrance.
-  {
-    path: 'admin/login',
-    component: LoginComponent,
-    data: { loginMode: 'ADMIN' },
   },
 
   // Staff 和 Manager 登录后使用这个公共布局。

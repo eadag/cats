@@ -34,7 +34,6 @@ create table course (
     course_name varchar(255) not null,
     description varchar(2000),
     difficulty varchar(20),
-    standard_training_days decimal(5,1),
     image_storage_key varchar(100),
     primary key (course_id)
 ) engine=InnoDB default charset=utf8mb4;

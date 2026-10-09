@@ -45,7 +45,7 @@ describe('My Claims', function () {
     const page = fixture.componentInstance;
     expect(page.filtered('pending').length).toBe(7); expect(page.filtered('history').length).toBe(7);
     const table: HTMLTableElement = fixture.nativeElement.querySelector('table.history-table');
-    expect(table.querySelector('tbody button')).toBeNull(); expect(table.querySelector('thead')!.textContent).not.toContain('Actions');
+    expect(table.querySelectorAll('tbody .detail-link').length).toBe(5); expect(table.querySelector('tbody .edit, tbody .withdraw')).toBeNull(); expect(table.querySelector('thead')!.textContent).not.toContain('Actions');
     expect(fixture.nativeElement.querySelectorAll('table:not(.history-table) tbody button').length).toBe(10);
     page.open(page.filtered('history')[0], 'edit'); expect(page.selected()).toBeNull();
   });
@@ -124,7 +124,48 @@ describe('My Claims', function () {
     expect(element.textContent).not.toContain('No claim history yet.');
     request.mockReturnValue(of(fixtures())); fixture.componentInstance.load(); fixture.detectChanges();
     expect(element.querySelectorAll('table:not(.history-table) tbody button').length).toBe(10);
-    expect(element.querySelector('table.history-table tbody button')).toBeNull();
+    expect(element.querySelectorAll('table.history-table tbody .detail-link').length).toBe(5);
+  });
+
+  // 四种历史状态均可查看，详情弹窗不允许编辑、撤回或上传文件。
+  // All historical states support viewing without edit, withdrawal or upload controls.
+  it('opens history links in a read-only modal and preserves list filters and pages', async function () {
+    const fixture = TestBed.createComponent(MyClaimsComponent); fixture.detectChanges(); await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    const dialog = element.querySelector('dialog')!;
+    dialog.showModal = function () { this.setAttribute('open', ''); };
+    dialog.close = function () { this.removeAttribute('open'); };
+    const page = fixture.componentInstance;
+    element.querySelector<HTMLButtonElement>('.history-table .detail-link')!.click(); fixture.detectChanges();
+    expect(dialog.open).toBe(true); expect(dialog.textContent).toContain('Claim Details');
+    for (const status of ['APPROVED', 'REIMBURSED', 'REJECTED', 'WITHDRAWN']) {
+      page.close();
+      const item = page.records().find(function (record) { return record.status === status; })!;
+      page.openDetails(item); fixture.detectChanges();
+      expect(dialog.textContent).toContain(item.claimNumber); expect(dialog.textContent).toContain(item.applicationNumber);
+      expect(dialog.textContent).toContain('original.pdf');
+      expect(dialog.querySelector('form, input, textarea')).toBeNull();
+      expect(dialog.textContent).not.toContain('Save Changes'); expect(dialog.textContent).not.toContain('Withdraw Claim');
+      page.save(); page.withdraw();
+    }
+    expect(service.edits.length).toBe(0); expect(service.withdrawals.length).toBe(0);
+    page.pages.history.set(2); page.search.history.set('Course');
+    dialog.dispatchEvent(new Event('cancel', {cancelable: true})); fixture.detectChanges();
+    expect(dialog.open).toBe(false); expect(page.selected()).toBeNull();
+    expect(page.pages.history()).toBe(2); expect(page.search.history()).toBe('Course');
+  });
+
+  // 附件加载失败可重试；关闭后的旧响应不写入其他报销的详情。
+  // Retry failed evidence reads and prevent late responses from entering another claim's details.
+  it('handles failed and stale attachment reads in history details', function () {
+    const page = TestBed.createComponent(MyClaimsComponent).componentInstance;
+    const read = vi.spyOn(service, 'getAttachments').mockReturnValue(throwError(function () { return new Error('Offline'); }));
+    page.openDetails(page.filtered('history')[0]); expect(page.evidenceError()).toContain('Unable to load');
+    const pending = new Subject<ReturnType<ClaimStub['getAttachments']> extends import('rxjs').Observable<infer T> ? T : never>();
+    read.mockReturnValue(pending); page.loadEvidence(); page.close();
+    read.mockReturnValue(of([])); page.openDetails(page.filtered('history')[1]);
+    pending.next([{attachmentId: 88, attachmentType: 'RECEIPT', fileName: 'wrong.pdf'}]);
+    expect(page.evidence()).toEqual([]); expect(page.evidenceLoading()).toBe(false);
   });
 
 });

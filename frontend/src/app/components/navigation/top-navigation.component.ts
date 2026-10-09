@@ -1,3 +1,5 @@
+import { BrandComponent } from '../brand/brand.component';
+import { IconComponent } from '../icon/icon.component';
 import { Component, HostListener, Input, OnChanges, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,6 +19,7 @@ import type { AuthSessionResponse } from '../../models/auth.model';
 // Each menu item contains a display label and a page URL.
 interface NavigationItem {
   label: string;
+  icon: string;
   path: string;
 }
 
@@ -25,7 +28,7 @@ interface NavigationItem {
 @Component({
   selector: 'app-top-navigation',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, AdminNavigationComponent, PendingCountComponent, CourseLevelComponent],
+  imports: [IconComponent, BrandComponent, IconComponent, RouterLink, RouterLinkActive, AdminNavigationComponent, PendingCountComponent, CourseLevelComponent],
   templateUrl: './top-navigation.component.html',
   styleUrl: './top-navigation.component.scss'
 })
@@ -206,19 +209,19 @@ export class TopNavigationComponent implements OnChanges {
 
     if (this.isManagerView) {
       return [
-        { label: 'Home', path: '/staff/manager' },
-        { label: 'Application Approvals', path: '/staff/manager/application-approvals' },
-        { label: 'Claim Approvals', path: '/staff/manager/claim-approvals' },
-        { label: 'Team Training', path: '/staff/manager/team-training' }
+        { label: 'Home', icon: 'home', path: '/staff/manager' },
+        { label: 'Application Approvals', icon: 'approval', path: '/staff/manager/application-approvals' },
+        { label: 'Claim Approvals', icon: 'claim-approval', path: '/staff/manager/claim-approvals' },
+        { label: 'Team Training', icon: 'people', path: '/staff/manager/team-training' }
       ];
     }
 
     return [
-      { label: 'Home', path: '/staff' },
-      { label: 'Apply Course', path: '/staff/apply-course' },
-      { label: 'My Applications', path: '/staff/applications' },
-      { label: 'Submit Claim', path: '/staff/submit-claim' },
-      { label: 'My Claims', path: '/staff/claims' }
+      { label: 'Home', icon: 'home', path: '/staff' },
+      { label: 'Apply Course', icon: 'apply', path: '/staff/apply-course' },
+      { label: 'My Applications', icon: 'applications', path: '/staff/applications' },
+      { label: 'Submit Claim', icon: 'submit-claim', path: '/staff/submit-claim' },
+      { label: 'My Claims', icon: 'claim', path: '/staff/claims' }
     ];
   }
 

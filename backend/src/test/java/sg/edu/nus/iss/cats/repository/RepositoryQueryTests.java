@@ -60,13 +60,14 @@ class RepositoryQueryTests {
     void earnedLightningUsesPersistedPersonalCompletedRewards() {
         EmployeeTrainingBalance balance = persist(new EmployeeTrainingBalance(staff, new BigDecimal("2000"), new BigDecimal("10"), designation));
         EmployeeTrainingBalance other = persist(new EmployeeTrainingBalance(outsider, new BigDecimal("2000"), new BigDecimal("10"), designation));
-        course.updatePresentation("Learn", CourseDifficulty.ADVANCED, new BigDecimal("4"));
+        course.setDuration(new BigDecimal("4"));
+        course.updatePresentation("Learn", CourseDifficulty.ADVANCED);
         CourseApplication first = new CourseApplication("Learn", null, balance, batch);
         first.approve(manager, "Approved"); first.complete("Useful", 1); persist(first);
         CourseApplication second = new CourseApplication("Learn", null, other, batch);
         second.approve(manager, "Approved"); second.complete("Useful", 5); persist(second);
         persist(new CourseApplication("Pending", null, balance, batch));
-        course.updatePresentation("Learn", CourseDifficulty.BASIC, BigDecimal.ONE);
+        course.updatePresentation("Learn", CourseDifficulty.BASIC);
         course.deactivate(); em.flush(); em.clear();
         assertEquals(5L, applications.sumEarnedLightning(staff.getEmployeeId()));
         assertEquals(5L, applications.sumEarnedLightning(outsider.getEmployeeId()));

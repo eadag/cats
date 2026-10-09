@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
@@ -15,7 +16,7 @@ import type { HomeHoliday, CalendarDay, CalendarEvent } from '../../../models/st
 
 @Component({
   selector: 'app-manager-home', standalone: true,
-  imports: [SortHeaderComponent, SortControlComponent, RetryButtonComponent, DatePipe, RouterLink, PaginationComponent],
+  imports: [IconComponent, SortHeaderComponent, SortControlComponent, RetryButtonComponent, DatePipe, RouterLink, PaginationComponent],
   templateUrl: './manager-home.component.html', styleUrl: './manager-home.component.scss'
 })
 export class ManagerHomeComponent {

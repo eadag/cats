@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -8,7 +9,7 @@ import { adminError, displayName, endDate } from '../shared/admin-format';
 @Component({
   selector: 'app-training-calendar',
   standalone: true,
-  imports: [FormsModule, AdminMonthComponent],
+  imports: [IconComponent, FormsModule, AdminMonthComponent],
   templateUrl: './training-calendar.component.html',
   styleUrl: '../shared/admin-page.scss',
 })

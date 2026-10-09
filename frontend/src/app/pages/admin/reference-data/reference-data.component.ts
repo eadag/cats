@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
@@ -22,7 +23,7 @@ import { AdminMonthComponent } from '../shared/admin-month.component';
 @Component({
   selector: 'app-reference-data',
   standalone: true,
-  imports: [SortHeaderComponent, AdminDialogComponent,
+  imports: [IconComponent, SortHeaderComponent, AdminDialogComponent,
     EnglishDateInputComponent,
     CommonModule,
     FormsModule,

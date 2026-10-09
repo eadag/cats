@@ -1,14 +1,15 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { Component, Input } from '@angular/core';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 
 // 两种额度共用展示组件，金额和天数按各自单位格式化。
 // Share one allowance card while formatting money and days in their respective units.
 @Component({
-  selector: 'app-allowance-card', standalone: true, imports: [CurrencyPipe, DecimalPipe],
+  selector: 'app-allowance-card', standalone: true, imports: [IconComponent, CurrencyPipe, DecimalPipe],
   styleUrl: './allowance-card.component.scss',
   template: `
     <article>
-      <h2>{{ entitlement ? (money ? 'Default Training Budget' : 'Default Training Days') : (money ? 'Remaining Budget' : 'Remaining Training Days') }}</h2>
+      <h2><app-icon class="section-icon" [name]="money ? 'wallet' : 'calendar'" /> {{ entitlement ? (money ? 'Default Training Budget' : 'Default Training Days') : (money ? 'Remaining Budget' : 'Remaining Training Days') }}</h2>
       <div class="ring" [style.background]="ringBackground"><div class="center"><strong>{{ displayAmount == null ? '—' : money ? (displayAmount | currency: 'SGD' : 'symbol-narrow' : '1.0-2') : (displayAmount | number: '1.0-1') }}</strong><span>{{ entitlement ? (money ? 'SGD per year' : 'days per year') : (money ? 'SGD remaining' : 'days remaining') }}</span></div></div>
       @if (entitlement) {
         <p>Default annual entitlement</p>

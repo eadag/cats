@@ -6,54 +6,54 @@
   } @else if (data(); as home) {
     <header class="welcome">
       <div><h1>Welcome back, {{ firstName }}</h1><p>Administrator · {{ year }}</p></div>
-      <div class="welcome-actions"><time [attr.datetime]="home.today">{{ home.today | date:'EEEE, d MMMM yyyy' }}</time><button class="refresh" type="button" (click)="load()">Refresh</button></div>
+      <div class="welcome-actions"><time [attr.datetime]="home.today"><app-icon name="calendar" /> {{ home.today | date:'EEEE, d MMMM yyyy' }}</time><button class="refresh" type="button" (click)="load()"><app-icon name="refresh" /> Refresh</button></div>
     </header>
     <div class="stats" aria-label="Organisation overview">
-      <article class="stat"><strong>{{ home.summary.employees | number }}</strong><p>Employees</p><a routerLink="/admin/employees">View employees <span aria-hidden="true">→</span></a></article>
-      <article class="stat"><strong>{{ home.summary.activeCourses | number }}</strong><p>Active courses</p><a routerLink="/admin/courses">View catalogue <span aria-hidden="true">→</span></a></article>
-      <article class="stat"><strong>{{ home.summary.openBatches | number }}</strong><p>Open batches</p><a routerLink="/admin/courses">View batches <span aria-hidden="true">→</span></a></article>
-      <article class="stat"><strong>{{ home.summary.pendingApplications | number }}</strong><p>Pending applications</p><a routerLink="/admin/applications">View applications <span aria-hidden="true">→</span></a></article>
-      <article class="stat"><strong>{{ home.summary.claimsAwaitingReimbursement | number }}</strong><p>Claims awaiting reimbursement</p><a routerLink="/admin/claims">Process claims <span aria-hidden="true">→</span></a></article>
+      <article class="stat"><strong>{{ home.summary.employees | number }}</strong><p>Employees</p><a routerLink="/admin/employees">View employees <app-icon name="arrow-right" /></a></article>
+      <article class="stat"><strong>{{ home.summary.activeCourses | number }}</strong><p>Active courses</p><a routerLink="/admin/courses">View catalogue <app-icon name="arrow-right" /></a></article>
+      <article class="stat"><strong>{{ home.summary.openBatches | number }}</strong><p>Open batches</p><a routerLink="/admin/courses">View batches <app-icon name="arrow-right" /></a></article>
+      <article class="stat"><strong>{{ home.summary.pendingApplications | number }}</strong><p>Pending applications</p><a routerLink="/admin/applications">View applications <app-icon name="arrow-right" /></a></article>
+      <article class="stat"><strong>{{ home.summary.claimsAwaitingReimbursement | number }}</strong><p>Claims awaiting reimbursement</p><a routerLink="/admin/claims">Process claims <app-icon name="arrow-right" /></a></article>
     </div>
     <div class="overview">
       <section class="panel budget" aria-labelledby="budget-heading">
-        <div class="panel-heading"><h2 id="budget-heading">Organisation Budget</h2><span class="caption">Current balances</span></div>
+        <div class="panel-heading"><h2 id="budget-heading"><app-icon class="section-icon" name="wallet" /> Organisation Budget</h2><span class="caption">Current balances</span></div>
         <div class="budget-content">
-          <div class="ring" [style.background]="ringBackground" role="img" [attr.aria-label]="'Remaining budget: SGD ' + home.budget.remaining + '. Reference entitlement: SGD ' + home.budget.referenceEntitlement">
+          <div class="ring" [style.background]="ringBackground" role="img" [attr.aria-label]="'Remaining budget: SGD ' + home.budget.remaining + '. Training budget: SGD ' + home.budget.referenceEntitlement">
             <div class="ring-centre"><strong>{{ home.budget.remaining | currency:'SGD':'symbol-narrow':'1.0-2' }}</strong><span>SGD remaining</span></div>
           </div>
           <div class="budget-details">
-            <p>Reference entitlement</p><strong>{{ home.budget.referenceEntitlement | currency:'SGD':'symbol-narrow':'1.0-2' }}</strong>
+            <p>Training budget (SGD)</p><strong>{{ home.budget.referenceEntitlement | currency:'SGD':'symbol-narrow':'1.0-2' }}</strong>
             <p class="legend"><i aria-hidden="true"></i>Remaining · {{ home.budget.remaining | currency:'SGD':'symbol-narrow':'1.0-2' }}</p>
             @if (home.budget.referenceEntitlement > 0) {
-              <p class="legend"><i class="neutral" aria-hidden="true"></i>{{ home.budget.remaining / home.budget.referenceEntitlement * 100 | number:'1.0-1' }}% of reference entitlement</p>
-            } @else { <p class="legend">No reference entitlement available.</p> }
+              <p class="legend"><i class="neutral" aria-hidden="true"></i>{{ home.budget.remaining / home.budget.referenceEntitlement * 100 | number:'1.0-1' }}% remaining</p>
+            } @else { <p class="legend">No training budget available.</p> }
             <p class="allocated">{{ home.budget.allocatedEmployees }} {{ home.budget.allocatedEmployees === 1 ? "employee with an allocated balance" : "employees with allocated balances" }}</p>
           </div>
         </div>
         <p class="budget-note">Current balances compared with designation standards, not an annual spending report.</p>
       </section>
       <section class="panel alerts" aria-labelledby="alerts-heading">
-        <div class="panel-heading"><h2 id="alerts-heading">Alerts</h2><span class="count">{{ alertCount }} to check</span></div>
+        <div class="panel-heading"><h2 id="alerts-heading"><app-icon class="section-icon" name="alert" /> Alerts</h2><span class="count">{{ alertCount }} to check</span></div>
         <ul class="alert-list">
           @if (home.alerts.missingReportingManager > 0) {
-            <li><span class="alert-icon" aria-hidden="true">♙</span><div><p>{{ home.alerts.missingReportingManager }} {{ home.alerts.missingReportingManager === 1 ? "employee has" : "employees have" }} no reporting manager</p><small>Review assignments, including top-level managers.</small></div><a routerLink="/admin/hierarchy">Review</a></li>
+            <li><app-icon class="alert-icon" name="hierarchy" /><div><p>{{ home.alerts.missingReportingManager }} {{ home.alerts.missingReportingManager === 1 ? "employee has" : "employees have" }} no reporting manager</p><small>Review assignments, including top-level managers.</small></div><a routerLink="/admin/hierarchy">Review</a></li>
           }
           @if (home.alerts.missingBalance > 0) {
-            <li><span class="alert-icon" aria-hidden="true">$</span><p>{{ home.alerts.missingBalance }} {{ home.alerts.missingBalance === 1 ? "employee has" : "employees have" }} no training balance</p><a routerLink="/admin/employees">Initialise</a></li>
+            <li><app-icon class="alert-icon" name="wallet" /><p>{{ home.alerts.missingBalance }} {{ home.alerts.missingBalance === 1 ? "employee has" : "employees have" }} no training balance</p><a routerLink="/admin/employees">Initialise</a></li>
           }
           @if (home.alerts.nextYearHolidaysMissing) {
-            <li><span class="alert-icon" aria-hidden="true">◇</span><p>No public holidays set for {{ year + 1 }}</p><a routerLink="/admin/public-holidays">Add</a></li>
+            <li><app-icon class="alert-icon" name="holiday" /><p>No public holidays set for {{ year + 1 }}</p><a routerLink="/admin/public-holidays">Add</a></li>
           }
           @if (home.alerts.batchesStartingSoon > 0) {
-            <li><span class="alert-icon" aria-hidden="true">◷</span><p>{{ home.alerts.batchesStartingSoon }} {{ home.alerts.batchesStartingSoon === 1 ? "batch starts" : "batches start" }} within 7 days</p><a routerLink="/admin/courses">View</a></li>
+            <li><app-icon class="alert-icon" name="clock" /><p>{{ home.alerts.batchesStartingSoon }} {{ home.alerts.batchesStartingSoon === 1 ? "batch starts" : "batches start" }} within 7 days</p><a routerLink="/admin/courses">View</a></li>
           }
         </ul>
         @if (alertCount === 0) { <p class="empty">No items need attention right now.</p> }
       </section>
     </div>
     <section class="panel activity" aria-labelledby="activity-heading">
-      <div class="panel-heading"><h2 id="activity-heading">Recent Activity</h2><span class="caption">Latest recorded training events</span></div>
+      <div class="panel-heading"><h2 id="activity-heading"><app-icon class="section-icon" name="history" /> Recent Activity</h2><span class="caption">Latest recorded training events</span></div>
       @if (home.activities.length) {
         <app-sort-control [sorter]="activitySort" label="Recent activity" [options]="[{key: 'occurredAt', label: 'Date'}, {key: 'kind', label: 'Type'}, {key: 'description', label: 'Description'}]" (sortChange)="activityPage.set(1)" />
 <ul class="activity-list">

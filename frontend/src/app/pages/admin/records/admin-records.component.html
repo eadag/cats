@@ -1,7 +1,7 @@
 <section class="admin-page">
   <header>
     <div>
-      <h1>{{ claimsMode ? 'Claims & Reimbursement' : 'All Applications' }}</h1>
+      <h1><app-icon class="heading-icon" [name]="claimsMode ? 'claim' : 'applications'" /> {{ claimsMode ? 'Claims & Reimbursement' : 'All Applications' }}</h1>
       <p>
         {{
           claimsMode
@@ -11,10 +11,8 @@
       </p>
     </div>
     <div class="actions">
-      <button [disabled]="loading() || busy()" (click)="load()">Refresh</button
-      ><button [disabled]="!filtered.length || loading() || busy()" (click)="export()">
-        Export CSV
-      </button>
+      <button [disabled]="loading() || busy()" (click)="load()"><app-icon name="refresh" /> Refresh</button
+      ><button [disabled]="!filtered.length || loading() || busy()" (click)="export()"><app-icon name="download" /> Export CSV</button>
     </div>
   </header>
   @if (error()) {
@@ -106,7 +104,7 @@
       }
       <table [attr.aria-label]="claimsMode ? 'Company claims' : 'Company applications'">
         <thead>
-          <tr><th scope="col" class="course-id-column" appSortHeader [sorter]="listSort" sortKey="courseId" (sortChange)="page = 1">Course ID</th>
+          <tr><th scope="col" [class.course-id-column]="claimsMode" [class.application-id-column]="!claimsMode" appSortHeader [sorter]="listSort" [sortKey]="claimsMode ? 'courseId' : 'application.applicationId'" (sortChange)="page = 1">{{ claimsMode ? 'Course ID' : 'Application ID' }}</th>
             <th appSortHeader [sorter]="listSort" sortKey="employeeName" (sortChange)="page = 1">Employee</th>
             <th style="width: 20%" appSortHeader [sorter]="listSort" sortKey="courseName" (sortChange)="page = 1">Course</th>
             @if (claimsMode) {
@@ -130,9 +128,11 @@
         <tbody>
           @for (row of visible; track row.key) {
             <tr>
-              <td class="business-number" [title]="row.courseCode">{{ row.courseCode }}</td><td [title]="row.employeeName">{{ row.employeeName }}<small class="record-number">{{ row.application.employeeNumber }}</small></td>
+              <td class="business-number" [title]="claimsMode ? row.courseCode : row.application.applicationNumber">{{ claimsMode ? row.courseCode : row.application.applicationNumber }}</td>
+              <td [title]="row.employeeName">@if (!claimsMode) { <small class="record-number identifier-above">{{ row.application.employeeNumber }}</small> }{{ row.employeeName }}@if (claimsMode) { <small class="record-number">{{ row.application.employeeNumber }}</small> }</td>
               <td [title]="row.courseName">
-                <button type="button" class="course-details-link" [disabled]="busy() || detailLoading()" [attr.aria-label]="'View details for ' + row.employeeName + ', ' + row.courseName" (click)="open(row)">{{ row.courseName }}</button><small>{{ row.claim?.claimNumber ?? row.application.applicationNumber }}</small>
+                @if (!claimsMode) { <small class="record-number identifier-above">{{ row.courseCode }}</small> }
+                <button type="button" class="course-details-link" [disabled]="busy() || detailLoading()" [attr.aria-label]="'View details for ' + row.employeeName + ', ' + row.courseName" (click)="open(row)">{{ row.courseName }}</button>@if (claimsMode) { <small>{{ row.claim?.claimNumber }}</small> }
               </td>
               @if (claimsMode) {
                 <td>{{ row.claim?.claimAmount | currency: 'SGD' : 'symbol-narrow' }}</td>
@@ -191,6 +191,14 @@
       </div>
     </section>
     @if (selected(); as row) {
+      @if (claimsMode) {
+        <ng-container [ngTemplateOutlet]="recordDetails" />
+      } @else {
+        <app-admin-dialog title="Application Details" [busy]="busy() || detailLoading()" (dismiss)="selected.set(null)">
+          <ng-container [ngTemplateOutlet]="recordDetails" />
+        </app-admin-dialog>
+      }
+      <ng-template #recordDetails>
       <section class="panel editor">
         <div class="panel-heading">
           <h2>{{ row.employeeName }} · {{ row.courseName }}</h2>
@@ -272,7 +280,7 @@
               <li>
                 <span [title]="item.fileName"
                   >{{ display(item.attachmentType) }} · {{ item.fileName }}</span
-                ><button class="link" (click)="download(item)">Download</button>
+                ><button class="link" (click)="download(item)"><app-icon name="download" /> Download</button>
               </li>
             } @empty {
               <li>No supporting documents found.</li>
@@ -321,6 +329,7 @@
           }
         }
       </section>
+      </ng-template>
     }
   }
   <footer>© {{ year }} Institute of Systems Science · CATS</footer>

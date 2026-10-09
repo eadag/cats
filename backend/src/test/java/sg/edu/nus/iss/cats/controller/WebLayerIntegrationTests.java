@@ -408,7 +408,7 @@ class WebLayerIntegrationTests {
             // 用已知等级验证完成接口与累计接口的真实持久化流程。
             // Use a known level to verify persistence from completion through the total endpoint.
             @Override public Void doInTransaction(TransactionStatus status) {
-                em.find(Course.class, batch.getCourse().getCourseId()).updatePresentation("Learn", CourseDifficulty.INTERMEDIATE, new BigDecimal("2"));
+                em.find(Course.class, batch.getCourse().getCourseId()).updatePresentation("Learn", CourseDifficulty.INTERMEDIATE);
                 return null;
             }
         });
@@ -451,7 +451,7 @@ class WebLayerIntegrationTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.applicationStatus").value("COMPLETED"))
             .andExpect(jsonPath("$.experienceComments").value("Useful skills for my work"))
             .andExpect(jsonPath("$.satisfactionRating").value(4));
-        mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(3));
+        mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2));
         mvc.perform(get("/api/course-ratings")).andExpect(status().isOk())
             .andExpect(jsonPath("$[0].averageRating").value(4.0)).andExpect(jsonPath("$[0].ratingCount").value(1));
         mvc.perform(get("/api/course-applications/me/records")).andExpect(status().isOk())
@@ -459,7 +459,7 @@ class WebLayerIntegrationTests {
             .andExpect(jsonPath("$.records[0].status").value("COMPLETED"));
         mvc.perform(post("/api/course-applications/{id}/complete", application.getApplicationId()).contentType(MediaType.APPLICATION_JSON).content(feedback))
             .andExpect(status().isConflict());
-        mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(jsonPath("$.total").value(3));
+        mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(jsonPath("$.total").value(2));
         identity.use(outsiderId);
         mvc.perform(get("/api/course-applications/me/earned-lightning")).andExpect(jsonPath("$.total").value(0));
     }
@@ -1123,22 +1123,23 @@ class WebLayerIntegrationTests {
         return new MockMultipartFile("claim", "", "application/json", json.getBytes(StandardCharsets.UTF_8));
     }
     // 卡片数据保存在课程上，1–5 级由服务端计算，非法天数不能写入。
-    // Persist course card metadata, calculate 1–5 gems on the server and reject invalid rating days.
+    // Persist course card metadata, calculate 1–5 lightning from course duration and reject invalid durations.
     @Test
     void courseCardMetadataRoundTripsAndValidates() throws Exception {
         String body = """
             {"duration":4,"courseFee":100,"courseName":"Gem course","categoryId":%d,"domainId":%d,"providerId":%d,
-            "description":"Hands-on development.","difficulty":"ADVANCED","standardTrainingDays":4}
+            "description":"Hands-on development.","difficulty":"ADVANCED"}
             """.formatted(categoryId, domainId, providerId);
         MvcResult result = mvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.gemCount").value(5))
-            .andExpect(jsonPath("$.description").value("Hands-on development.")).andReturn();
+            .andExpect(jsonPath("$.description").value("Hands-on development."))
+            .andExpect(jsonPath("$.standardTrainingDays").doesNotExist()).andReturn();
         Long id = ((Number)JsonPath.read(result.getResponse().getContentAsString(), "$.courseId")).longValue();
         mvc.perform(put("/api/courses/{id}", id).contentType(MediaType.APPLICATION_JSON)
-            .content(body.replace("ADVANCED", "BASIC").replace(":4}", ":0.5}")))
+            .content(body.replace("ADVANCED", "BASIC").replace("\"duration\":4", "\"duration\":1")))
             .andExpect(status().isOk()).andExpect(jsonPath("$.gemCount").value(1));
         mvc.perform(put("/api/courses/{id}", id).contentType(MediaType.APPLICATION_JSON)
-            .content(body.replace(":4}", ":1.2}"))).andExpect(status().isBadRequest());
+            .content(body.replace("\"duration\":4", "\"duration\":1.5"))).andExpect(status().isBadRequest());
         identity.use(staffId);
         mvc.perform(get("/api/courses/{id}", id)).andExpect(status().isOk()).andExpect(jsonPath("$.gemCount").value(1));
         mvc.perform(put("/api/courses/{id}", id).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());

@@ -1,5 +1,5 @@
 <section class="applications-page" aria-labelledby="page-title">
-  <header class="page-heading"><div><h1 id="page-title">My Applications</h1><p>Your training applications and completed courses, in one place.</p></div></header>
+  <header class="page-heading"><div><h1 id="page-title"><app-icon class="heading-icon" name="applications" /> My Applications</h1><p>Your training applications and completed courses, in one place.</p></div></header>
   @if (success()) { <p class="message success" role="status">{{ success() }}</p> }
   @if (loading()) { <p class="message" role="status">Loading your applications…</p> }
   @if (error()) { <div class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></div> }
@@ -17,12 +17,12 @@
       </header>
       <table [class.history-table]="section.id === 'history'">
         <caption class="sr-only">{{ section.title }}</caption>
-        <thead><tr><th scope="col" class="course-id-column" appSortHeader [sorter]="sorts[section.id]" sortKey="courseId" (sortChange)="resetPage(section.id)">Course ID</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="resetPage(section.id)">Course Name</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="domainName" (sortChange)="resetPage(section.id)">Domain</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="categoryName" (sortChange)="resetPage(section.id)">Category</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="startDate" (sortChange)="resetPage(section.id)">Start Date</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="trainingDays" (sortChange)="resetPage(section.id)">Training Days</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="courseFee" (sortChange)="resetPage(section.id)">Course Fee</th><th scope="col" title="Enrolled / maximum participants" appSortHeader [sorter]="sorts[section.id]" sortKey="capacity" (sortChange)="resetPage(section.id)">Batch Size</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" [sortKey]="section.id === 'history' ? 'completedAt' : 'status'" (sortChange)="resetPage(section.id)">{{ section.id === 'history' ? 'Completed On' : 'Status' }}</th>@if (section.id === 'applications') { <th appSortHeader [sorter]="sorts[section.id]" sortKey="submittedAt" (sortChange)="resetPage(section.id)">Submitted On</th><th scope="col">Actions</th> }</tr></thead>
+        <thead><tr><th scope="col" class="application-id-column" appSortHeader [sorter]="sorts[section.id]" sortKey="applicationId" (sortChange)="resetPage(section.id)">Application ID</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="resetPage(section.id)">Course Name</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="domainName" (sortChange)="resetPage(section.id)">Domain</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="categoryName" (sortChange)="resetPage(section.id)">Category</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="startDate" (sortChange)="resetPage(section.id)">Start Date</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="trainingDays" (sortChange)="resetPage(section.id)">Training Days</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" sortKey="courseFee" (sortChange)="resetPage(section.id)">Course Fee</th><th scope="col" title="Enrolled / maximum participants" appSortHeader [sorter]="sorts[section.id]" sortKey="capacity" (sortChange)="resetPage(section.id)">Batch Size</th><th scope="col" appSortHeader [sorter]="sorts[section.id]" [sortKey]="section.id === 'history' ? 'completedAt' : 'status'" (sortChange)="resetPage(section.id)">{{ section.id === 'history' ? 'Completed On' : 'Status' }}</th>@if (section.id === 'applications') { <th appSortHeader [sorter]="sorts[section.id]" sortKey="submittedAt" (sortChange)="resetPage(section.id)">Submitted On</th><th scope="col">Actions</th> }</tr></thead>
         <tbody>
           @if (!loading() && !error()) {
             @for (item of visible(section.id); track item.applicationId) {
               <tr>
-                <td class="business-number" [title]="item.courseCode">{{ item.courseCode }}</td><td class="course-name" [title]="item.courseName"><button type="button" class="course-details-link" aria-haspopup="dialog" [attr.aria-label]="'View ' + item.courseName" (click)="showDetails(item)">{{ item.courseName }}</button></td>
+                <td class="business-number" [title]="item.applicationNumber">{{ item.applicationNumber }}</td><td class="course-name" [title]="item.courseName"><small class="record-number identifier-above">{{ item.courseCode }}</small><button type="button" class="course-details-link" aria-haspopup="dialog" [attr.aria-label]="'View ' + item.courseName" (click)="showDetails(item)">{{ item.courseName }}</button></td>
                 <td [title]="label(item.domainName)">{{ label(item.domainName) }}</td>
                 <td [title]="label(item.categoryName)">{{ label(item.categoryName) }}</td>
                 <td [title]="item.startDate">{{ item.startDate | date: 'dd MMM yyyy' }}</td>
@@ -45,7 +45,7 @@
 </section>
 <dialog #details aria-labelledby="details-title" (cancel)="onDialogCancel($event)" (close)="selected.set(null)" [attr.aria-busy]="busy()">
   @if (selected(); as item) {
-    <header class="dialog-heading"><div><p>{{ mode() === 'edit' ? 'Edit application' : mode() === 'withdraw' ? 'Withdraw application' : mode() === 'complete' ? 'Complete course' : 'Application details' }} {{ item.applicationNumber }}</p><h2 id="details-title">{{ item.courseName }}</h2></div><button type="button" aria-label="Close application details" [disabled]="busy()" (click)="closeDetails()">×</button></header>
+    <header class="dialog-heading"><div><p>{{ mode() === 'edit' ? 'Edit application' : mode() === 'withdraw' ? 'Withdraw application' : mode() === 'complete' ? 'Complete course' : 'Application details' }} {{ item.applicationNumber }}</p><h2 id="details-title">{{ item.courseName }}</h2></div><button type="button" aria-label="Close application details" [disabled]="busy()" (click)="closeDetails()"><app-icon name="close" /></button></header>
     @if (mode() !== 'complete') {
     <dl><div><dt>Course ID</dt><dd>{{ item.courseCode }}</dd></div>
       <div><dt>Status</dt><dd>{{ label(item.status) }}</dd></div>
@@ -70,7 +70,7 @@
         <fieldset class="satisfaction-picker" [disabled]="busy() || conflict()"><legend>Course satisfaction <span class="required-marker" aria-hidden="true">*</span></legend>
           <div class="rating-options">@for (score of ratingOptions; track score) {
             <label [class.lit]="satisfactionRating !== null && score <= satisfactionRating"><input type="radio" name="satisfactionRating" [value]="score" [(ngModel)]="satisfactionRating" required [attr.aria-label]="score + (score === 1 ? ' star' : ' stars')" /><span aria-hidden="true">★</span></label>
-          }</div><span>{{ satisfactionRating === null ? 'Select 1–5 stars' : satisfactionRating + ' / 5' }}</span>
+          }</div>
         </fieldset>
         <label for="completion-feedback">Training feedback <span class="required-marker" aria-hidden="true">*</span></label>
         <textarea id="completion-feedback" name="feedback" [(ngModel)]="feedback" required maxlength="255" rows="5" placeholder="Share your training experience…" aria-describedby="feedback-limit" [disabled]="busy() || conflict()"></textarea>

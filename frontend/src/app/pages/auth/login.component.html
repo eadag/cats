@@ -1,110 +1,76 @@
-<main class="login-page">
-  <section class="login-card" aria-labelledby="login-title">
-    <header class="login-header">
-      <p class="brand-name">CATS</p>
-      <p class="brand-description">Course Application Tracking System</p>
+<main class="login-page" (pointermove)="robot.followPointer($event)" (pointerleave)="robot.resetGaze()">
+  <header class="page-header">
+    <app-brand />
+  </header>
 
-      <h1 id="login-title">
-        {{ loginForm.controls.loginMode.value === 'ADMIN'
-          ? 'Admin sign in'
-          : 'Staff sign in' }}
-      </h1>
-    </header>
-
-    <div
-      class="login-mode-switch"
-      role="group"
-      aria-label="Sign-in entrance">
-
-      <button
-        type="button"
-        [class.active]="loginForm.controls.loginMode.value === 'STAFF'"
-        [attr.aria-pressed]="loginForm.controls.loginMode.value === 'STAFF'"
-        [disabled]="isSubmitting()"
-        (click)="selectLoginMode('STAFF')">
-        Staff
+  <div class="login-content">
+    <nav class="entrance-switch" aria-label="Sign-in entrance" (keydown)="onModeKeydown($event)">
+      <span class="switch-highlight" [class.admin]="mode() === 'ADMIN'" aria-hidden="true"></span>
+      <button type="button" [class.selected]="mode() === 'STAFF'" [attr.aria-pressed]="mode() === 'STAFF'" [disabled]="isSubmitting()" (click)="selectLoginMode('STAFF')">
+        <app-icon name="user" />Staff
       </button>
-
-      <button
-        type="button"
-        [class.active]="loginForm.controls.loginMode.value === 'ADMIN'"
-        [attr.aria-pressed]="loginForm.controls.loginMode.value === 'ADMIN'"
-        [disabled]="isSubmitting()"
-        (click)="selectLoginMode('ADMIN')">
-        Admin
+      <button type="button" [class.selected]="mode() === 'ADMIN'" [attr.aria-pressed]="mode() === 'ADMIN'" [disabled]="isSubmitting()" (click)="selectLoginMode('ADMIN')">
+        <app-icon name="shield" />Admin
       </button>
-    </div>
+    </nav>
 
-    
+    <section class="login-card" [class.admin-mode]="mode() === 'ADMIN'" aria-labelledby="login-title">
+      <aside class="companion-panel" aria-label="Your CATS companion">
+        <div class="companion-heading">
+          <h2>{{ mode() === 'STAFF' ? 'Stay curious.' : 'Bring it all together.' }}<br><span>{{ mode() === 'STAFF' ? 'Go a little further.' : 'Make room to grow.' }}</span></h2>
+        </div>
+        <div class="robot-stage">
+          <span class="orbit orbit-one" aria-hidden="true"></span><span class="orbit orbit-two" aria-hidden="true"></span>
+          <span class="spark spark-one" aria-hidden="true">+</span><span class="spark spark-two" aria-hidden="true">+</span>
+          <span class="floating-token token-book" aria-hidden="true"><app-icon name="book" /></span>
+          <span class="floating-token token-bolt" aria-hidden="true"><app-icon name="bolt" /></span>
+          <app-login-robot #robot [protecting]="passwordFocused() && !showPassword()" [peeking]="passwordFocused() && showPassword()" [listening]="usernameFocused()" [busy]="isSubmitting()" [hasError]="!!errorMessage()" [shaking]="credentialsRejected()" [peekLeft]="mode() === 'ADMIN'" />
+        </div>
+        <div class="companion-footer">
+          <p class="robot-caption">{{ isSubmitting() ? 'One moment. Getting things ready...' : passwordFocused() ? (showPassword() ? 'Just a little peek. You said I could!' : 'Your secret is safe. No peeking!') : errorMessage() ? 'Let’s give that another try.' : usernameFocused() ? 'Hello, you. Ready for something new?' : 'A friendly face for your next chapter.' }}</p>
+          <button class="swap-button" type="button" [disabled]="isSubmitting()" (click)="selectLoginMode(mode() === 'STAFF' ? 'ADMIN' : 'STAFF')">
+            @if (mode() === 'ADMIN') { <app-icon name="arrow-left" /> }
+            Switch to {{ mode() === 'STAFF' ? 'Admin' : 'Staff' }}
+            @if (mode() === 'STAFF') { <app-icon name="arrow-right" /> }
+          </button>
+        </div>
+      </aside>
 
-    <form
-      [formGroup]="loginForm"
-      (ngSubmit)="onSubmit(usernameInput.value, passwordInput.value)"
-      [attr.aria-busy]="isSubmitting()"
-      novalidate>
-
-      <div class="form-field">
-        <label for="username">Username <span class="required-marker" aria-hidden="true">*</span></label>
-
-        <input
-          #usernameInput
-          id="username"
-          name="username"
-          type="text"
-          formControlName="username"
-          autocomplete="username"
-          autocapitalize="none"
-          spellcheck="false"
-          required
-          [readOnly]="isSubmitting()"
-          [attr.aria-invalid]="loginForm.controls.username.invalid && loginForm.controls.username.touched"
-          [attr.aria-describedby]="loginForm.controls.username.invalid && loginForm.controls.username.touched ? 'username-error' : null">
-
-        @if (loginForm.controls.username.invalid && loginForm.controls.username.touched) {
-          <p id="username-error" class="field-error">
-            @if (loginForm.controls.username.hasError('required')) {
-              Username is required.
-            } @else if (loginForm.controls.username.hasError('maxlength')) {
-              Username must not exceed 255 characters.
-            }
-          </p>
-        }
+      <div class="form-panel">
+        <div class="form-content">
+          <div class="entrance-label"><span></span>{{ mode() === 'ADMIN' ? 'ADMIN WORKSPACE' : 'STAFF WORKSPACE' }}</div>
+          <header class="login-header">
+            <h1 id="login-title">Welcome back<span>.</span></h1>
+            <p>{{ mode() === 'ADMIN' ? 'Manage your people, courses and training in one place.' : 'Your next learning adventure starts here.' }}</p>
+          </header>
+          <form [formGroup]="loginForm" (ngSubmit)="onSubmit(usernameInput.value, passwordInput.value)" [attr.aria-busy]="isSubmitting()" novalidate>
+            <div class="form-field">
+              <label for="username">Username <span class="required-marker" aria-hidden="true">*</span></label>
+              <div class="input-wrap">
+                <app-icon name="user" class="input-icon" />
+                <input #usernameInput id="username" name="username" type="text" formControlName="username" placeholder="Enter your username" autocomplete="username" autocapitalize="none" spellcheck="false" required [readOnly]="isSubmitting()" (focus)="usernameFocused.set(true)" (blur)="usernameFocused.set(false)" [attr.aria-invalid]="loginForm.controls.username.invalid && loginForm.controls.username.touched" [attr.aria-describedby]="loginForm.controls.username.invalid && loginForm.controls.username.touched ? 'username-error' : null">
+              </div>
+              @if (loginForm.controls.username.invalid && loginForm.controls.username.touched) {
+                <p id="username-error" class="field-error">{{ loginForm.controls.username.hasError('required') ? 'Username is required.' : 'Username must not exceed 255 characters.' }}</p>
+              }
+            </div>
+            <div class="form-field" (focusin)="passwordFocused.set(true)" (focusout)="leavePasswordField($event)">
+              <label for="password">Password <span class="required-marker" aria-hidden="true">*</span></label>
+              <div class="input-wrap">
+                <app-icon name="lock" class="input-icon" />
+                <input #passwordInput id="password" name="password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Enter your password" autocomplete="current-password" required [readOnly]="isSubmitting()" [attr.aria-invalid]="loginForm.controls.password.invalid && loginForm.controls.password.touched" [attr.aria-describedby]="loginForm.controls.password.invalid && loginForm.controls.password.touched ? 'password-error' : null">
+                <button class="password-toggle" type="button" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'" [attr.aria-pressed]="showPassword()" aria-controls="password" [disabled]="isSubmitting()" (click)="togglePassword()">
+                  <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
+                </button>
+              </div>
+              @if (loginForm.controls.password.invalid && loginForm.controls.password.touched) { <p id="password-error" class="field-error">Password is required.</p> }
+            </div>
+            @if (errorMessage()) { <p class="login-error" role="alert">{{ errorMessage() }}</p> }
+            <button class="submit-button" type="submit" [disabled]="isSubmitting()"><span>{{ isSubmitting() ? 'Signing in...' : 'Sign in as ' + (mode() === 'ADMIN' ? 'Admin' : 'Staff') }}</span>@if (isSubmitting()) { <span aria-hidden="true">···</span> } @else { <app-icon name="arrow-right" /> }</button>
+          </form>
+          <p class="entrance-note">{{ mode() === 'ADMIN' ? 'For accounts with administrator access.' : 'For employees and managers. One place to learn and grow.' }}</p>
+        </div>
       </div>
-
-      <div class="form-field">
-        <label for="password">Password <span class="required-marker" aria-hidden="true">*</span></label>
-
-        <input
-          #passwordInput
-          id="password"
-          name="password"
-          type="password"
-          formControlName="password"
-          autocomplete="current-password"
-          required
-          [readOnly]="isSubmitting()"
-          [attr.aria-invalid]="loginForm.controls.password.invalid && loginForm.controls.password.touched"
-          [attr.aria-describedby]="loginForm.controls.password.invalid && loginForm.controls.password.touched ? 'password-error' : null">
-
-        @if (loginForm.controls.password.invalid && loginForm.controls.password.touched) {
-          <p id="password-error" class="field-error">
-            Password is required.
-          </p>
-        }
-      </div>
-
-      @if (errorMessage()) {
-        <p class="login-error" role="alert">
-          {{ errorMessage() }}
-        </p>
-      }
-
-      <button
-        class="submit-button"
-        type="submit"
-        [disabled]="isSubmitting()">
-        {{ isSubmitting() ? 'Signing in...' : 'Sign in' }}
-      </button>
-    </form>
-  </section>
+    </section>
+  </div>
 </main>

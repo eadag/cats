@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ManagerReportsComponent } from '../reports/manager-reports.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
@@ -15,7 +16,7 @@ import type { TeamMemberTraining, TeamTrainingOverview, TeamTrainingDetail, Team
 
 @Component({
   selector: 'app-team-training', standalone: true,
-  imports: [ManagerReportsComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [IconComponent, ManagerReportsComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './team-training.component.html', styleUrl: './team-training.component.scss'
 })
 export class TeamTrainingComponent {
@@ -27,7 +28,6 @@ export class TeamTrainingComponent {
   private readonly destroyRef = inject(DestroyRef);
   private detailRequest?: Subscription;
   @ViewChild('courseDialog') private courseDialog?: ElementRef<HTMLDialogElement>;
-  @ViewChild('pageTitle') private pageTitle?: ElementRef<HTMLElement>;
   readonly overview = signal<TeamTrainingOverview | null>(null);
   readonly detail = signal<TeamTrainingDetail | null>(null);
   readonly selectedMember = signal<TeamMemberTraining | null>(null);
@@ -51,6 +51,7 @@ export class TeamTrainingComponent {
   // Distinguish failed reads from an empty team and never disguise unknown balances as zero.
   load(): void {
     if (this.loading()) return;
+    this.back();
     this.loading.set(true); this.error.set(''); this.overview.set(null);
     const page = this;
     this.service.getTeam().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -75,12 +76,14 @@ export class TeamTrainingComponent {
   // Show at most five employees per page using the existing numbered pager.
   get visibleMembers(): TeamMemberTraining[] { const start = (this.currentEmployeePage - 1) * this.pageSize; return this.memberSort.apply(this.filteredMembers).slice(start, start + this.pageSize); }
 
-  // 打开员工详情时重置课程筛选，保留员工列表的搜索和页码以供返回。
-  // Reset course filters on entry while preserving employee search and pagination for returning.
+  // 在员工行下方展开详情；再次点击收起，同一时间只展开一名员工。
+  // Expand details beneath the employee row; toggle to collapse and keep only one employee open.
   openMember(member: TeamMemberTraining): void {
     if (this.loading() || this.error()) return;
+    if (this.selectedMember()?.employeeId === member.employeeId) { this.back(); return; }
+    this.closeCourse();
     this.selectedMember.set(member); this.courseSearch.set(''); this.courseStatus.set(''); this.coursePage.set(1);
-    this.loadDetail(); this.pageTitle?.nativeElement.focus();
+    this.loadDetail();
   }
 
   // 每次切换员工都取消旧请求；不能让晚到的响应显示另一个人的资料。
@@ -101,11 +104,11 @@ export class TeamTrainingComponent {
     });
   }
 
-  // 返回员工列表时取消详情请求，恢复原来的列表页码和搜索条件。
-  // Cancel detail requests and preserve the original list page and search when returning.
+  // 收起详情并取消请求，保留外层列表的页码及搜索条件。
+  // Collapse details and cancel pending requests while preserving the outer list filters and page.
   back(): void {
     this.detailRequest?.unsubscribe(); this.closeCourse(); this.selectedMember.set(null); this.detail.set(null);
-    this.detailLoading.set(false); this.detailError.set(''); this.pageTitle?.nativeElement.focus();
+    this.detailLoading.set(false); this.detailError.set('');
   }
 
   // 只展示已批准与已完成课程；全部状态仅指这两类，课程日期结束不自动标为完成。
@@ -127,6 +130,13 @@ export class TeamTrainingComponent {
   // 仅显示本页培训记录，不创建上下滚动的列表区域。
   // Display the current training page without a vertically scrolling list region.
   get visibleRecords(): TeamTrainingRecord[] { const start = (this.currentCoursePage - 1) * this.pageSize; return this.recordSort.apply(this.filteredRecords).slice(start, start + this.pageSize); }
+
+  // 用姓名首字母显示员工头像，不需要上传头像文件。
+  // Display employee initials without requiring an uploaded avatar.
+  initials(name: string): string {
+    const parts = name.trim().split(/\s+/);
+    return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  }
 
   // 将固定枚举转换为英文可读名称。
   // Format fixed enum values into readable English labels.

@@ -12,17 +12,38 @@ class LightningRewardTests {
     void completionSnapshotsLevelIndependentlyOfSatisfaction() {
         var application = DomainFixtures.application();
         var course = application.getCourseBatch().getCourse();
-        course.updatePresentation("Learn", CourseDifficulty.ADVANCED, new BigDecimal("4"));
+        course.setDuration(new BigDecimal("4"));
+        course.updatePresentation("Learn", CourseDifficulty.ADVANCED);
         application.approve(DomainFixtures.employee(), "Approved");
         assertEquals(0, application.getEarnedLightning());
         assertThrows(IllegalArgumentException.class, () -> application.complete("", 1));
         assertEquals(0, application.getEarnedLightning());
         application.complete("Useful", 1);
         assertEquals(5, application.getEarnedLightning());
-        course.updatePresentation("Learn", CourseDifficulty.BASIC, BigDecimal.ONE);
+        course.updatePresentation("Learn", CourseDifficulty.BASIC);
         assertEquals(5, application.getEarnedLightning());
         assertThrows(IllegalStateException.class, () -> application.complete("Again", 5));
         assertEquals(5, application.getEarnedLightning());
+    }
+
+    // 等级实时取课程时长，覆盖半天及所有分段边界；修改难度也立即生效。
+    // Derive levels from duration across half-day and scoring boundaries; difficulty changes apply immediately.
+    @Test
+    void levelsUseCourseDurationAndDifficulty() {
+        Course course = DomainFixtures.course();
+        String[] durations = {"0.5", "1", "1.5", "2.5", "3", "3.5", "366"};
+        int[] durationScores = {1, 1, 2, 2, 2, 3, 3};
+        int difficultyScore = 0;
+        for (CourseDifficulty difficulty : CourseDifficulty.values()) {
+            difficultyScore++;
+            course.updatePresentation("Learn", difficulty);
+            for (int index = 0; index < durations.length; index++) {
+                course.setDuration(new BigDecimal(durations[index]));
+                assertEquals(difficultyScore + durationScores[index] - 1, course.getGemCount());
+            }
+        }
+        course.updatePresentation("Legacy course", null);
+        assertNull(course.getGemCount());
     }
 
     // 未评级课程可完成但不凭空发奖励，取消的申请不能完成。

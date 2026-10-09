@@ -1,3 +1,4 @@
+import { IconComponent } from '../icon/icon.component';
 import { Component, ElementRef, HostListener, Input, OnChanges, forwardRef } from '@angular/core';
 import {
   ControlValueAccessor,
@@ -8,6 +9,7 @@ import {
 } from '@angular/forms';
 
 @Component({
+  imports: [IconComponent],
   selector: 'app-english-date-input',
   standalone: true,
   templateUrl: './english-date-input.component.html',

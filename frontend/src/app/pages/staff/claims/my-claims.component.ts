@@ -1,3 +1,4 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
@@ -6,7 +7,7 @@ import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@a
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PaginationComponent } from '../../../components/pagination/pagination.component';
 import { CourseFeeClaimService } from '../../../services/course-fee-claim.service';
@@ -18,7 +19,7 @@ interface ClaimRow extends CourseFeeClaim { courseId: number | null; courseCode:
 
 @Component({
   selector: 'app-my-claims', standalone: true,
-  imports: [SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [IconComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './my-claims.component.html', styleUrl: './my-claims.component.scss'
 })
 export class MyClaimsComponent {
@@ -30,12 +31,13 @@ export class MyClaimsComponent {
   @ViewChild('editor') private editor?: ElementRef<HTMLDialogElement>;
   @ViewChild('receiptInput') private receiptInput?: ElementRef<HTMLInputElement>;
   @ViewChild('certificateInput') private certificateInput?: ElementRef<HTMLInputElement>;
+  private evidenceRequest?: Subscription;
   readonly records = signal<ClaimRow[]>([]);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly success = signal('');
   readonly selected = signal<ClaimRow | null>(null);
-  readonly mode = signal<'edit' | 'withdraw'>('edit');
+  readonly mode = signal<'edit' | 'withdraw' | 'details'>('edit');
   readonly busy = signal(false);
   readonly evidenceLoading = signal(false);
   readonly evidenceError = signal('');
@@ -115,12 +117,22 @@ export class MyClaimsComponent {
     if (mode === 'edit') this.loadEvidence();
   }
 
-  // 编辑时读取原附件；忽略属于已关闭或另一个窗口的迟到响应。
-  // Read original evidence for editing and ignore late responses for closed or different dialogs.
+  // 历史记录只打开只读详情，复用现有附件接口，不提供修改或撤回操作。
+  // Open history in read-only mode using existing evidence endpoints, without edit or withdrawal actions.
+  openDetails(item: ClaimRow): void {
+    if (item.status === 'SUBMITTED' || this.busy() || this.loading() || this.error()) return;
+    this.selected.set(item); this.mode.set('details'); this.clearFiles();
+    this.actionError.set(''); this.evidenceError.set(''); this.evidence.set([]); this.conflict.set(false);
+    this.editor?.nativeElement.showModal(); this.loadEvidence();
+  }
+
+  // 编辑及查看详情时读取附件；取消旧请求，防止重新打开同一记录时混入旧响应。
+  // Load evidence for editing or viewing; cancel old requests so reopening a record cannot mix responses.
   loadEvidence(): void {
     const item = this.selected(); if (!item) return;
+    this.evidenceRequest?.unsubscribe();
     this.evidenceLoading.set(true); this.evidenceError.set(''); const page = this;
-    this.service.getAttachments(item.claimId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.evidenceRequest = this.service.getAttachments(item.claimId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: function (files) { if (page.selected() !== item) return; page.evidence.set(files); page.evidenceLoading.set(false); },
       error: function () { if (page.selected() !== item) return; page.evidenceLoading.set(false); page.evidenceError.set('Unable to load the current attachments. Please try again.'); }
     });
@@ -149,7 +161,7 @@ export class MyClaimsComponent {
   // Save the amount and optional evidence together, retaining pending status without reserving allowance again.
   save(): void {
     const item = this.selected();
-    if (!item || item.status !== 'SUBMITTED' || this.busy() || this.conflict() || this.evidenceLoading() || this.evidenceError()) return;
+    if (!item || this.mode() !== 'edit' || item.status !== 'SUBMITTED' || this.busy() || this.conflict() || this.evidenceLoading() || this.evidenceError()) return;
     const amount = Number(this.amount);
     if (!/^\d{1,8}(\.\d{1,2})?$/.test(this.amount.trim()) || amount <= 0 || !Number.isFinite(amount) || (item.courseFee !== null && Math.round(amount * 100) > Math.round(item.courseFee * 100))) {
       this.actionError.set('Enter a positive amount with up to two decimal places, no greater than the course fee.'); return;
@@ -202,6 +214,7 @@ export class MyClaimsComponent {
   close(): void {
     if (this.busy()) return;
     const reload = this.conflict();
+    this.evidenceRequest?.unsubscribe();
     this.editor?.nativeElement.close(); this.selected.set(null); this.evidenceLoading.set(false); this.clearFiles();
     if (reload) this.load();
   }

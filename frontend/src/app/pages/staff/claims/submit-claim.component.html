@@ -1,12 +1,12 @@
 <section class="claim-page">
-  <header class="page-heading"><h1>Submit Claim</h1><p>Request reimbursement for a completed course you paid for.</p></header>
+  <header class="page-heading"><h1><app-icon class="heading-icon" name="submit-claim" /> Submit Claim</h1><p>Request reimbursement for a completed course you paid for.</p></header>
   @if (success()) { <div class="notice success" role="status">{{ success() }}</div> }
   @if (loadError()) {
     <div class="notice error" role="alert">{{ loadError() }} <app-retry-button (retry)="loadCourses()" [disabled]="loading()" /></div>
   }
   @if (submitError()) {
     <div class="notice error" role="alert">{{ submitError() }}
-      @if (needsRefresh()) { <button type="button" (click)="loadCourses()" [disabled]="loading()">Refresh course options</button> }
+      @if (needsRefresh()) { <button type="button" (click)="loadCourses()" [disabled]="loading()"><app-icon name="refresh" /> Refresh course options</button> }
     </div>
   }
   @if (loading()) { <p class="notice" role="status">Loading your eligible courses…</p> }
@@ -42,7 +42,7 @@
           <span id="amount-error" class="field-error">{{ errors()['amount'] }}</span>
         </div>
       </div>
-      <div class="section-heading"><h2>Supporting documents</h2><p>Upload one receipt and one completion certificate. PDF, PNG or JPEG · up to 10 MB per file.</p></div>
+      <div class="section-heading"><h2><app-icon class="section-icon" name="attachment" /> Supporting documents</h2><p>Upload one receipt and one completion certificate. PDF, PNG or JPEG · up to 10 MB per file.</p></div>
       <div class="attachments">
         <div class="upload-field">
           <label id="receipt-label" for="choose-receipt">Receipt <span class="required-marker" aria-hidden="true">*</span></label><p>Proof of your payment for this course.</p>
@@ -68,7 +68,7 @@
     </fieldset>
     <footer>
       <button class="primary" type="submit" [disabled]="loading() || submitting() || !!loadError() || needsRefresh() || eligibleCourses().length === 0">{{ submitting() ? 'Submitting…' : 'Submit Claim' }}</button>
-      <button class="secondary" type="button" (click)="reset()" [disabled]="submitting()">Reset</button>
+      <button class="secondary" type="button" (click)="reset()" [disabled]="submitting()"><app-icon name="refresh" /> Reset</button>
     </footer>
   </form>
 </section>

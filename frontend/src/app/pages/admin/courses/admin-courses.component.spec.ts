@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { AdminCoursesComponent } from './admin-courses.component';
@@ -127,5 +128,46 @@ describe('Admin course presentation', function () {
     expect(http.put).toHaveBeenCalledTimes(2);
     expect(page.courseEditor()).toBe(false);
     expect(page.notice()).toBe('Course saved.');
+  });
+});
+
+// 实际渲染编辑表单，检查历史保护、字段移除和半天输入规则。
+// Render the editor to verify historical protection, field removal and half-day input rules.
+describe('Course duration and difficulty editor', function () {
+  // 测试 DOM 不提供原生弹窗，使用最小替代保留打开和关闭行为。
+  // Supply native dialog behavior missing from the test DOM.
+  beforeEach(function () {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  });
+  it('edits category and duration without history and locks them when applications exist', async function () {
+    const catalogue = { courses: [{ courseId: 1, courseCode: 'CRS-000001', courseName: 'Internal course',
+      categoryId: 1, domainId: 1, providerId: 1, duration: 1.5, courseFee: 0, difficulty: 'BASIC', active: true }],
+      categories: [{ categoryId: 1, categoryName: 'INTERNAL' }, { categoryId: 2, categoryName: 'EXTERNAL' }],
+      domains: [], providers: [], batches: [{batchId: 3, courseId: 1, startDate: '2030-01-07', startTime: '09:00', duration: 1.5, courseFee: 0, batchSize: 20}] } as unknown as CourseCatalogue;
+    const api = { catalogue: function () { return of(catalogue); } };
+    const http = { get: function () { return of([]); } };
+    TestBed.configureTestingModule({ imports: [AdminCoursesComponent], providers: [
+      {provide: AdminManagementService, useValue: api}, {provide: HttpClient, useValue: http}
+    ] });
+    const fixture = TestBed.createComponent(AdminCoursesComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const page = fixture.componentInstance;
+    page.editCourse(catalogue.courses[0]); fixture.detectChanges(); await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    const duration = element.querySelector<HTMLInputElement>('input[name="duration"]')!;
+    const category = element.querySelector<HTMLSelectElement>('select[name="category"]')!;
+    expect(element.textContent).not.toContain('Standard Training Days');
+    expect(page.courseForm).not.toHaveProperty('standardTrainingDays');
+    expect(duration.readOnly).toBe(false); expect(category.disabled).toBe(false);
+    expect(duration.step).toBe('0.5'); expect(page.previewLevel).toBe(2);
+    page.courseForm.categoryId = 2; page.onCourseCategoryChange(); fixture.detectChanges();
+    expect(duration.step).toBe('1'); expect(page.previewLevel).toBeNull();
+    page.courseForm.duration = 4; page.courseForm.difficulty = 'ADVANCED';
+    expect(page.previewLevel).toBe(5);
+    page.applications.set([{batchId: 3, applicationStatus: 'REJECTED'}] as unknown as Parameters<typeof page.applications.set>[0]);
+    fixture.detectChanges(); await fixture.whenStable();
+    expect(duration.readOnly).toBe(true); expect(category.disabled).toBe(true);
+    page.closeCourse(); fixture.detectChanges();
   });
 });

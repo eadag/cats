@@ -1,10 +1,10 @@
 <section class="profile-page" aria-labelledby="profile-title">
-  <header><h1 id="profile-title">My Profile</h1><p>Your personal details, default training entitlement and account settings.</p></header>
+  <header><h1 id="profile-title"><app-icon class="heading-icon" name="user" /> My Profile</h1><p>Your personal details, default training entitlement and account settings.</p></header>
   @if (loading()) { <p class="notice" role="status">Loading your profile…</p> }
   @if (loadError()) { <div class="notice error" role="alert">{{ loadError() }} <app-retry-button (retry)="load()" /></div> }
   @if (profile(); as person) {
       <section class="profile-card personal-details" aria-labelledby="personal-details-title">
-        <h2 id="personal-details-title">Personal Details</h2>
+        <h2 id="personal-details-title"><app-icon class="section-icon" name="user" /> Personal Details</h2>
         <dl class="detail-grid"><div><dt>Employee ID</dt><dd>{{ person.employeeNumber }}</dd></div>
           <div><dt>Full Name</dt><dd>{{ person.fullName }}</dd></div>
           <div><dt>Email</dt><dd>{{ person.email || 'Not provided' }}</dd></div>
@@ -24,24 +24,30 @@
   }
   <section class="profile-card" aria-label="Account details">
     <div class="account-row"><div><span class="label">Username</span><strong>{{ loading() || loadError() ? '—' : username() }}</strong></div>
-      @if (!editing() && !changed()) { <button class="primary" type="button" (click)="startEditing()" [disabled]="loading() || !!loadError()">Change Password</button> }
+      @if (!changed()) { <button class="primary" type="button" (click)="startEditing()" [disabled]="loading() || !!loadError()">Change Password</button> }
     </div>
     @if (changed()) {
       <div class="notice success" role="status">Your password has been changed. Please sign in again with your new password.</div>
       <a class="primary login-link" [routerLink]="loginPath">Sign In</a>
     }
     @if (editing()) {
+      <dialog #passwordDialog class="password-dialog" aria-labelledby="password-dialog-title" aria-describedby="password-dialog-help" (cancel)="dismissDialog($event)">
+      <header class="dialog-heading">
+        <h2 id="password-dialog-title"><app-icon class="section-icon" name="lock" /> Change Password</h2>
+        <button class="close-dialog" type="button" aria-label="Close change password dialog" [disabled]="busy()" (click)="cancel()"><app-icon name="close" /></button>
+      </header>
       <form (ngSubmit)="save()" novalidate [attr.aria-busy]="busy()">
-        <h2>Change Password</h2><p>Verify your current password to set a new one.</p>
+        <p id="password-dialog-help">Verify your current password to set a new one.</p>
         @if (message()) { <div class="notice error" role="alert">{{ message() }}</div> }
         <fieldset [disabled]="busy() || uncertain()">
-          <label for="current-password">Current password <span class="required-marker" aria-hidden="true">*</span></label><input id="current-password" name="currentPassword" type="password" autocomplete="current-password" [(ngModel)]="currentPassword" required maxlength="72">
+          <label for="current-password">Current password <span class="required-marker" aria-hidden="true">*</span></label><input id="current-password" autofocus name="currentPassword" type="password" autocomplete="current-password" [(ngModel)]="currentPassword" required maxlength="72">
           <label for="new-password">New password <span class="required-marker" aria-hidden="true">*</span></label><input id="new-password" name="newPassword" type="password" autocomplete="new-password" [(ngModel)]="newPassword" required maxlength="72">
           <label for="confirm-password">Confirm new password <span class="required-marker" aria-hidden="true">*</span></label><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" [(ngModel)]="confirmPassword" required maxlength="72">
         </fieldset>
         <p class="help">After saving, you will need to sign in again.</p>
         <footer><button class="primary" type="submit" [disabled]="busy() || uncertain()">{{ busy() ? 'Saving…' : 'Save Password' }}</button><button type="button" (click)="cancel()" [disabled]="busy()">Cancel</button></footer>
       </form>
+      </dialog>
     }
   </section>
 </section>

@@ -1,6 +1,6 @@
 @if (view() === 'catalogue') {
 <section class="apply-course-page" aria-labelledby="page-title">
-  <header class="page-heading"><div><h1 id="page-title">Apply Course</h1><p>Find your next learning opportunity.</p></div><span class="catalogue-count">{{ filteredCourses.length }} courses</span></header>
+  <header class="page-heading"><div><h1 id="page-title"><app-icon class="heading-icon" name="apply" /> Apply Course</h1><p>Find your next learning opportunity.</p></div><span class="catalogue-count">{{ filteredCourses.length }} courses</span></header>
   @if (successMessage()) { <div class="submission-success" role="status">{{ successMessage() }} <a routerLink="/staff/applications">View My Applications</a></div> }
   <div class="course-filters">
     <label class="search-field" for="course-search">Search<input id="course-search" type="search" placeholder="Search course ID or name" [ngModel]="search()" (ngModelChange)="search.set($event); page.set(1)" /></label>
@@ -28,7 +28,7 @@
 </section>
 } @else {
   <section class="course-flow-page">
-    <button type="button" class="back-button" (click)="back()" [disabled]="submitting()">← Back</button>
+    <button type="button" class="back-button" (click)="back()" [disabled]="submitting()"><app-icon name="arrow-left" /><app-icon name="arrow-left" /> Back</button>
     @if (isLoading()) { <p class="list-message" role="status">Loading course details…</p> }
     @else if (errorMessage()) { <div class="list-message" role="alert"><p>{{ errorMessage() }}</p><app-retry-button (retry)="loadCourses()" /></div> }
     @else if (unavailable()) { <div class="empty-state"><h1>Course unavailable</h1><p>This course is no longer available. Return to Apply Course to choose another course.</p></div> }
@@ -112,7 +112,7 @@
     <img class="detail-cover" [src]="cover(row.course)" alt="" (error)="imageFailed($event, row.course)" />
     <div class="detail-introduction"><p>{{ description(row.course) }}</p>
       <div class="rating-summary"><app-course-rating [average]="row.course.averageRating" [count]="row.course.ratingCount ?? 0" /><app-course-level [count]="row.course.gemCount" />
-        @if (row.course.difficulty) { <span>{{ row.course.difficulty | titlecase }} · {{ row.course.standardTrainingDays }} standard training days</span> }
+        @if (row.course.difficulty) { <span>{{ row.course.difficulty | titlecase }}</span> }
       </div>
     </div>
     <dl class="batch-summary">

@@ -115,3 +115,31 @@ describe('Admin course-name details', function () {
     });
   }
 });
+
+// 申请详情直接进入模态框，关闭后保留原列表位置且不提供业务写入操作。
+// Open application details in a modal, retaining list position and keeping the record read-only.
+describe('Admin application details dialog', function () {
+  it('shows the selected application in a modal and dismisses with Escape without changing the page', async function () {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+    const api = { action: vi.fn() }; const claimApi = { getEvidence: vi.fn() };
+    TestBed.configureTestingModule({ imports: [AdminRecordsComponent], providers: [
+      { provide: AdminManagementService, useValue: api },
+      { provide: ClaimApprovalService, useValue: claimApi },
+      { provide: ActivatedRoute, useValue: { snapshot: { data: { recordsKind: 'applications' } } } }
+    ] });
+    const fixture = TestBed.createComponent(AdminRecordsComponent); const page = fixture.componentInstance;
+    vi.spyOn(page, 'ngOnInit').mockImplementation(function () {});
+    page.data.set({ employees: [], applications: [], claims: [], catalogue: { courses: [], batches: [], categories: [], domains: [], providers: [] }, holidays: [] } as unknown as NonNullable<ReturnType<typeof page.data>>);
+    const rows = []; for (let i = 1; i <= 6; i++) rows.push(row(i));
+    page.rows.set(rows); page.page = 2; fixture.detectChanges();
+    fixture.nativeElement.querySelector('.course-details-link').click(); fixture.detectChanges(); await fixture.whenStable();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog[open]');
+    expect(dialog).not.toBeNull(); expect(dialog.getAttribute('aria-label')).toBe('Application Details');
+    expect(dialog.textContent).toContain('APP-000006'); expect(dialog.textContent).toContain('Justification');
+    expect(dialog.querySelector('form')).toBeNull();
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true })); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog')).toBeNull(); expect(page.selected()).toBeNull();
+    expect(page.page).toBe(2); expect(api.action).not.toHaveBeenCalled(); expect(claimApi.getEvidence).not.toHaveBeenCalled();
+  });
+});

@@ -66,7 +66,7 @@ describe('Admin reference forms', function () {
     await fixture.whenStable();
     fixture.detectChanges();
     const page = fixture.componentInstance;
-    expect(fixture.nativeElement.querySelector('h1').textContent).toBe('Course Domains');
+    expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('Course Domains');
     expect(fixture.nativeElement.querySelectorAll('table').length).toBe(1);
     expect(fixture.nativeElement.querySelector('table').getAttribute('aria-label')).toBe('Course Domains');
     expect(fixture.nativeElement.textContent).not.toContain('Course Categories');

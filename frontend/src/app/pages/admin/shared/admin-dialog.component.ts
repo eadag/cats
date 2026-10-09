@@ -1,11 +1,13 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild } from '@angular/core';
 
 // 原生模态弹窗隔离背景操作，并由浏览器管理键盘焦点。
 // Native modal dialogs isolate background interaction and let the browser manage keyboard focus.
 @Component({
+  imports: [IconComponent],
   selector: 'app-admin-dialog', standalone: true,
   template: `<dialog #dialog [attr.aria-label]="title" (cancel)="cancel($event)">
-    <header><h2>{{ title }}</h2><button type="button" aria-label="Close dialog" [disabled]="busy" (click)="dismiss.emit()">×</button></header>
+    <header><h2>{{ title }}</h2><button type="button" aria-label="Close dialog" [disabled]="busy" (click)="dismiss.emit()"><app-icon name="close" /></button></header>
     <div class="content"><ng-content /></div>
   </dialog>`,
   styles: [`

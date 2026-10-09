@@ -1,20 +1,22 @@
+import { IconComponent } from '../icon/icon.component';
 import { LIST_PAGE_SIZE } from './pagination.config';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
 // 所有列表共用编号分页，不使用无限滚动或列表内部滚动条。
 // Share numbered pagination across lists without infinite scrolling or internal list scrollbars.
 @Component({
+  imports: [IconComponent],
   selector: 'app-pagination', standalone: true, styleUrl: './pagination.component.scss',
   template: `
     <nav [attr.aria-label]="label + ' pagination'">
       <span class="range" aria-live="polite">{{ first }}–{{ last }} of {{ totalItems }}</span>
       <div class="pages">
-        <button type="button" [disabled]="current <= 1 || disabled" (click)="select(current - 1)" aria-label="Previous page">‹</button>
+        <button type="button" [disabled]="current <= 1 || disabled" (click)="select(current - 1)" aria-label="Previous page"><app-icon name="chevron-left" /></button>
         @for (number of numbers; track $index) {
           @if (number === 0) { <span aria-hidden="true">…</span> }
           @else { <button type="button" [class.active]="number === current" [attr.aria-current]="number === current ? 'page' : null" [attr.aria-label]="'Page ' + number" [disabled]="disabled || totalItems === 0" (click)="select(number)">{{ number }}</button> }
         }
-        <button type="button" [disabled]="current >= totalPages || disabled || totalItems === 0" (click)="select(current + 1)" aria-label="Next page">›</button>
+        <button type="button" [disabled]="current >= totalPages || disabled || totalItems === 0" (click)="select(current + 1)" aria-label="Next page"><app-icon name="chevron-right" /></button>
       </div>
     </nav>`
 })

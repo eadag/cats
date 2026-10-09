@@ -1,6 +1,6 @@
 <section class="admin-page report-page" aria-labelledby="reports-title">
   <header><div><h2 id="reports-title">Team Reports</h2><p>Read-only reports for your direct team.</p></div>
-    <div class="actions"><button [disabled]="loading()" (click)="load()">Refresh</button><button class="primary" [disabled]="loading() || !!error() || invalidRange || !total" (click)="export()">Export CSV</button></div>
+    <div class="actions"><button [disabled]="loading()" (click)="load()"><app-icon name="refresh" /> Refresh</button><button class="primary" [disabled]="loading() || !!error() || invalidRange || !total" (click)="export()"><app-icon name="download" /> Export CSV</button></div>
   </header>
   <nav class="tabs" aria-label="Report type">
     <button [class.active]="kind === 'attendance'" [attr.aria-pressed]="kind === 'attendance'" (click)="select('attendance')">Course Attendance</button>

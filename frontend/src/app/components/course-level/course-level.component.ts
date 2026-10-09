@@ -11,7 +11,7 @@ import { Component, input } from '@angular/core';
       <path class="bolt" [attr.fill]="'url(#' + gradientId + '-' + bolt + ')'" d="M13.4 1.8 4.2 13h6.4l-.5 9.2L20 10.1h-7Z" />
       <path class="highlight" d="m12.6 4.8-5.3 6.5h4.9" />
     </svg>}</span> } @else { <span class="unrated">Level not set</span> }`,
-  styles: [`.level{display:inline-flex;gap:2px;align-items:center;vertical-align:middle}.level svg{width:var(--lightning-size,19px);height:var(--lightning-size,19px);overflow:visible;filter:drop-shadow(0 0 1px #ff354d99) drop-shadow(0 0 3px #f43f5e66)}.bolt{stroke:#ff9b91;stroke-width:.7;stroke-linejoin:round}.highlight{fill:none;stroke:#ffd4c7;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round;opacity:.85}.unrated{font-size:11px;color:#64748b}`]
+  styles: [`.level{display:inline-flex;gap:2px;align-items:center;vertical-align:middle}.level svg{width:var(--lightning-size,19px);height:var(--lightning-size,19px);overflow:visible;filter:drop-shadow(0 0 1px #ff354d99) drop-shadow(0 0 3px #f43f5e66)}.bolt{stroke:#ff9b91;stroke-width:.7;stroke-linejoin:round}.highlight{fill:none;stroke:#ffd4c7;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round;opacity:.85}.unrated{font-size:var(--text-body);color:#64748b}`]
 })
 export class CourseLevelComponent {
   // 每个组件使用独立渐变 ID，避免同页多个课程图标互相引用。

@@ -87,6 +87,7 @@ describe('Team Training', function () {
     expect(fixture.nativeElement.textContent).not.toContain('no direct reports');
     read.mockReturnValue(of({ year: 2026, members: [] })); page.load(); fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('no direct reports');
     vi.spyOn(service, 'getEmployee').mockReturnValue(throwError(function () { return new HttpErrorResponse({ status: 403 }); }));
+    page.overview.set({ year: 2026, members: [member(1)] });
     page.openMember(member(1)); fixture.detectChanges(); expect(page.detail()).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('no longer available'); expect(fixture.nativeElement.querySelector('.summary').textContent).toContain('—');
   });
@@ -95,4 +96,26 @@ describe('Team Training', function () {
     const fixture = rendered(); const page = fixture.componentInstance; page.openMember(member(1));
     expect(page.detail()).toBeNull(); expect(page.detailError()).toContain('could not be verified');
   });
+  // 验证详情位于所选员工下方，切换或分页时不会残留旧员工资料。
+  // Verify inline placement and clear previous details when toggling employees or changing pages.
+  it('expands beneath the selected row, toggles closed and collapses on employee pagination', function () {
+    const fixture = rendered(); const element: HTMLElement = fixture.nativeElement;
+    const first = element.querySelector<HTMLButtonElement>('.member-row .view')!;
+    first.click(); fixture.detectChanges();
+    expect(first.getAttribute('aria-expanded')).toBe('true');
+    expect(element.querySelectorAll('.member-row').length).toBe(5);
+    expect(element.querySelector('.member-row')!.nextElementSibling!.classList.contains('member-detail-row')).toBe(true);
+    expect(element.querySelector('h1')!.textContent).toContain('Team Training');
+    expect(element.querySelectorAll('.member-detail-row').length).toBe(1);
+    first.click(); fixture.detectChanges();
+    expect(element.querySelector('.member-detail-row')).toBeNull();
+    first.click(); fixture.detectChanges();
+    element.querySelectorAll<HTMLButtonElement>('.member-row .view')[1].click(); fixture.detectChanges();
+    expect(element.querySelectorAll('.member-detail-row').length).toBe(1);
+    expect(element.querySelector('.member-identity')!.textContent).toContain('Employee 02');
+    element.querySelector<HTMLButtonElement>('nav[aria-label="Team members pagination"] [aria-label="Page 2"]')!.click(); fixture.detectChanges();
+    expect(element.querySelector('.member-detail-row')).toBeNull();
+    expect(fixture.componentInstance.selectedMember()).toBeNull();
+  });
+
 });

@@ -1,5 +1,6 @@
+import { IconComponent } from '../../../components/icon/icon.component';
 import { CourseLevelComponent } from '../../../components/course-level/course-level.component';
-import { courseCover, defaultCourseCover } from '../../../models/course-cover';
+import { courseCover } from '../../../models/course-cover';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
@@ -24,7 +25,7 @@ import { adminError, displayName, endDate } from '../shared/admin-format';
 @Component({
   selector: 'app-admin-courses',
   standalone: true,
-  imports: [CourseLevelComponent, SortHeaderComponent, AdminDialogComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
+  imports: [IconComponent, CourseLevelComponent, SortHeaderComponent, AdminDialogComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
   templateUrl: './admin-courses.component.html',
   styleUrls: ['../shared/admin-page.scss', './course-presentation.scss'],
 })
@@ -50,14 +51,12 @@ export class AdminCoursesComponent implements OnInit, OnDestroy {
     courseName: '',
     description: '',
     difficulty: null as 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | null,
-    standardTrainingDays: null as number | null,
     categoryId: null as number | null,
     domainId: null as number | null,
     providerId: null as number | null,
   };
   imageFile: File | null = null;
   imagePreview = '';
-  removeImage = false;
   private objectUrl = '';
   batchForm = { startDate: '', startTime: '09:00', batchSize: 20 as number | null };
   search = '';
@@ -215,7 +214,6 @@ export class AdminCoursesComponent implements OnInit, OnDestroy {
     this.courseForm = {
       description: course?.description ?? '',
       difficulty: course?.difficulty ?? null,
-      standardTrainingDays: course?.standardTrainingDays ?? null,
       courseName: course?.courseName ?? '',
       courseFee: course?.courseFee ?? null,
       duration: course?.duration ?? 1,
@@ -259,8 +257,7 @@ export class AdminCoursesComponent implements OnInit, OnDestroy {
         if (this.imageFile) {
           const form = new FormData(); form.append('image', this.imageFile);
           await firstValueFrom(this.http.put(environment.apiBaseUrl + '/courses/' + saved.courseId + '/image', form));
-        } else if (this.removeImage) {
-          await firstValueFrom(this.http.delete(environment.apiBaseUrl + '/courses/' + saved.courseId + '/image'));
+
         }
       } catch (error) {
         await this.load();
@@ -277,13 +274,15 @@ export class AdminCoursesComponent implements OnInit, OnDestroy {
       this.busy.set(false);
     }
   }
-  // 预览计算与后端规则一致，最终等级以服务器返回为准。
-  // Preview the backend rule; the server remains authoritative for the saved level.
+  // 根据合法的课程时长和难度实时预览等级，与后端使用同一组分数区间。
+  // Preview the level from valid course duration and difficulty using the same scoring bands as the backend.
   get previewLevel(): number | null {
     const form = this.courseForm;
-    if (!form.difficulty || !form.standardTrainingDays) return null;
+    if (!form.difficulty || form.categoryId == null || form.duration == null
+        || !Number.isFinite(form.duration) || form.duration < (this.internalCourse ? 0.5 : 1)
+        || form.duration > 366 || !Number.isInteger(form.duration * (this.internalCourse ? 2 : 1))) return null;
     const difficulty = { BASIC: 1, INTERMEDIATE: 2, ADVANCED: 3 }[form.difficulty];
-    return difficulty + (form.standardTrainingDays <= 1 ? 1 : form.standardTrainingDays <= 3 ? 2 : 3) - 1;
+    return difficulty + (form.duration <= 1 ? 1 : form.duration <= 3 ? 2 : 3) - 1;
   }
 
   // 仅预览选中的图片，保存课程时再上传。
@@ -300,18 +299,11 @@ export class AdminCoursesComponent implements OnInit, OnDestroy {
     this.error.set('');
   }
 
-  // 标记移除，只有按保存才会删除服务器上的图片。
-  // Mark removal without deleting the server cover until Save is pressed.
-  clearImage(): void {
-    this.resetImage(); this.removeImage = true;
-    this.imagePreview = this.selected ? defaultCourseCover(this.selected) : '/images/courses/teamwork.jpg';
-  }
-
   // 释放临时预览 URL，不改变已保存的课程。
   // Release temporary preview URLs without changing the saved course.
   private resetImage(): void {
     if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
-    this.objectUrl = ''; this.imageFile = null; this.removeImage = false;
+    this.objectUrl = ''; this.imageFile = null;
   }
 
   // 离开页面时回收浏览器预览资源。

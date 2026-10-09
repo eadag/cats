@@ -63,9 +63,9 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
     @Override
     @Transactional
     public Course createCourse(String name, Long categoryId, Long domainId, Long providerId,
-            String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, BigDecimal days, BigDecimal courseFee, java.math.BigDecimal duration) {
+            String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, BigDecimal courseFee, java.math.BigDecimal duration) {
         Course course = createCourse(name, categoryId, domainId, providerId, courseFee, duration);
-        course.updatePresentation(description, difficulty, days);
+        course.updatePresentation(description, difficulty);
         return course;
     }
 
@@ -74,9 +74,9 @@ public class CourseServiceImpl implements sg.edu.nus.iss.cats.service.CourseServ
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Course updateCourse(Long id, String name, Long categoryId, Long domainId, Long providerId,
-            String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, BigDecimal days, BigDecimal courseFee, java.math.BigDecimal duration) {
+            String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, BigDecimal courseFee, java.math.BigDecimal duration) {
         Course course = updateCourse(id, name, categoryId, domainId, providerId, courseFee, duration);
-        course.updatePresentation(description, difficulty, days);
+        course.updatePresentation(description, difficulty);
         return course;
     }
 

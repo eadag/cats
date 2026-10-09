@@ -19,12 +19,12 @@ public interface CourseService {
     // 在一个事务中创建课程及卡片资料。
     // Create a course and its card metadata in one transaction.
     Course createCourse(String name, Long categoryId, Long domainId, Long providerId,
-        String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, java.math.BigDecimal days, java.math.BigDecimal courseFee, java.math.BigDecimal duration);
+        String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, java.math.BigDecimal courseFee, java.math.BigDecimal duration);
 
     // 在一个事务中更新课程及卡片资料，保留未替换的图片。
     // Update course and card metadata atomically, retaining any unreplaced image.
     Course updateCourse(Long id, String name, Long categoryId, Long domainId, Long providerId,
-        String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, java.math.BigDecimal days, java.math.BigDecimal courseFee, java.math.BigDecimal duration);
+        String description, sg.edu.nus.iss.cats.enums.CourseDifficulty difficulty, java.math.BigDecimal courseFee, java.math.BigDecimal duration);
 
 
     // 登录后查询所有已启用的课程，供课程列表展示。
