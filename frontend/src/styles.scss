@@ -82,3 +82,8 @@ body :is(#{$error-messages}) > p:last-child { margin-bottom: 0; }
 // Put field errors on their own line and do not render an empty box when the field is valid.
 body .field-error:not(:empty) { display: block; margin-top: 6px; }
 body .field-error:empty { display: none; }
+
+// 无效字段使用统一红框，提示跨越表单网格；滚动时为固定导航留出空间。
+// Outline invalid fields consistently and let feedback span the form grid with room below sticky navigation.
+.validation-invalid { border-color: #e57380 !important; outline: 2px solid #fecdd3; outline-offset: 2px; scroll-margin-block: 150px; }
+.validation-message { grid-column: 1 / -1; flex-basis: 100%; font-weight: 400; text-align: left; }

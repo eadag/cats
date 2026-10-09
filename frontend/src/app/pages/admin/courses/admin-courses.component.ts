@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../../directives/validate-form.directive';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { CourseLevelComponent } from '../../../components/course-level/course-level.component';
 import { courseCover } from '../../../models/course-cover';
@@ -25,7 +26,7 @@ import { adminError, displayName, endDate } from '../shared/admin-format';
 @Component({
   selector: 'app-admin-courses',
   standalone: true,
-  imports: [IconComponent, CourseLevelComponent, SortHeaderComponent, AdminDialogComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
+  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, CourseLevelComponent, SortHeaderComponent, AdminDialogComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
   templateUrl: './admin-courses.component.html',
   styleUrls: ['../shared/admin-page.scss', './course-presentation.scss'],
 })

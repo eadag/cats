@@ -65,7 +65,7 @@
     @if (actionError()) { <div class="message error" role="alert">{{ actionError() }} @if (conflict()) { <button type="button" (click)="reloadLatest()">Reload latest</button> }</div> }
     @if (mode() === 'complete') {
       <p class="completion-note">Tell us what you learned and how you plan to use it at work. Your course will move to Course History after you submit this feedback.</p>
-      <form id="application-complete" class="edit-form" (ngSubmit)="complete()" novalidate>
+      <form appValidateForm id="application-complete" class="edit-form" (ngSubmit)="complete()" novalidate>
         <fieldset class="satisfaction-picker" [disabled]="busy() || conflict()"><legend>Course satisfaction <span class="required-marker" aria-hidden="true">*</span></legend>
           <div class="rating-options">@for (score of ratingOptions; track score) {
             <label [class.lit]="satisfactionRating !== null && score <= satisfactionRating"><input type="radio" name="satisfactionRating" [value]="score" [(ngModel)]="satisfactionRating" required [attr.aria-label]="score + (score === 1 ? ' star' : ' stars')" /><span aria-hidden="true">★</span></label>
@@ -75,15 +75,15 @@
         <textarea id="completion-feedback" name="feedback" [(ngModel)]="feedback" required maxlength="255" rows="5" placeholder="Share your training experience…" aria-describedby="feedback-limit" [disabled]="busy() || conflict()"></textarea>
         <span id="feedback-limit">{{ feedback.length }} / 255 characters</span>
       </form>
-      <footer><button type="button" class="view" [disabled]="busy()" (click)="closeDetails()">Cancel</button><button type="submit" form="application-complete" class="save" [disabled]="busy() || conflict() || !satisfactionRating || !feedback.trim() || feedback.trim().length > 255">{{ busy() ? 'Completing…' : 'Submit Feedback & Complete' }}</button></footer>
+      <footer><button type="button" class="view" [disabled]="busy()" (click)="closeDetails()">Cancel</button><button type="submit" form="application-complete" class="save" [disabled]="busy() || conflict()">{{ busy() ? 'Completing…' : 'Submit Feedback & Complete' }}</button></footer>
     } @else if (mode() === 'edit') {
-      <form id="application-edit" class="edit-form" (ngSubmit)="save()">
+      <form appValidateForm id="application-edit" class="edit-form" (ngSubmit)="save()">
         <label for="edit-justification">Justification <span class="required-marker" aria-hidden="true">*</span></label>
         <textarea id="edit-justification" name="justification" [(ngModel)]="justification" required maxlength="255" rows="3" [disabled]="busy() || conflict()"></textarea>
         <label for="edit-dissemination">Work dissemination <span>(optional)</span></label>
         <textarea id="edit-dissemination" name="dissemination" [(ngModel)]="dissemination" maxlength="1000" rows="3" [disabled]="busy() || conflict()"></textarea>
       </form>
-      <footer><button type="button" class="danger" [disabled]="busy() || conflict()" (click)="requestWithdrawal()">Withdraw application</button><button type="button" class="view" [disabled]="busy()" (click)="closeDetails()">Close</button><button type="submit" form="application-edit" class="save" [disabled]="busy() || conflict() || !justification.trim()">{{ busy() ? 'Saving…' : 'Save changes' }}</button></footer>
+      <footer><button type="button" class="danger" [disabled]="busy() || conflict()" (click)="requestWithdrawal()">Withdraw application</button><button type="button" class="view" [disabled]="busy()" (click)="closeDetails()">Close</button><button type="submit" form="application-edit" class="save" [disabled]="busy() || conflict()">{{ busy() ? 'Saving…' : 'Save changes' }}</button></footer>
     } @else if (mode() === 'withdraw') {
       <p class="withdraw-note">Withdraw this application? Your reserved budget and training days will be returned. The record will remain in My Applications.</p>
       <footer><button type="button" class="view" [disabled]="busy()" (click)="closeDetails()">Keep application</button><button type="button" class="danger" [disabled]="busy() || conflict()" (click)="confirmWithdrawal()">{{ busy() ? 'Withdrawing…' : 'Confirm withdrawal' }}</button></footer>

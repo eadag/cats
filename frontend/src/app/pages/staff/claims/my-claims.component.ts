@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../../directives/validate-form.directive';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
@@ -19,7 +20,7 @@ interface ClaimRow extends CourseFeeClaim { courseId: number | null; courseCode:
 
 @Component({
   selector: 'app-my-claims', standalone: true,
-  imports: [IconComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './my-claims.component.html', styleUrl: './my-claims.component.scss'
 })
 export class MyClaimsComponent {

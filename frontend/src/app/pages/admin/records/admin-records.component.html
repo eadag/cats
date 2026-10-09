@@ -296,7 +296,7 @@
                 Record payment
               </button>
             } @else {
-              <form #payment="ngForm" (ngSubmit)="reimburse()">
+              <form appValidateForm #payment="ngForm" (ngSubmit)="reimburse()">
                 <p class="notice">
                   Confirm that {{ claim.claimAmount | currency: 'SGD' : 'symbol-narrow' }} has
                   already been paid to {{ row.employeeName }}. This records reimbursement; it does
@@ -317,7 +317,7 @@
                 <div class="actions">
                   <button type="button" [disabled]="busy()" (click)="paying.set(false)">
                     Cancel</button
-                  ><button class="primary" [disabled]="payment.invalid || busy()">
+                  ><button class="primary" [disabled]="busy()">
                     Confirm reimbursement
                   </button>
                 </div>

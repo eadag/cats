@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../../directives/validate-form.directive';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
@@ -20,7 +21,7 @@ type PendingEmployee = Pick<TeamApplication, 'employeeId' | 'employeeNumber' | '
 
 @Component({
   selector: 'app-application-approvals', standalone: true,
-  imports: [IconComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './application-approvals.component.html', styleUrl: './application-approvals.component.scss'
 })
 export class ApplicationApprovalsComponent {

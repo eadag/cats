@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../../directives/validate-form.directive';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
@@ -23,7 +24,7 @@ import { AdminMonthComponent } from '../shared/admin-month.component';
 @Component({
   selector: 'app-reference-data',
   standalone: true,
-  imports: [IconComponent, SortHeaderComponent, AdminDialogComponent,
+  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, SortHeaderComponent, AdminDialogComponent,
     EnglishDateInputComponent,
     CommonModule,
     FormsModule,

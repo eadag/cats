@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../../directives/validate-form.directive';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
@@ -12,7 +13,7 @@ import type { PersonalApplication } from '../../../models/personal-application.m
 
 @Component({
   selector: 'app-submit-claim', standalone: true,
-  imports: [IconComponent, RetryButtonComponent, FormsModule, CurrencyPipe, DatePipe],
+  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, RetryButtonComponent, FormsModule, CurrencyPipe, DatePipe],
   templateUrl: './submit-claim.component.html', styleUrl: './submit-claim.component.scss'
 })
 export class SubmitClaimComponent {

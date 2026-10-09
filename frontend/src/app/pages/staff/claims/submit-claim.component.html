@@ -13,7 +13,7 @@
   @else if (!loadError() && eligibleCourses().length === 0) {
     <p class="notice" role="status">No courses are available for a claim. Eligible courses must be completed, require a course fee and have no active or reviewed claim. Internal training is not eligible.</p>
   }
-  <form #claimForm="ngForm" (ngSubmit)="submit()" novalidate class="form-card" [attr.aria-busy]="submitting()">
+  <form appValidateForm #claimForm="ngForm" (ngSubmit)="submit()" novalidate class="form-card" [attr.aria-busy]="submitting()">
     <div class="form-heading"><h2>Claim details</h2><span><span class="required-marker" aria-hidden="true">*</span> Required fields</span></div>
     <fieldset [disabled]="loading() || submitting() || !!loadError() || eligibleCourses().length === 0">
       <div class="fields">
@@ -48,7 +48,7 @@
           <label id="receipt-label" for="choose-receipt">Receipt <span class="required-marker" aria-hidden="true">*</span></label><p>Proof of your payment for this course.</p>
           <input #receiptInput id="claim-receipt" type="file" hidden accept=".pdf,.png,.jpg,.jpeg" (change)="chooseFile('receipt', $event)">
           <div class="file-picker">
-            <button id="choose-receipt" class="choose-file" type="button" (click)="receiptInput.click()" aria-labelledby="receipt-label choose-receipt" aria-describedby="receipt-filename receipt-error" [attr.aria-invalid]="!!errors()['receipt']">Choose file</button>
+            <button data-validation-label="Receipt" [attr.data-required-missing]="!receipt" id="choose-receipt" class="choose-file" type="button" (click)="receiptInput.click()" aria-labelledby="receipt-label choose-receipt" aria-describedby="receipt-filename receipt-error" [attr.aria-invalid]="!!errors()['receipt']">Choose file</button>
             <span id="receipt-filename" class="file-name" aria-live="polite" [title]="receipt?.name || 'No file selected'">{{ receipt?.name || 'No file selected' }}</span>
           </div>
           <span id="receipt-error" class="field-error">{{ errors()['receipt'] }}</span>
@@ -57,7 +57,7 @@
           <label id="certificate-label" for="choose-certificate">Completion certificate <span class="required-marker" aria-hidden="true">*</span></label><p>Proof that you completed this course.</p>
           <input #certificateInput id="claim-certificate" type="file" hidden accept=".pdf,.png,.jpg,.jpeg" (change)="chooseFile('certificate', $event)">
           <div class="file-picker">
-            <button id="choose-certificate" class="choose-file" type="button" (click)="certificateInput.click()" aria-labelledby="certificate-label choose-certificate" aria-describedby="certificate-filename certificate-error" [attr.aria-invalid]="!!errors()['certificate']">Choose file</button>
+            <button data-validation-label="Completion certificate" [attr.data-required-missing]="!certificate" id="choose-certificate" class="choose-file" type="button" (click)="certificateInput.click()" aria-labelledby="certificate-label choose-certificate" aria-describedby="certificate-filename certificate-error" [attr.aria-invalid]="!!errors()['certificate']">Choose file</button>
             <span id="certificate-filename" class="file-name" aria-live="polite" [title]="certificate?.name || 'No file selected'">{{ certificate?.name || 'No file selected' }}</span>
           </div>
           <span id="certificate-error" class="field-error">{{ errors()['certificate'] }}</span>
@@ -68,7 +68,7 @@
     </fieldset>
     <footer>
       <button class="primary" type="submit" [disabled]="loading() || submitting() || !!loadError() || needsRefresh() || eligibleCourses().length === 0">{{ submitting() ? 'Submitting…' : 'Submit Claim' }}</button>
-      <button class="secondary" type="button" (click)="reset()" [disabled]="submitting()"><app-icon name="refresh" /> Reset</button>
+      <button class="secondary" type="button" data-validation-reset (click)="reset()" [disabled]="submitting()"><app-icon name="refresh" /> Reset</button>
     </footer>
   </form>
 </section>

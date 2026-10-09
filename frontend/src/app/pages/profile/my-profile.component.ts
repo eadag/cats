@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../directives/validate-form.directive';
 import { IconComponent } from '../../components/icon/icon.component';
 import { AllowanceCardComponent } from '../staff/home/allowance-card.component';
 import type { MyProfile } from '../../models/profile.model';
@@ -10,7 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProfileService } from '../../services/profile.service';
 
 @Component({
-  selector: 'app-my-profile', standalone: true, imports: [IconComponent, AllowanceCardComponent, RetryButtonComponent, FormsModule, RouterLink],
+  selector: 'app-my-profile', standalone: true, imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, AllowanceCardComponent, RetryButtonComponent, FormsModule, RouterLink],
   templateUrl: './my-profile.component.html', styleUrl: './my-profile.component.scss'
 })
 export class MyProfileComponent {

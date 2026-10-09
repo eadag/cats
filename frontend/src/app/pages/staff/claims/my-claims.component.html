@@ -65,7 +65,7 @@
       </section>
       <footer><button type="button" (click)="close()">Close</button></footer>
     } @else if (mode() === 'edit') {
-      <form (ngSubmit)="save()" novalidate>
+      <form appValidateForm (ngSubmit)="save()" novalidate>
         <fieldset [disabled]="busy() || conflict() || evidenceLoading() || !!evidenceError()">
           <label for="edit-claim-amount">Claim amount (SGD) <span class="required-marker" aria-hidden="true">*</span></label><input id="edit-claim-amount" type="text" inputmode="decimal" name="amount" maxlength="11" [(ngModel)]="amount" required>
           <p class="help">Course fee: {{ item.courseFee !== null ? (item.courseFee | currency:'SGD':'code') : 'Unavailable' }}. The claim amount cannot exceed this fee.</p>

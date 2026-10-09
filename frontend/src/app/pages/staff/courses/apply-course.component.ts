@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../../directives/validate-form.directive';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { CourseRatingComponent } from '../../../components/course-rating/course-rating.component';
@@ -23,7 +24,7 @@ import type { CourseCatalogue, CourseResponse, CourseFilterOption, CourseListRow
 @Component({
   selector: 'app-apply-course',
   standalone: true,
-  imports: [IconComponent, CourseRatingComponent, CourseLevelComponent, RetryButtonComponent, CurrencyPipe, DatePipe, TitleCasePipe, FormsModule, PaginationComponent, RouterLink],
+  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, CourseRatingComponent, CourseLevelComponent, RetryButtonComponent, CurrencyPipe, DatePipe, TitleCasePipe, FormsModule, PaginationComponent, RouterLink],
   templateUrl: './apply-course.component.html',
   styleUrl: './apply-course.component.scss'
 })

@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../directives/validate-form.directive';
 import { IconComponent } from '../../components/icon/icon.component';
 import { BrandComponent } from '../../components/brand/brand.component';
 import { Component, DestroyRef, OnInit, signal } from '@angular/core';
@@ -24,7 +25,7 @@ import type {
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [IconComponent, BrandComponent, ReactiveFormsModule, LoginRobotComponent],
+  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, BrandComponent, ReactiveFormsModule, LoginRobotComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
 })

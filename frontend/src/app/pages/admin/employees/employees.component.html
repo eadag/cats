@@ -74,7 +74,7 @@
       <div class="detail-grid">
         <section class="panel details">
           <h2>Account & Organisation</h2>
-          <form #profile="ngForm" (ngSubmit)="mode() === 'create' ? create() : saveProfile()">
+          <form appValidateForm #profile="ngForm" (ngSubmit)="mode() === 'create' ? create() : saveProfile()">
             <fieldset [disabled]="mode() === 'view' || busy() || loading()">
               @if (mode() === 'create') {
                 <label>Username <span class="required-marker" aria-hidden="true">*</span><input name="username" [(ngModel)]="form.username" required maxlength="255" autocomplete="off" pattern=".*\S.*"></label>
@@ -86,10 +86,10 @@
               <label>Designation <span class="required-marker" aria-hidden="true">*</span><select name="designation" [(ngModel)]="form.designationId" required><option [ngValue]="null" disabled>Select designation</option>@for (item of directory.designations; track item.designationId) { <option [ngValue]="item.designationId">{{ item.designationName }}</option> }</select></label>
               @if (mode() === 'create') {
                 <label>Reporting manager<select name="manager" [(ngModel)]="form.reportingManagerId"><option [ngValue]="null">— None —</option>@for (manager of managers; track manager.employeeId) { <option [ngValue]="manager.employeeId">{{ manager.fullName }}</option> }</select></label>
-                <div class="wide"><span class="field-label">Roles <span class="required-marker" aria-hidden="true">*</span></span><div class="role-options">@for (role of directory.roles; track role.roleId) { <label><input type="checkbox" [checked]="form.roleIds.includes(role.roleId)" (change)="toggleNewRole(role, $any($event.target).checked)">{{ role.roleName | titlecase }}</label> }</div></div>
+                <div class="wide"><span class="field-label">Roles <span class="required-marker" aria-hidden="true">*</span></span><div class="role-options" data-required-group data-validation-label="Role">@for (role of directory.roles; track role.roleId) { <label><input type="checkbox" [checked]="form.roleIds.includes(role.roleId)" (change)="toggleNewRole(role, $any($event.target).checked)">{{ role.roleName | titlecase }}</label> }</div></div>
               }
             </fieldset>
-            @if (mode() !== 'view') { <p class="hint">Changing designation does not reset an existing balance.</p><button class="primary" type="submit" [disabled]="profile.invalid || busy() || loading() || (mode() === 'create' && !form.roleIds.length)">{{ mode() === 'create' ? 'Create employee' : 'Save profile' }}</button> }
+            @if (mode() !== 'view') { <p class="hint">Changing designation does not reset an existing balance.</p><button class="primary" type="submit" [disabled]="busy() || loading()">{{ mode() === 'create' ? 'Create employee' : 'Save profile' }}</button> }
           </form>
           @if (selected(); as row) {
             <div class="section-break">
@@ -99,7 +99,7 @@
                 <button [disabled]="busy() || loading()" (click)="saveManager()">Save manager</button>
               }
             </div>
-            <div class="section-break"><h3>Roles</h3><div class="role-options">
+            <div class="section-break"><h3>Roles</h3><div class="role-options" data-required-group data-validation-label="Role">
               @for (role of directory.roles; track role.roleId) {
                 <div class="role-card"><span>{{ role.roleName | titlecase }}</span><small>{{ hasRole(row.employee, role.roleName) ? 'Assigned' : 'Not assigned' }}</small>
                   @if (mode() === 'edit') { <button [disabled]="busy() || loading() || (hasRole(row.employee, role.roleName) && (row.employee.roles.length === 1 || (row.employee.employeeId === directory.currentId && role.roleName.toUpperCase() === 'ADMIN')))" (click)="changeRole(role)">{{ hasRole(row.employee, role.roleName) ? 'Remove' : 'Assign' }}</button> }
@@ -115,10 +115,10 @@
               <div class="balance-summary"><div><strong>{{ balance.remainingDays | number:'1.0-2' }}</strong><span>days remaining</span></div><div><strong>{{ balance.remainingBalance | currency:'SGD':'symbol-narrow':'1.0-2' }}</strong><span>SGD remaining</span></div></div>
               <p class="reference">Allocation designation: <strong>{{ designation(balance.budgetDesignationId)?.designationName }}</strong><br>{{ designation(balance.budgetDesignationId)?.annualEntitledDays }} days · {{ designation(balance.budgetDesignationId)?.annualEntitledBudget | number:'1.2-2' }} SGD</p>
               @if (mode() === 'edit') {
-                <form #balanceForm="ngForm" (ngSubmit)="saveBalance()"><fieldset [disabled]="busy() || loading()">
+                <form appValidateForm #balanceForm="ngForm" (ngSubmit)="saveBalance()"><fieldset [disabled]="busy() || loading()">
                   <label>Remaining days <span class="required-marker" aria-hidden="true">*</span><input type="number" name="days" [(ngModel)]="balanceDays" required min="0" max="99999999.99" step="0.01" pattern="[0-9]+(\.[0-9]{1,2})?"></label>
                   <label>Remaining budget (SGD) <span class="required-marker" aria-hidden="true">*</span><input type="number" name="amount" [(ngModel)]="balanceAmount" required min="0" max="99999999.99" step="0.01" pattern="[0-9]+(\.[0-9]{1,2})?"></label>
-                </fieldset><p class="hint">These values replace the current remaining amounts. They do not change the designation defaults.</p><button class="primary" [disabled]="balanceForm.invalid || busy() || loading()">Save remaining balance</button></form>
+                </fieldset><p class="hint">These values replace the current remaining amounts. They do not change the designation defaults.</p><button class="primary" [disabled]="busy() || loading()">Save remaining balance</button></form>
               }
             } @else {
               <p class="empty">{{ row.balanceFailed ? 'Balance could not be loaded. Refresh to try again.' : 'No training balance has been initialised.' }}</p>

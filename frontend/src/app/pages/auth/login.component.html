@@ -43,27 +43,23 @@
             <h1 id="login-title">Welcome back<span>.</span></h1>
             <p>{{ mode() === 'ADMIN' ? 'Manage your people, courses and training in one place.' : 'Your next learning adventure starts here.' }}</p>
           </header>
-          <form [formGroup]="loginForm" (ngSubmit)="onSubmit(usernameInput.value, passwordInput.value)" [attr.aria-busy]="isSubmitting()" novalidate>
+          <form appValidateForm [formGroup]="loginForm" (ngSubmit)="onSubmit(usernameInput.value, passwordInput.value)" [attr.aria-busy]="isSubmitting()" novalidate>
             <div class="form-field">
               <label for="username">Username <span class="required-marker" aria-hidden="true">*</span></label>
               <div class="input-wrap">
                 <app-icon name="user" class="input-icon" />
-                <input #usernameInput id="username" name="username" type="text" formControlName="username" placeholder="Enter your username" autocomplete="username" autocapitalize="none" spellcheck="false" required [readOnly]="isSubmitting()" (focus)="usernameFocused.set(true)" (blur)="usernameFocused.set(false)" [attr.aria-invalid]="loginForm.controls.username.invalid && loginForm.controls.username.touched" [attr.aria-describedby]="loginForm.controls.username.invalid && loginForm.controls.username.touched ? 'username-error' : null">
+                <input #usernameInput id="username" name="username" type="text" formControlName="username" placeholder="Enter your username" autocomplete="username" autocapitalize="none" spellcheck="false" required [readOnly]="isSubmitting()" (focus)="usernameFocused.set(true)" (blur)="usernameFocused.set(false)" [attr.aria-invalid]="loginForm.controls.username.invalid && loginForm.controls.username.touched">
               </div>
-              @if (loginForm.controls.username.invalid && loginForm.controls.username.touched) {
-                <p id="username-error" class="field-error">{{ loginForm.controls.username.hasError('required') ? 'Username is required.' : 'Username must not exceed 255 characters.' }}</p>
-              }
             </div>
             <div class="form-field" (focusin)="passwordFocused.set(true)" (focusout)="leavePasswordField($event)">
               <label for="password">Password <span class="required-marker" aria-hidden="true">*</span></label>
               <div class="input-wrap">
                 <app-icon name="lock" class="input-icon" />
-                <input #passwordInput id="password" name="password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Enter your password" autocomplete="current-password" required [readOnly]="isSubmitting()" [attr.aria-invalid]="loginForm.controls.password.invalid && loginForm.controls.password.touched" [attr.aria-describedby]="loginForm.controls.password.invalid && loginForm.controls.password.touched ? 'password-error' : null">
+                <input #passwordInput id="password" name="password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Enter your password" autocomplete="current-password" required [readOnly]="isSubmitting()" [attr.aria-invalid]="loginForm.controls.password.invalid && loginForm.controls.password.touched">
                 <button class="password-toggle" type="button" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'" [attr.aria-pressed]="showPassword()" aria-controls="password" [disabled]="isSubmitting()" (click)="togglePassword()">
                   <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
                 </button>
               </div>
-              @if (loginForm.controls.password.invalid && loginForm.controls.password.touched) { <p id="password-error" class="field-error">Password is required.</p> }
             </div>
             @if (errorMessage()) { <p class="login-error" role="alert">{{ errorMessage() }}</p> }
             <button class="submit-button" type="submit" [disabled]="isSubmitting()"><span>{{ isSubmitting() ? 'Signing in...' : 'Sign in as ' + (mode() === 'ADMIN' ? 'Admin' : 'Staff') }}</span>@if (isSubmitting()) { <span aria-hidden="true">···</span> } @else { <app-icon name="arrow-right" /> }</button>

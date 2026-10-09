@@ -60,7 +60,7 @@
   @if (editing()) {
     <app-admin-dialog [title]="(editId == null ? 'Add ' : 'Edit ') + config.singular" [busy]="busy()" (dismiss)="editing.set(false); error.set('')">
       @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
-      <form #formRef="ngForm" (ngSubmit)="save()">
+      <form appValidateForm #formRef="ngForm" (ngSubmit)="save()">
         <fieldset class="form-grid" [disabled]="busy() || loading()">
           @for (field of config.fields; track field.key) {
             <label
@@ -98,7 +98,7 @@
         </fieldset>
         <div class="actions">
           <button type="button" [disabled]="busy()" (click)="editing.set(false); error.set('')">Cancel</button
-          ><button class="primary" [disabled]="formRef.invalid || busy() || loading()">
+          ><button class="primary" [disabled]="busy() || loading()">
             Save {{ config.singular }}
           </button>
         </div>

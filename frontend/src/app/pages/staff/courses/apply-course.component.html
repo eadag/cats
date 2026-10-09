@@ -35,7 +35,7 @@
     @else if (view() === 'application') {
       <div class="course-panel" aria-labelledby="application-title">
         @if (selected(); as row) {
-    <form (ngSubmit)="submitApplication()" #applicationForm="ngForm" [attr.aria-busy]="submitting()">
+    <form appValidateForm (ngSubmit)="submitApplication()" #applicationForm="ngForm" [attr.aria-busy]="submitting()">
       <header><p class="eyebrow">COURSE APPLICATION</p><h1 id="application-title">{{ row.course.courseName }}</h1><p>Review the batch details and tell your manager why you would like to attend.</p></header>
       <dl class="batch-summary">
         <div><dt>Course ID</dt><dd>{{ row.course.courseCode }}</dd></div>
@@ -84,7 +84,7 @@
       }
       <footer>
         <button type="button" class="secondary-button" [disabled]="submitting()" (click)="back()">Cancel</button>
-        <button type="submit" class="submit-button" [disabled]="submitting() || applicationForm.invalid || !justification.trim() || !canApply(row)">{{ submitting() ? 'Submitting...' : 'Submit Application' }}</button>
+        <button type="submit" class="submit-button" [disabled]="submitting() || batchesFor(row.course).length === 0 || (row.batch !== null && !canApply(row))">{{ submitting() ? 'Submitting...' : 'Submit Application' }}</button>
       </footer>
     </form>
 

@@ -107,7 +107,7 @@
   }
 </main>
 
-<dialog #details (cancel)="onCancel($event)" aria-labelledby="dialog-title" [attr.aria-busy]="busy()">
+<dialog appValidateForm #details (cancel)="onCancel($event)" aria-labelledby="dialog-title" [attr.aria-busy]="busy()">
   @if (selected(); as item) {
     <header class="dialog-heading"><div><p>APPLICATION {{ item.applicationNumber }}</p><h2 id="dialog-title">{{ isPending(item) ? 'Review Application' : 'Application Details' }}</h2></div>
       <button type="button" class="close" aria-label="Close application details" [disabled]="busy()" (click)="close()"><app-icon name="close" /></button></header>
@@ -145,8 +145,8 @@
     <footer><button type="button" class="secondary" [disabled]="busy()" (click)="close()">Close</button>
       @if (needsReload()) { <button type="button" class="primary" (click)="reloadLatest()">Reload Latest</button> }
       @else if (isPending(item)) {
-        <button type="button" class="danger" [disabled]="busy()" (click)="review('reject')">{{ submitting() === 'reject' ? 'Rejecting…' : 'Reject' }}</button>
-        <button type="button" class="primary" [disabled]="busy() || !item.canApprove" (click)="review('approve')">{{ submitting() === 'approve' ? 'Approving…' : 'Approve' }}</button>
+        <button type="button" class="danger" [disabled]="busy()" data-validate-action (click)="review('reject')">{{ submitting() === 'reject' ? 'Rejecting…' : 'Reject' }}</button>
+        <button type="button" class="primary" [disabled]="busy() || !item.canApprove" data-validate-action (click)="review('approve')">{{ submitting() === 'approve' ? 'Approving…' : 'Approve' }}</button>
       }
     </footer>
   }

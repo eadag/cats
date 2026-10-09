@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../../directives/validate-form.directive';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
@@ -19,7 +20,7 @@ interface OrganisationNode {
 }
 
 @Component({ selector: 'app-approval-hierarchy', standalone: true,
-  imports: [IconComponent, SortControlComponent, AdminDialogComponent, RetryButtonComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './approval-hierarchy.component.html', styleUrl: './approval-hierarchy.component.scss' })
+  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, SortControlComponent, AdminDialogComponent, RetryButtonComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './approval-hierarchy.component.html', styleUrl: './approval-hierarchy.component.scss' })
 export class ApprovalHierarchyComponent implements OnInit {
   readonly reviewSort = new ListSort('fullName');
 

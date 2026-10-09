@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../../directives/validate-form.directive';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
@@ -38,7 +39,7 @@ export interface AdminRecordRow {
 @Component({
   selector: 'app-admin-records',
   standalone: true,
-  imports: [AdminDialogComponent, IconComponent, SortHeaderComponent, SortControlComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
+  imports: [ValidateFormDirective, ValidationFieldDirective, AdminDialogComponent, IconComponent, SortHeaderComponent, SortControlComponent, EnglishDateInputComponent, CommonModule, FormsModule, PaginationComponent],
   templateUrl: './admin-records.component.html',
   styleUrl: '../shared/admin-page.scss',
 })

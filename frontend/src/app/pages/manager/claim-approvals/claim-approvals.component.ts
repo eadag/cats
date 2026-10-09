@@ -1,3 +1,4 @@
+import { ValidateFormDirective, ValidationFieldDirective } from '../../../directives/validate-form.directive';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
@@ -19,7 +20,7 @@ type Section = 'pending' | 'history';
 
 @Component({
   selector: 'app-claim-approvals', standalone: true,
-  imports: [IconComponent, SortHeaderComponent, SortControlComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, SortHeaderComponent, SortControlComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './claim-approvals.component.html', styleUrl: './claim-approvals.component.scss'
 })
 export class ClaimApprovalsComponent {

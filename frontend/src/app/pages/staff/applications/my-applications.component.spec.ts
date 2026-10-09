@@ -296,7 +296,11 @@ describe('My Applications pagination', function () {
     }
     expect(service.completions.length).toBe(0);
 
-    expect(fixture.nativeElement.querySelector('button[form="application-complete"]').disabled).toBe(true);
+    const submitButton: HTMLButtonElement = fixture.nativeElement.querySelector('button[form="application-complete"]');
+    expect(submitButton.disabled).toBe(false);
+    submitButton.click(); fixture.detectChanges();
+    expect(service.completions.length).toBe(0);
+    expect(fixture.nativeElement.querySelector('.validation-message')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('table.history-table')).toBeNull();
   });
 
