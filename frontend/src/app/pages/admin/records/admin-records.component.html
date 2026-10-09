@@ -191,15 +191,12 @@
       </div>
     </section>
     @if (selected(); as row) {
-      @if (claimsMode) {
+      <app-admin-dialog [title]="claimsMode ? 'Claim Details' : 'Application Details'" [busy]="busy() || detailLoading()" (dismiss)="selected.set(null)">
         <ng-container [ngTemplateOutlet]="recordDetails" />
-      } @else {
-        <app-admin-dialog title="Application Details" [busy]="busy() || detailLoading()" (dismiss)="selected.set(null)">
-          <ng-container [ngTemplateOutlet]="recordDetails" />
-        </app-admin-dialog>
-      }
+      </app-admin-dialog>
       <ng-template #recordDetails>
       <section class="panel editor">
+        @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
         <div class="panel-heading">
           <h2>{{ row.employeeName }} · {{ row.courseName }}</h2>
           <button [disabled]="busy() || detailLoading()" (click)="selected.set(null)">

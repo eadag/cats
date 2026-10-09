@@ -79,3 +79,14 @@ th:nth-child(7) { width: 15%; }
 .evidence-file { display: grid; gap: 5px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; margin-top: 10px; }
 .evidence-file strong { font-size: var(--text-body); font-weight: 500; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .claim-details { grid-template-columns: 1fr; } }
+
+// 搜索框为完整提示及清除按钮预留空间，窄屏换行而不是压缩文字。
+// Reserve room for the full search hint and clear button; wrap controls instead of squeezing text.
+.list-heading, .filters { flex-wrap:wrap; }
+.filters { max-width:100%; min-width:min(100%, var(--search-field-width)); }
+.list-heading label:has(input[type="search"]) { width:var(--search-field-width); max-width:100%; min-width:0; }
+input[type="search"] { box-sizing:border-box; width:100%; min-width:0; }
+@media (max-width:600px) {
+  .filters { width:100%; }
+  .list-heading label:has(input[type="search"]) { width:100%; flex-basis:100%; }
+}

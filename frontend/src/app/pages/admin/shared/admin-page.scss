@@ -396,3 +396,14 @@ footer {
 @media (max-width: 600px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+// 管理列表及经理报表共享搜索宽度，网格布局中为搜索保留两列。
+// Share a readable search width across Admin lists and Manager reports, spanning two grid columns.
+.filters label:has(input[type="search"]) { flex:2 1 var(--search-field-width); min-width:min(100%, var(--search-field-width)); }
+.filters input[type="search"] { box-sizing:border-box; width:100%; }
+@media(max-width:1100px) {
+  .filters label:has(input[type="search"]) { grid-column:span 2; min-width:0; }
+}
+@media(max-width:600px) {
+  .filters label:has(input[type="search"]) { grid-column:1 / -1; }
+}

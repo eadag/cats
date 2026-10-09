@@ -9,7 +9,6 @@ p { color: #64748b; font-size: var(--text-body); line-height: 1.6; margin-top: 7
 .list-card { background: white; border: 1px solid #e2e8f0; border-radius: 12px; }
 input, select { font: inherit; font-size: var(--text-body); padding: 9px 10px; border: 1px solid #dbe3ee; border-radius: 7px; background: #f8fafc; color: #334155; max-width: 100%; }
 input { width: 220px; } button { font: inherit; cursor: pointer; }
-.view { border: 1px solid #bfdbfe; border-radius: 6px; background: #eff6ff; color: #234f87; font-size: var(--text-body); padding: 7px 11px; }
 button:disabled { opacity: .5; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
@@ -28,7 +27,7 @@ dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 40px);
 .close { border: 0; background: none; color: #64748b; font-size: 24px; }
 .details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin-block: 20px; }.wide { grid-column: 1 / -1; }
 dt { font-size: var(--text-body); color: #64748b; } dd { margin: 5px 0 0; font-size: var(--text-body); white-space: pre-wrap; overflow-wrap: anywhere; } footer { text-align: right; }
-@media (max-width: 600px) { .team-page { padding: 20px 12px; } .list-heading { padding: 14px; } .summary { gap: 8px; } .summary article { padding: 12px; } .summary strong { font-size: 17px; } th, td { padding-inline: 4px; } .view { padding-inline: 5px; } }
+@media (max-width: 600px) { .team-page { padding: 20px 12px; } .list-heading { padding: 14px; } .summary { gap: 8px; } .summary article { padding: 12px; } .summary strong { font-size: 17px; } th, td { padding-inline: 4px; } }
 
 // 为业务编号预留空间，表头可换行，数据保持单行。
 // Reserve space for business numbers; headings may wrap while values stay on one line.
@@ -49,13 +48,12 @@ dt { font-size: var(--text-body); color: #64748b; } dd { margin: 5px 0 0; font-s
 // 详情嵌入员工表格，只展开当前员工，内外两张表的列宽互不影响。
 // Embed the selected employee's details while keeping the nested table widths independent.
 .members-table > thead > tr > th:nth-child(1) { width: 4%; }
-.members-table > thead > tr > th:nth-child(2) { width: 13%; }
-.members-table > thead > tr > th:nth-child(3) { width: 17%; }
-.members-table > thead > tr > th:nth-child(4) { width: 16%; }
-.members-table > thead > tr > th:nth-child(5) { width: 14%; }
-.members-table > thead > tr > th:nth-child(6) { width: 10%; }
-.members-table > thead > tr > th:nth-child(7) { width: 15%; }
-.members-table > thead > tr > th:nth-child(8) { width: 11%; }
+.members-table > thead > tr > th:nth-child(2) { width: 14%; }
+.members-table > thead > tr > th:nth-child(3) { width: 21%; }
+.members-table > thead > tr > th:nth-child(4) { width: 18%; }
+.members-table > thead > tr > th:nth-child(5) { width: 16%; }
+.members-table > thead > tr > th:nth-child(6) { width: 11%; }
+.members-table > thead > tr > th:nth-child(7) { width: 16%; }
 .member-row.expanded { background: #eaf3ff; }
 .member-row:hover { background: #f1f6fd; }
 .expand-cell { padding-inline: 4px; text-align: center; }
@@ -70,6 +68,17 @@ dt { font-size: var(--text-body); color: #64748b; } dd { margin: 5px 0 0; font-s
 .member-identity p { font-size: var(--text-body); }
 .avatar { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #dbeafe, #c7d2fe); color: #2454a6; font-weight: 700; font-size: 16px; }
 .metric-icon { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 9px; color: #2563eb; background: #edf4ff; }
-@media (max-width: 1000px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .members-table > tbody > .member-row > td { padding-inline: 6px; } .member-row .view { padding: 7px 5px; font-size: var(--text-body); } }
+@media (max-width: 1000px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .members-table > tbody > .member-row > td { padding-inline: 6px; } }
 @media (max-width: 600px) { .member-detail-row > td { padding-inline: 4px; } .member-details { padding: 12px 8px; } .summary { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
+
+// 搜索框为完整提示及清除按钮预留空间，窄屏换行而不是压缩文字。
+// Reserve room for the full search hint and clear button; wrap controls instead of squeezing text.
+.list-heading, .filters { flex-wrap:wrap; }
+.filters { max-width:100%; min-width:min(100%, var(--search-field-width)); }
+.list-heading label:has(input[type="search"]) { width:var(--search-field-width); max-width:100%; min-width:0; }
+input[type="search"] { box-sizing:border-box; width:100%; min-width:0; }
+@media (max-width:600px) {
+  .filters { width:100%; }
+  .list-heading label:has(input[type="search"]) { width:100%; flex-basis:100%; }
+}

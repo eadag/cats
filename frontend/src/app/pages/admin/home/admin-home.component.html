@@ -55,12 +55,18 @@
     <section class="panel activity" aria-labelledby="activity-heading">
       <div class="panel-heading"><h2 id="activity-heading"><app-icon class="section-icon" name="history" /> Recent Activity</h2><span class="caption">Latest recorded training events</span></div>
       @if (home.activities.length) {
-        <app-sort-control [sorter]="activitySort" label="Recent activity" [options]="[{key: 'occurredAt', label: 'Date'}, {key: 'kind', label: 'Type'}, {key: 'description', label: 'Description'}]" (sortChange)="activityPage.set(1)" />
-<ul class="activity-list">
-          @for (item of visibleActivity; track item.key) {
-            <li><time [attr.datetime]="item.occurredAt" [title]="item.occurredAt">{{ item.occurredAt | date:'dd MMM yyyy' }}</time><span class="activity-kind" [attr.data-kind]="item.kind">{{ activityLabel(item.kind) }}</span><p [title]="item.description">{{ item.description }}</p></li>
-          }
-        </ul>
+        <table class="activity-table" aria-label="Recent activity">
+          <thead><tr>
+            <th class="activity-date" appSortHeader [sorter]="activitySort" sortKey="occurredAt" (sortChange)="activityPage.set(1)">Date</th>
+            <th class="activity-type" appSortHeader [sorter]="activitySort" sortKey="kind" (sortChange)="activityPage.set(1)">Type</th>
+            <th scope="col">Description</th>
+          </tr></thead>
+          <tbody>
+            @for (item of visibleActivity; track item.key) {
+              <tr><td><time [attr.datetime]="item.occurredAt" [title]="item.occurredAt">{{ item.occurredAt | date:'dd MMM yyyy' }}</time></td><td><span class="activity-kind" [attr.data-kind]="item.kind">{{ activityLabel(item.kind) }}</span></td><td [title]="item.description">{{ item.description }}</td></tr>
+            }
+          </tbody>
+        </table>
         <app-pagination label="Recent activity" [totalItems]="home.activities.length" [pageSize]="pageSize" [page]="currentPage" (pageChange)="activityPage.set($event)" />
       } @else { <p class="empty">No training activity has been recorded yet.</p> }
     </section>

@@ -44,10 +44,16 @@ ul { list-style: none; padding: 0; margin: 16px 0 0; }
 .alert-list a { margin-left: auto; flex-shrink: 0; }
 .alert-icon { display: grid; place-items: center; min-width: 34px; height: 34px; border-radius: 8px; background: #fbf2df; color: #9a722c; font-size: 19px; }
 .activity { margin-top: 24px; }
-.activity-list li { display: flex; align-items: center; gap: 16px; min-height: 56px; border-bottom: 1px solid #f0f3f7; }
-.activity-list time { font-size: var(--text-body); color: #788598; width: 86px; flex-shrink: 0; }
-.activity-list p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-body); }
-.activity-kind { width: 86px; flex-shrink: 0; padding: 5px; text-align: center; border-radius: 5px; background: #eef3fb; color: #355e8c; font-size: var(--text-body); }
+// 动态采用固定列宽表格，复用排序表头并保留每页十条。
+// Use a fixed-layout activity table with shared sortable headers and ten rows per page.
+.activity-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 18px; text-align: left; font-size: var(--text-body); }
+.activity-table th { padding: 13px 14px; background: #f1f5fa; color: #53647a; border-block: 1px solid #e1e6ed; font-weight: 600; }
+.activity-table td { padding: 14px; border-bottom: 1px solid #edf1f6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.activity-table .activity-date { width: 145px; }
+.activity-table .activity-type { width: 150px; }
+.activity-table time { color: #64748b; }
+.activity-table tbody tr:hover { background: #f8fafc; }
+.activity-kind { display: inline-block; min-width: 86px; padding: 5px; text-align: center; border-radius: 5px; background: #eef3fb; color: #355e8c; font-size: var(--text-body); }
 .activity-kind[data-kind=APPROVED], .activity-kind[data-kind=COMPLETED] { background: #e9f6ef; color: #26734f; }
 .activity-kind[data-kind=REJECTED] { background: #fff0ed; color: #b34439; }
 .activity-kind[data-kind=PAYMENT] { background: #e6f6f7; color: #247880; }
@@ -59,4 +65,4 @@ footer { margin-top: 28px; color: #788598; font-size: var(--text-body); }
 // 小屏保持完整信息，缩紧卡片并将概要区纵向排列。
 // Retain all content on smaller screens with compact cards and a stacked overview.
 @media (max-width: 1100px) { .stat { padding: 16px; } .overview { grid-template-columns: 1fr; } .budget-content { justify-content: center; } }
-@media (max-width: 700px) { .home { padding: 22px 12px; } .welcome { align-items: flex-start; flex-direction: column; } .stats { gap: 10px; grid-template-columns: repeat(2,minmax(0,1fr)); } .stat:last-child { grid-column: 1 / -1; } .panel { padding: 18px; } .caption { display: none; } .activity-list li { gap: 8px; } .activity-kind { width: 68px; } .ring { width: 155px; height: 155px; padding: 17px; } .budget-content { gap: 18px; } }
+@media (max-width: 700px) { .home { padding: 22px 12px; } .welcome { align-items: flex-start; flex-direction: column; } .stats { gap: 10px; grid-template-columns: repeat(2,minmax(0,1fr)); } .stat:last-child { grid-column: 1 / -1; } .panel { padding: 18px; } .caption { display: none; } .activity-table .activity-date { width: 104px; } .activity-table .activity-type { width: 108px; } .activity-table th, .activity-table td { padding: 10px 5px; } .activity-kind { min-width: 0; } .ring { width: 155px; height: 155px; padding: 17px; } .budget-content { gap: 18px; } }

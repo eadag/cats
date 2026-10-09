@@ -11,10 +11,39 @@
     <div class="workspace">
       <section class="panel chart-panel">
         <div class="panel-heading"><h2>Organisation chart</h2><button [disabled]="busy() || loading()" (click)="load()"><app-icon name="refresh" /> Refresh</button></div>
-          <div class="chart-tools"><label>View employee / team<select [ngModel]="focusId()" (ngModelChange)="focus($event)" [disabled]="busy() || loading()"><option [ngValue]="null" disabled>Select an employee</option>@for (item of employees(); track item.employeeId) { <option [ngValue]="item.employeeId">{{ item.fullName }}{{ !item.isActive ? ' (Inactive)' : '' }}</option> }</select></label>
+          <div class="chart-tools"><label>View employee / team<select [ngModel]="focusId()" (ngModelChange)="focus($event)" [disabled]="busy() || loading()"><option [ngValue]="null">Entire company</option>@for (item of employees(); track item.employeeId) { <option [ngValue]="item.employeeId">{{ item.fullName }}{{ !item.isActive ? ' (Inactive)' : '' }}</option> }</select></label>
+            @if (focusId() !== null) { <button [disabled]="busy() || loading()" (click)="focus(null)">Entire company</button> }
             <button [disabled]="!employee(focused?.reportingManagerId ?? null) || busy() || loading()" (click)="up()">↑ Up one level</button>
           </div>
-          @if (focused; as root) {
+          @if (focusId() === null && employees().length) {
+            <div class="chart-context">Entire company · {{ employees().length }} employees · All reporting levels</div>
+            <div class="org-chart company-forest" aria-label="Reporting organisation chart">
+              @for (node of teamRoots; track node.employee.employeeId) {
+                <section class="company-root" [attr.aria-label]="node.employee.fullName + ' reporting structure'">
+                  <div class="root-node"><ng-container *ngTemplateOutlet="person; context: { $implicit: node.employee }" /></div>
+                  @if (node.children.length) {
+                    <div class="company-branches">
+                      @for (branch of node.children; track branch.employee.employeeId) {
+                        <div class="company-branch"><ng-container *ngTemplateOutlet="fullTree; context: { $implicit: branch }" /></div>
+                      }
+                    </div>
+                  }
+                </section>
+              }
+              @if (independentRoots.length) {
+                <section class="independent-employees" aria-labelledby="independent-heading">
+                  <h3 id="independent-heading">Employees without a direct manager</h3>
+                  <p>Independent employees with no direct reports.</p>
+                  <div class="independent-grid">
+                    @for (node of independentRoots; track node.employee.employeeId) {
+                      <div><ng-container *ngTemplateOutlet="person; context: { $implicit: node.employee }" /></div>
+                    }
+                  </div>
+                </section>
+              }
+            </div>
+            <div class="legend"><span><i class="manager-dot"></i> Manager</span><span><i></i> Employee</span><span><i class="inactive-dot"></i> Inactive</span><small>All employees are shown. Click a card to change its reporting manager.</small></div>
+          } @else if (focused; as root) {
             <div class="chart-context">@if (root.reportingManagerId == null) { No reporting manager · independent root } @else { Reports to {{ employee(root.reportingManagerId)?.fullName ?? 'an unavailable employee' }} }</div>
             <div class="org-chart" aria-label="Reporting organisation chart" [attr.aria-busy]="loading()">
               <div class="root-node"><ng-container *ngTemplateOutlet="person; context: { $implicit: root }" /></div>
@@ -77,4 +106,17 @@
     <span class="avatar" aria-hidden="true">{{ initials(item.fullName) }}</span><strong [title]="item.fullName">{{ item.fullName }}</strong><small [title]="item.jobTitle">{{ item.jobTitle }}</small><span class="node-meta">{{ isManager(item) ? 'Manager' : 'Employee' }}@if (children(item.employeeId).length) { · {{ children(item.employeeId).length }} reports }@if (!item.isActive) { · Inactive }</span>
   </button>
   @if (compact && children(item.employeeId).length) { <button class="link deeper" [disabled]="busy() || loading()" (click)="focus(item.employeeId)" [attr.aria-label]="'Explore ' + item.fullName + ' team'">View team <app-icon name="arrow-right" /></button> }
+</ng-template>
+
+<!-- 完整视图递归展示真实下属，不分页隐藏员工，也不限制层数。 -->
+<!-- Render actual descendants recursively without hiding employees behind pagination or a depth limit. -->
+<ng-template #fullTree let-node>
+  <div class="tree-person"><ng-container *ngTemplateOutlet="person; context: { $implicit: node.employee }" /></div>
+  @if (node.children.length) {
+    <div class="tree-children">
+      @for (child of node.children; track child.employee.employeeId) {
+        <div class="tree-child"><ng-container *ngTemplateOutlet="fullTree; context: { $implicit: child }" /></div>
+      }
+    </div>
+  }
 </ng-template>

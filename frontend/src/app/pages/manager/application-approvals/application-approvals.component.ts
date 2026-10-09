@@ -3,7 +3,7 @@ import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
-import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, ViewChild, WritableSignal, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -14,6 +14,10 @@ import type { TeamApplication } from '../../../models/team-application.model';
 
 type Section = 'pending' | 'history';
 
+// 员工行仅保存身份和当前余额，多个申请不能重复累加同一员工的余额。
+// Employee rows hold identity and current allowance; never sum balances repeated across applications.
+type PendingEmployee = Pick<TeamApplication, 'employeeId' | 'employeeNumber' | 'employeeName' | 'remainingBudget' | 'remainingDays'>;
+
 @Component({
   selector: 'app-application-approvals', standalone: true,
   imports: [IconComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
@@ -21,6 +25,12 @@ type Section = 'pending' | 'history';
 })
 export class ApplicationApprovalsComponent {
   readonly sorts = { pending: new ListSort('submittedAt'), history: new ListSort('reviewedAt', 'descending') };
+
+  readonly groupByEmployee = signal(false);
+  readonly expandedEmployeeIds = signal<ReadonlySet<number>>(new Set());
+  readonly employeePage = signal(1);
+  readonly employeeSort = new ListSort('employeeId');
+  private readonly employeeApplicationStates = new Map<number, { page: WritableSignal<number>; sort: ListSort }>();
 
   private readonly service = inject(ApplicationApprovalService);
   private readonly destroyRef = inject(DestroyRef);
@@ -55,7 +65,16 @@ export class ApplicationApprovalsComponent {
     this.loading.set(true); this.error.set(''); this.records.set([]);
     const page = this;
     this.service.getRecords().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: function (records) { page.records.set(records); page.loading.set(false); },
+      next: function (records) {
+        for (const record of records) page.employeeApplicationState(record.employeeId);
+        page.records.set(records); page.loading.set(false);
+        // 刷新后只移除已没有待审批记录的分组，保留其他员工的展开状态。
+        // Remove only groups with no pending requests after refresh, retaining other expanded employees.
+        const expanded = new Set<number>();
+        for (const employeeId of page.expandedEmployeeIds()) {
+          if (page.pendingForEmployee(employeeId).length > 0) expanded.add(employeeId);
+        }
+        page.expandedEmployeeIds.set(expanded); },
       error: function (error: HttpErrorResponse) {
         page.error.set(error.status === 403 ? 'You do not have permission to view team approvals.' : 'Unable to load team applications. Please try again.');
         page.loading.set(false);
@@ -96,7 +115,95 @@ export class ApplicationApprovalsComponent {
 
   // 用户更改搜索或筛选时只重置所属列表。
   // Reset only the relevant list when its search or filter changes.
-  resetPage(section: Section): void { this.pages[section].set(1); }
+  resetPage(section: Section): void {
+    this.pages[section].set(1);
+    if (section === 'pending') this.resetEmployeePage();
+  }
+
+  // 再次点击恢复普通列表，保留原列表的搜索、排序和页码。
+  // Toggle back to the flat list while preserving its search, ordering and page.
+  toggleGrouping(): void {
+    if (this.loading() || this.busy()) return;
+    this.groupByEmployee.set(!this.groupByEmployee());
+    this.expandedEmployeeIds.set(new Set());
+    this.resetEmployeePage();
+  }
+
+  // 使用员工 ID 去重；搜索先找到员工，展开后仍可查看该员工全部待审批申请。
+  // Deduplicate by employee ID; search identifies employees, then expansion shows all their pending requests.
+  get employeeGroups(): PendingEmployee[] {
+    const employees = new Map<number, PendingEmployee>();
+    for (const item of this.filtered('pending')) {
+      if (!employees.has(item.employeeId)) employees.set(item.employeeId, {
+        employeeId: item.employeeId, employeeNumber: item.employeeNumber, employeeName: item.employeeName,
+        remainingBudget: item.remainingBudget, remainingDays: item.remainingDays
+      });
+    }
+    return this.employeeSort.apply(Array.from(employees.values()));
+  }
+
+  // 按员工数量分页，审批后员工行减少时自动限制页码。
+  // Page by employee count and clamp the page when reviews remove employee rows.
+  get currentEmployeePage(): number {
+    return Math.max(1, Math.min(this.employeePage(), Math.ceil(this.employeeGroups.length / this.pageSize) || 1));
+  }
+
+  // 外层每页最多五个员工，避免一次渲染整个团队。
+  // Show up to five employees per outer page instead of rendering the entire team.
+  get visibleEmployees(): PendingEmployee[] {
+    const start = (this.currentEmployeePage - 1) * this.pageSize;
+    return this.employeeGroups.slice(start, start + this.pageSize);
+  }
+
+  // 员工排序或搜索变化时返回第一页，保留各员工独立的展开和分页状态。
+  // Return to page one after sorting or search while preserving each employee's expansion and paging.
+  resetEmployeePage(): void { this.changeEmployeePage(1); }
+
+  // 外层翻页不关闭其他员工，返回该页时可以继续查看已展开的申请。
+  // Keep employee groups open across outer pagination so returning to a page restores their details.
+  changeEmployeePage(page: number): void { this.employeePage.set(page); }
+
+  // 每个员工独立展开或收起，不影响其他已经打开的分组。
+  // Expand or collapse each employee independently without closing other open groups.
+  toggleEmployee(employeeId: number): void {
+    this.employeeApplicationState(employeeId);
+    const expanded = new Set(this.expandedEmployeeIds());
+    if (expanded.has(employeeId)) expanded.delete(employeeId);
+    else expanded.add(employeeId);
+    this.expandedEmployeeIds.set(expanded);
+  }
+
+  // 为每位员工独立保存申请页码和排序，避免多个展开表格互相影响。
+  // Store application paging and sorting per employee so multiple expanded tables stay independent.
+  employeeApplicationState(employeeId: number): { page: WritableSignal<number>; sort: ListSort } {
+    let state = this.employeeApplicationStates.get(employeeId);
+    if (!state) {
+      state = { page: signal(1), sort: new ListSort('applicationId') };
+      this.employeeApplicationStates.set(employeeId, state);
+    }
+    return state;
+  }
+
+  // 内层严格按员工 ID 和待审批状态过滤，不混入其他员工或审批历史。
+  // Filter the inner list by employee ID and pending state, excluding other employees and review history.
+  pendingForEmployee(employeeId: number): TeamApplication[] {
+    const rows: TeamApplication[] = [];
+    for (const item of this.records()) if (item.employeeId === employeeId && this.isPending(item)) rows.push(item);
+    return this.employeeApplicationState(employeeId).sort.apply(rows);
+  }
+
+  // 审批后申请数量变少时，内层页码同样不能越界。
+  // Clamp the inner page after reviews reduce the employee's pending count.
+  currentEmployeeApplicationPage(employeeId: number): number {
+    return Math.max(1, Math.min(this.employeeApplicationState(employeeId).page(), Math.ceil(this.pendingForEmployee(employeeId).length / this.pageSize) || 1));
+  }
+
+  // 内层申请也使用固定五条分页，点击课程继续打开原审批窗口。
+  // Page inner applications in groups of five and reuse the existing review dialog from course links.
+  visibleEmployeeApplications(employeeId: number): TeamApplication[] {
+    const start = (this.currentEmployeeApplicationPage(employeeId) - 1) * this.pageSize;
+    return this.pendingForEmployee(employeeId).slice(start, start + this.pageSize);
+  }
 
   // 固定枚举转为英文可读名称，不更改服务端保存的值。
   // Format fixed enums into readable English without changing their stored values.

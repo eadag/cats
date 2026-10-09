@@ -35,6 +35,18 @@ describe('Navigation pending badges', function () {
     ] });
   });
 
+  // 课程历史紧随个人申请，经理审批导航不增加个人历史菜单。
+  // Place Course History immediately after My Applications without adding it to Manager navigation.
+  it('places course history after applications in staff navigation', function () {
+    const fixture = TestBed.createComponent(TopNavigationComponent);
+    fixture.componentRef.setInput('session', { ...staff, canApprove: true }); fixture.detectChanges();
+    const items = fixture.componentInstance.menuItems;
+    const index = items.findIndex(function (item) { return item.path === '/staff/applications'; });
+    expect(items[index + 1]).toEqual({ label: 'Course History', icon: 'history', path: '/staff/course-history' });
+    fixture.componentInstance.currentUrl.set('/staff/manager'); fixture.detectChanges();
+    expect(fixture.componentInstance.menuItems.some(function (item) { return item.path === '/staff/course-history'; })).toBe(false);
+  });
+
   // 奖励跟随完成通知刷新，账号变化清空旧数，晚到响应不能串到新账号。
   // Refresh rewards after completion; clear totals on account changes and ignore stale responses.
   it('refreshes earned totals and isolates accounts', function () {

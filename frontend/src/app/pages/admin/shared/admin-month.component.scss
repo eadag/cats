@@ -205,3 +205,10 @@ input:focus-visible {
     gap: 6px;
   }
 }
+
+// 培训列表收紧日期列，详情列紧跟结束日期并获得剩余空间。
+// Keep training dates close together and give the following details column the remaining space.
+:host(.training-calendar) th:nth-child(1) { width: 130px; }
+:host(.training-calendar) th:nth-child(2) { width: 28%; }
+:host(.training-calendar) th:nth-child(3),
+:host(.training-calendar) th:nth-child(4) { width: 120px; }

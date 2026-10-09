@@ -1,11 +1,13 @@
 // 白色单行导航沿用参考页的深蓝下划线和分组下拉设计。
 // Use a single white navigation row with navy underlines and grouped dropdowns from the reference.
-:host { display: block; }
+:host { display: block; min-width: 0; }
 * { box-sizing: border-box; }
 .admin-navigation {
   display: flex;
   align-items: stretch;
   flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
   gap: clamp(2px, 1vw, 16px);
   padding: 0 28px;
   background: white;
@@ -34,14 +36,12 @@
 .navigation-link.active { color: #245fbd; background: #edf4ff; border-bottom-color: #3079df; }
 .chevron { --icon-size: 14px; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; transition: transform 150ms; }
 .expanded .chevron { transform: rotate(180deg); }
-// 下拉框不放进滚动容器，避免菜单被导航栏边缘裁切。
-// Keep dropdowns outside scroll containers so navigation edges never clip their content.
+// 下拉框相对视口定位，避免被可横向滚动的导航栏裁切。
+// Position dropdowns against the viewport so the horizontally scrolling navigation does not clip them.
 .dropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
+  position: fixed;
   z-index: 10;
-  min-width: 236px;
+  width: min(280px, calc(100vw - 24px));
   padding: 6px;
   border: 1px solid #dfe6ef;
   border-radius: 10px;

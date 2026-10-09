@@ -26,17 +26,30 @@ describe('Approval hierarchy', function () {
     service = { employees: vi.fn(function () { return of(data); }), manager: vi.fn(function () { return of(undefined); }) };
     TestBed.configureTestingModule({ imports: [ApprovalHierarchyComponent], providers: [{ provide: AdminEmployeeService, useValue: service }] });
   });
-  it('renders real three-level reporting lines and paginates branches and leaves independently', async function () {
+  it('defaults to the complete company and keeps focused team navigation available', async function () {
     const fixture = TestBed.createComponent(ApprovalHierarchyComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const component = fixture.componentInstance; const root: HTMLElement = fixture.nativeElement;
-    expect(component.focusId()).toBe(1); expect(component.roots.length).toBe(2);
+    expect(component.focusId()).toBeNull(); expect(component.roots.length).toBe(2);
+    expect(root.querySelectorAll('.company-forest .person').length).toBe(data.length);
+    expect(root.querySelector('.company-forest')!.textContent).toContain('I Employee');
+    expect(root.querySelector('.independent-employees')!.textContent).toContain('J Independent');
+    expect(root.querySelector('.independent-employees')!.textContent).not.toContain('A Director');
+    expect(root.querySelector('.company-root .root-node')!.textContent).toContain('A Director');
+    expect(root.querySelector('.company-forest')!.lastElementChild!.classList.contains('independent-employees')).toBe(true);
+    expect(root.querySelector('.company-forest app-pagination')).toBeNull();
+    await component.load(); fixture.detectChanges();
+    expect(component.focusId()).toBeNull();
+    component.focus(1); fixture.detectChanges();
     expect(root.querySelectorAll('.branch').length).toBe(2);
     expect(root.querySelectorAll('.branch')[0].querySelectorAll('.leaf').length).toBe(4);
     const branchPages = root.querySelector<HTMLElement>('nav[aria-label="Direct branches pagination"]')!;
     branchPages.querySelector<HTMLButtonElement>('button[aria-label="Page 2"]')!.click(); fixture.detectChanges();
     expect(root.querySelectorAll('.branch').length).toBe(1); expect(root.querySelector('.branch')!.textContent).toContain('K Manager');
     component.focus(2); fixture.detectChanges(); expect(component.focusId()).toBe(2); expect(component.branchPage).toBe(1);
-    component.up(); expect(component.focusId()).toBe(1); expect(service.manager).not.toHaveBeenCalled();
+    component.up(); expect(component.focusId()).toBe(1);
+    component.focus(null); fixture.detectChanges();
+    expect(root.querySelectorAll('.company-forest .person').length).toBe(data.length);
+    expect(service.manager).not.toHaveBeenCalled();
   });
   it('excludes self, descendants, inactive managers and non-manager accounts from manager choices', async function () {
     data.push(employee(12, 'L Inactive manager', null, true, false));
@@ -52,8 +65,8 @@ describe('Approval hierarchy', function () {
     await component.saveManager(); expect(service.manager).toHaveBeenCalledWith(4, 3); expect(component.selected?.reportingManagerId).toBe(3);
     component.managerId = null; await component.saveManager(); expect(component.selected?.reportingManagerId).toBeNull();
   });
-  // 页面只保留组织图，独立根节点和停用员工仍可通过员工选择器访问。
-  // Keep only the organisation chart while retaining access to independent roots and inactive employees through selection.
+  // 完整组织图默认包含独立根节点和停用员工，也允许单独查看。
+  // Include independent roots and inactive employees by default and allow focused viewing.
   it('shows only the org chart and still allows viewing independent and inactive employees', async function () {
     const fixture = TestBed.createComponent(ApprovalHierarchyComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const component = fixture.componentInstance; const root: HTMLElement = fixture.nativeElement;
@@ -73,6 +86,8 @@ describe('Approval hierarchy', function () {
     data = [employee(1, 'A', 2, true), employee(2, 'B', 1, true), employee(3, 'C', 99), employee(4, 'D', null, true)];
     const fixture = TestBed.createComponent(ApprovalHierarchyComponent); const component = fixture.componentInstance; await component.load();
     expect(component.invalidLines).toBe(3); expect(component.roots.length).toBe(4);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.company-forest .person').length).toBe(4);
     component.select(data[0]); expect(component.unavailableManager).toBe(true); expect(component.managerOptions.map(function (item) { return item.employeeId; })).toEqual([4]);
   });
   it('requires a bulk review, rejects descendants as targets and reports partial writes precisely', async function () {

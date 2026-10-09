@@ -2,7 +2,7 @@ import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
-import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
+import { ADMIN_LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { EnglishDateInputComponent } from '../../../components/date-input/english-date-input.component';
 import { Component, Input, OnChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -21,12 +21,18 @@ export class AdminMonthComponent implements OnChanges {
   readonly listSort = new ListSort('start');
   readonly daySort = new ListSort('start');
 
-  readonly pageSize = LIST_PAGE_SIZE;
+  readonly pageSize = ADMIN_LIST_PAGE_SIZE;
   @Input() events: AdminCalendarEvent[] = [];
   @Input() holidays: AdminCalendarEvent[] = [];
   // 培训日历可隐藏假期图例，公共假期页面仍保留该图例。
   // Let the training calendar hide the holiday legend while retaining it on the public holidays page.
   @Input() showHolidayLegend = true;
+  // 列表无需颜色图例时隐藏它，月视图仍保留颜色说明。
+  // Hide the optional list legend while retaining the month-view colour key.
+  @Input() showListLegend = true;
+  // 假期页面已有表格入口，日历可关闭重复的 Month/List 切换。
+  // Disable the duplicate Month/List switch when the holiday page already has a table view.
+  @Input() allowListView = true;
   readonly today = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Singapore',
     year: 'numeric',

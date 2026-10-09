@@ -104,7 +104,7 @@
 .header-person strong { font-size: var(--text-body); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 // 不可切换的角色放在头像左侧，与切换器保持一致的位置。
 // Place a non-switchable role left of the avatar, aligned with the workspace switcher.
-.workspace-badge { padding: 10px 16px; border: 1px solid #9bbce442; border-radius: 999px; background: #112e5280; color: #e7f0fe; font-size: var(--text-body); font-weight: 600; white-space: nowrap; }
+.workspace-badge { padding: 10px 16px; border: 1px solid #c6d9f5; border-radius: 999px; background: #e7f0fe; color: #214574; font-size: var(--text-body); font-weight: 600; white-space: nowrap; }
 .account-chevron { --icon-size: 14px; color: #c2d5ef; }
 .avatar-button:hover { background: #ffffff0c; }
 .avatar-button[aria-expanded='true'] { outline: 1px solid #7fa7dd; }
@@ -317,3 +317,16 @@ button:disabled {
   color: #be123c; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums;
 }
 @media (max-width: 768px) { .earned-lightning { margin-right: 12px; margin-left: 4px; padding: 8px; } }
+
+// 新增课程历史后，在较窄桌面适度缩小菜单间距，保留单行导航与右侧奖励。
+// Fit the added history link on narrower desktops while keeping one row and the earned total.
+@media (min-width: 769px) and (max-width: 1100px) {
+  .main-navigation { gap: 4px; padding-inline: 16px; }
+  .navigation-link { padding-inline: 10px; }
+}
+
+// 页头保持原有单行高度，空间不足时只压缩品牌文字区域。
+// Keep the original single-row header height and shrink only the brand text area when needed.
+.header-row { flex-wrap: nowrap; }
+.brand { min-width: 0; }
+.account-area { flex-shrink: 0; }

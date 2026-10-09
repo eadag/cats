@@ -79,3 +79,45 @@ th:nth-child(8) { width: 10%; }
 table:not(.history-table) th:nth-child(2) { width: 13%; }
 table:not(.history-table) th:nth-child(3) { width: 17%; }
 table:not(.history-table) th:nth-child(9) { width: 8%; }
+
+// 分组按钮位于搜索框上方，按下状态明确表示当前为员工视图。
+// Position the grouping toggle above search and visibly mark the active employee view.
+.pending-filters { flex-direction:column; align-items:flex-end; gap:10px; }
+.group-toggle { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
+.group-toggle.active { color:#245fbd; background:#edf4ff; border-color:#93b8eb; }
+// 员工行展开下方独立分页的申请表，沿用 Team Training 的浅蓝展开样式。
+// Expand a separately paginated application table beneath an employee using Team Training's pale-blue styling.
+.employee-row { cursor:pointer; }
+.employee-row:hover, .employee-row.expanded { background:#edf4ff; }
+.employee-name { border:0; background:none; padding:0; color:#1e3a5f; font-weight:600; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.expand-button { display:grid; place-items:center; width:28px; height:28px; padding:0; border:0; border-radius:5px; background:transparent; color:#24558d; }
+.expand-button app-icon { transform:rotate(-90deg); transition:transform 150ms; }
+.expanded .expand-button app-icon { transform:rotate(0); }
+.employee-detail-row > td { padding:14px!important; white-space:normal; overflow:visible; background:#f4f8fe; }
+.employee-details { border:1px solid #dbe5f2; border-radius:10px; background:white; overflow:hidden; }
+// 内层表头使用更深的蓝灰色，清楚区分员工汇总与具体申请。
+// Use a darker blue-gray header to distinguish application details from employee summaries.
+.employee-applications > thead > tr > th { background:#c8d9ed; color:#173b64; border-color:#a9c2df; }
+// 覆盖原申请表的列宽，外层只保留员工身份与两项余额。
+// Override flat-table widths so the outer table only shows identity and the two allowance values.
+table.employee-groups > thead > tr > th:nth-child(1) { width:44px; }
+table.employee-groups > thead > tr > th:nth-child(2) { width:18%; }
+table.employee-groups > thead > tr > th:nth-child(3) { width:30%; }
+table.employee-groups > thead > tr > th:nth-child(4), table.employee-groups > thead > tr > th:nth-child(5) { width:auto; }
+table.employee-applications > thead > tr > th:nth-child(1) { width:16%; }
+table.employee-applications > thead > tr > th:nth-child(2) { width:32%; }
+table.employee-applications > thead > tr > th:nth-child(3) { width:15%; }
+table.employee-applications > thead > tr > th:nth-child(4) { width:10%; }
+table.employee-applications > thead > tr > th:nth-child(5) { width:12%; }
+table.employee-applications > thead > tr > th:nth-child(6) { width:15%; }
+
+// 搜索框为完整提示及清除按钮预留空间，窄屏换行而不是压缩文字。
+// Reserve room for the full search hint and clear button; wrap controls instead of squeezing text.
+.list-heading, .filters { flex-wrap:wrap; }
+.filters { max-width:100%; min-width:min(100%, var(--search-field-width)); }
+.list-heading label:has(input[type="search"]) { width:var(--search-field-width); max-width:100%; min-width:0; }
+input[type="search"] { box-sizing:border-box; width:100%; min-width:0; }
+@media (max-width:600px) {
+  .filters { width:100%; }
+  .list-heading label:has(input[type="search"]) { width:100%; flex-basis:100%; }
+}

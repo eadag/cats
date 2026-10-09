@@ -2,7 +2,7 @@ import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
-import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
+import { ADMIN_LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +21,7 @@ export class EmployeesComponent implements OnInit {
   loading = signal(false); busy = signal(false); error = signal(''); notice = signal('');
   selected = signal<EmployeeRow | null>(null); mode = signal<'list' | 'view' | 'edit' | 'create'>('list');
   confirmation = signal<'bulk' | 'deactivate' | null>(null);
-  search = ''; roleFilter = ''; designationFilter = ''; statusFilter = ''; page = 1; readonly pageSize = LIST_PAGE_SIZE;
+  search = ''; roleFilter = ''; designationFilter = ''; statusFilter = ''; page = 1; readonly pageSize = ADMIN_LIST_PAGE_SIZE;
   form: CreateEmployeeInput = this.emptyForm();
   managerId: number | null = null; balanceAmount: number | null = null; balanceDays: number | null = null;
   readonly year = new Date().getFullYear();

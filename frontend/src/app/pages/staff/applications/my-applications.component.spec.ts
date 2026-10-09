@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import { of, throwError } from 'rxjs';
@@ -86,33 +87,70 @@ describe('My Applications pagination', function () {
     expect(dialog.textContent).toContain('3 / 20 (enrolled / maximum)');
   });
 
-  // 上方翻页不能改变下方页码，最后一页仅显示剩余记录。
-  // Paging the upper list must not change the lower list, and last pages show only remaining records.
-  it('supports independent numbered navigation in the rendered page', async function () {
+  // 独立申请页面只有一张表和一个搜索框，分页后仍不混入已完成记录。
+  // The applications page has one table and search field, excluding completed records on every page.
+  it('paginates a single applications list and resets search to page one', async function () {
     const fixture = TestBed.createComponent(MyApplicationsComponent);
     fixture.detectChanges(); await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
-    const next = element.querySelector<HTMLButtonElement>('nav[aria-label="Active Applications pagination"] [aria-label="Next page"]')!;
-    next.click(); fixture.detectChanges();
+    expect(element.querySelectorAll('table').length).toBe(1);
+    expect(element.querySelectorAll('input[type="search"]').length).toBe(1);
+    expect(element.querySelector('#application-status')).not.toBeNull();
+    element.querySelector<HTMLButtonElement>('nav[aria-label="My Applications pagination"] [aria-label="Next page"]')!.click(); fixture.detectChanges();
     expect(fixture.componentInstance.pages.applications()).toBe(2);
-    expect(fixture.componentInstance.pages.history()).toBe(1);
-    fixture.componentInstance.pages.history.set(2); fixture.detectChanges();
-    expect(element.querySelectorAll('table')[1].querySelectorAll('tbody tr').length).toBe(2);
-    expect(element.querySelector('nav[aria-label="Course History pagination"]')!.textContent).toContain('6–7 of 7');
+    expect(element.querySelectorAll('tbody tr').length).toBe(5);
+    const input = element.querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = 'APP-000001'; input.dispatchEvent(new Event('input')); fixture.detectChanges();
+    expect(fixture.componentInstance.currentPage('applications')).toBe(1);
+    expect(element.querySelectorAll('tbody tr').length).toBe(1);
+    expect(element.querySelector('tbody')!.textContent).toContain('APP-000001');
+    input.value = 'No match'; input.dispatchEvent(new Event('input')); fixture.detectChanges();
+    expect(element.querySelectorAll('tbody tr').length).toBe(0);
+    expect(element.querySelector('.empty')!.textContent).toContain('No matching');
   });
 
-  // 筛选返回第一页并合并两种待审批状态，空结果不残留旧记录。
-  // Reset filters to page one, group both pending states and remove stale rows for empty results.
-  it('resets filtering and bounds empty pages', function () {
-    const page = TestBed.createComponent(MyApplicationsComponent).componentInstance;
-    page.pages.applications.set(2); page.pages.history.set(2);
-    page.status.set('PENDING'); page.resetPage('applications');
-    expect(page.filtered('applications').length).toBe(2);
-    expect(page.pages.applications()).toBe(1); expect(page.pages.history()).toBe(2);
-    page.search.applications.set('No match');
-    expect(page.visible('applications').length).toBe(0);
-    expect(page.currentPage('applications')).toBe(1);
-    page.year.set('2025'); expect(page.visible('history').length).toBe(0);
+  // 历史路由只显示已完成课程，最后一页、排序和只读详情均可使用。
+  // The history route shows only completed courses with paging, sorting and read-only details.
+  it('renders a standalone history list without application actions', async function () {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { applicationSection: 'history' } } } });
+    const fixture = TestBed.createComponent(MyApplicationsComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('h1')!.textContent).toContain('Course History');
+    expect(element.querySelector('#application-status')).toBeNull();
+    expect(element.querySelectorAll('table').length).toBe(1);
+    expect(element.querySelectorAll('tbody tr').length).toBe(5);
+    expect(element.querySelector('thead')!.textContent).not.toContain('Actions');
+    expect(element.querySelector('.actions')).toBeNull();
+    element.querySelector<HTMLButtonElement>('nav [aria-label="Next page"]')!.click(); fixture.detectChanges();
+    expect(element.querySelectorAll('tbody tr').length).toBe(2);
+    expect(element.querySelector('nav')!.textContent).toContain('6–7 of 7');
+    element.querySelector<HTMLButtonElement>('th[sortKey="courseName"] button')!.click(); fixture.detectChanges();
+    expect(fixture.componentInstance.currentPage('history')).toBe(1);
+    const dialog = element.querySelector('dialog')!;
+    dialog.showModal = function () { dialog.setAttribute('open', ''); };
+    element.querySelector<HTMLButtonElement>('tbody .course-details-link')!.click(); fixture.detectChanges();
+    expect(fixture.componentInstance.selected()!.status).toBe('COMPLETED');
+    expect(fixture.componentInstance.mode()).toBe('view');
+    expect(dialog.querySelector('form')).toBeNull();
+    expect(service.updates).toEqual([]); expect(service.withdrawals).toEqual([]);
+  });
+
+  // 浏览器直接进入和来回导航都会选择正确列表，不残留上个页面标题或记录。
+  // Direct entry and navigation in both directions select the right list without stale titles or records.
+  it('switches between applications and history routes', async function () {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([
+      { path: 'applications', component: MyApplicationsComponent },
+      { path: 'course-history', component: MyApplicationsComponent, data: { applicationSection: 'history' } }
+    ]), { provide: CourseApplicationService, useValue: service }] });
+    const harness = await RouterTestingHarness.create();
+    for (const path of ['/course-history', '/applications', '/course-history']) {
+      await harness.navigateByUrl(path, MyApplicationsComponent);
+      expect(harness.routeNativeElement!.querySelector('h1')!.textContent).toContain(path === '/applications' ? 'My Applications' : 'Course History');
+      expect(harness.routeNativeElement!.querySelectorAll('table').length).toBe(1);
+      expect(!!harness.routeNativeElement!.querySelector('.history-table')).toBe(path === '/course-history');
+    }
   });
 
   // 请求失败与空列表有不同展示，并支持重新加载。
@@ -259,7 +297,7 @@ describe('My Applications pagination', function () {
     expect(service.completions.length).toBe(0);
 
     expect(fixture.nativeElement.querySelector('button[form="application-complete"]').disabled).toBe(true);
-    expect(fixture.nativeElement.querySelector('table.history-table thead').textContent).not.toContain('Actions');
+    expect(fixture.nativeElement.querySelector('table.history-table')).toBeNull();
   });
 
   // 两块列表排序独立，切换上方表头只重置上方页码并排序所有筛选结果。
@@ -279,27 +317,40 @@ describe('My Applications pagination', function () {
     expect(page.visible('applications')[0].courseName).toBe('Course 17');
   });
 
-  // 课程名打开只读详情，编辑与撤回入口保留，历史列表不增加业务操作。
-  // Course names open read-only details while edit/withdraw controls remain and history gains no business actions.
-  it('opens course details from names in both sections and keeps existing actions', function () {
+  // 申请名称仍可打开只读详情，待审批记录仍保留编辑入口。
+  // Application names still open read-only details and pending records retain editing controls.
+  it('preserves details and editing on the applications page', function () {
     const fixture = TestBed.createComponent(MyApplicationsComponent); fixture.detectChanges();
     const page = fixture.componentInstance;
     const element: HTMLElement = fixture.nativeElement;
     const dialog = element.querySelector('dialog')!;
     dialog.showModal = function () { dialog.setAttribute('open', ''); };
     dialog.close = function () { dialog.removeAttribute('open'); };
-    const tables = element.querySelectorAll('table');
-    for (const [index, section] of ['applications', 'history'].entries()) {
-      tables[index].querySelector<HTMLButtonElement>('tbody .course-details-link')!.click(); fixture.detectChanges();
-      expect(page.selected()).toEqual(page.visible(section as 'applications' | 'history')[0]);
-      expect(page.mode()).toBe('view'); expect(dialog.hasAttribute('open')).toBe(true);
-      page.closeDetails(); fixture.detectChanges();
-    }
-    expect(tables[0].querySelector('.actions')!.textContent).not.toContain('View');
-    page.status.set('PENDING'); page.resetPage('applications'); fixture.detectChanges();
-    expect(tables[0].querySelector('button[aria-label^="Edit "]')).not.toBeNull();
-    expect(tables[1].querySelector('.actions')).toBeNull();
+    element.querySelector<HTMLButtonElement>('tbody .course-details-link')!.click(); fixture.detectChanges();
+    expect(page.mode()).toBe('view'); expect(dialog.hasAttribute('open')).toBe(true);
+    page.closeDetails(); page.search.applications.set('APP-000001'); page.resetPage('applications'); fixture.detectChanges();
+    expect(element.querySelector('button[aria-label^="Edit "]')).not.toBeNull();
     expect(service.updates).toEqual([]); expect(service.withdrawals).toEqual([]);
+  });
+  // 每种状态筛选与搜索同时生效，改变筛选返回第一页且不混入课程历史。
+  // Combine every status filter with search, reset paging and keep completed history separate.
+  it('filters My Statuses including updated submissions and withdrawn records', async function () {
+    const fixture = TestBed.createComponent(MyApplicationsComponent); fixture.detectChanges(); await fixture.whenStable();
+    const page = fixture.componentInstance;
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#application-status');
+    expect(Array.from(select.options).map(function (option) { return option.textContent?.trim(); })).toEqual(['All Statuses', 'Pending', 'Approved', 'Rejected', 'Cancelled', 'Withdrawn']);
+    for (const [status, expected] of [['PENDING', 2], ['APPROVED', 5], ['REJECTED', 1], ['CANCELLED', 1], ['DELETED', 1], ['', 10]] as const) {
+      page.pages.applications.set(2); select.value = status; select.dispatchEvent(new Event('change')); fixture.detectChanges();
+      expect(page.filtered('applications').length).toBe(expected);
+      expect(page.currentPage('applications')).toBe(1);
+      expect(page.filtered('history').length).toBe(7);
+    }
+    select.value = 'PENDING'; select.dispatchEvent(new Event('change')); fixture.detectChanges();
+    expect(page.filtered('applications').map(function (row) { return row.status; })).toEqual(['UPDATED', 'APPLIED']);
+    page.search.applications.set('APP-000001'); fixture.detectChanges();
+    expect(page.filtered('applications').length).toBe(1);
+    page.search.applications.set('No match'); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.empty').textContent).toContain('No matching courses');
   });
 
 });

@@ -100,7 +100,7 @@ describe('Team Training', function () {
   // Verify inline placement and clear previous details when toggling employees or changing pages.
   it('expands beneath the selected row, toggles closed and collapses on employee pagination', function () {
     const fixture = rendered(); const element: HTMLElement = fixture.nativeElement;
-    const first = element.querySelector<HTMLButtonElement>('.member-row .view')!;
+    const first = element.querySelector<HTMLButtonElement>('.member-row .expand-button')!;
     first.click(); fixture.detectChanges();
     expect(first.getAttribute('aria-expanded')).toBe('true');
     expect(element.querySelectorAll('.member-row').length).toBe(5);
@@ -110,7 +110,7 @@ describe('Team Training', function () {
     first.click(); fixture.detectChanges();
     expect(element.querySelector('.member-detail-row')).toBeNull();
     first.click(); fixture.detectChanges();
-    element.querySelectorAll<HTMLButtonElement>('.member-row .view')[1].click(); fixture.detectChanges();
+    element.querySelectorAll<HTMLButtonElement>('.member-row .expand-button')[1].click(); fixture.detectChanges();
     expect(element.querySelectorAll('.member-detail-row').length).toBe(1);
     expect(element.querySelector('.member-identity')!.textContent).toContain('Employee 02');
     element.querySelector<HTMLButtonElement>('nav[aria-label="Team members pagination"] [aria-label="Page 2"]')!.click(); fixture.detectChanges();

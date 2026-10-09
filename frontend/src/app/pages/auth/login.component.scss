@@ -75,3 +75,7 @@ input[aria-invalid='true'] { border-color: #bb6868; }input[readonly] { opacity: 
 // 减少动态效果时关闭漂浮和滑动，入口切换与密码显示功能保持可用。
 // Disable floating and sliding for reduced motion while keeping entrance and password controls usable.
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+// 窄屏缩小页头边距，保留完整且不换行的品牌全称。
+// Reduce narrow-screen header padding to retain the complete single-line brand name.
+@media (max-width: 760px) { .page-header { padding-inline: 16px; } }

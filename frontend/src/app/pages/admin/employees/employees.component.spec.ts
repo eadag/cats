@@ -40,9 +40,9 @@ describe('Employees & Entitlement', function () {
     data.rows = []; for (let i = 1; i <= 11; i++) data.rows.push(row(i));
     const fixture = TestBed.createComponent(EmployeesComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
-    expect(root.querySelectorAll('tbody tr').length).toBe(5);
+    expect(root.querySelectorAll('tbody tr').length).toBe(10);
     expect(root.textContent).not.toContain('Rows per page');
-    root.querySelector<HTMLButtonElement>('button[aria-label="Page 3"]')!.click(); fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('button[aria-label="Page 2"]')!.click(); fixture.detectChanges();
     expect(root.querySelectorAll('tbody tr').length).toBe(1); expect(root.querySelector('tbody')!.textContent).toContain('Employee 11');
     fixture.componentInstance.search = 'Employee 2'; fixture.componentInstance.filterChanged(); expect(fixture.componentInstance.page).toBe(1);
   });
@@ -100,9 +100,9 @@ describe('Employees & Entitlement', function () {
   // Sort the full employee list by actual balance, always placing unallocated balances last.
   it('sorts employee balances numerically across pages and resets only its page', async function () {
     data.rows = [];
-    for (let id = 1; id <= 7; id++) {
+    for (let id = 1; id <= 12; id++) {
       const item = row(id);
-      if (id !== 7) item.balance = { employeeNumber: 'EMP-' + String(id).padStart(6, '0'), employeeId: id, budgetDesignationId: 1, remainingBalance: [0, 200, 10, 1000, 2, 50, 0][id], remainingDays: 5, createdAt: '', updatedAt: '' };
+      if (id !== 12) item.balance = { employeeNumber: 'EMP-' + String(id).padStart(6, '0'), employeeId: id, budgetDesignationId: 1, remainingBalance: [0, 200, 10, 1000, 2, 50, 0, 30, 40, 60, 70, 80][id], remainingDays: 5, createdAt: '', updatedAt: '' };
       data.rows.push(item);
     }
     const fixture = TestBed.createComponent(EmployeesComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -110,7 +110,7 @@ describe('Employees & Entitlement', function () {
     const button = fixture.nativeElement.querySelector('th[sortKey="balance.remainingBalance"] button');
     button.click(); fixture.detectChanges();
     expect(page.page).toBe(1);
-    expect(page.visibleRows.map(function (r) { return r.balance?.remainingBalance; })).toEqual([0, 2, 10, 50, 200]);
+    expect(page.visibleRows.map(function (r) { return r.balance?.remainingBalance; })).toEqual([0, 2, 10, 30, 40, 50, 60, 70, 80, 200]);
     button.click(); fixture.detectChanges(); page.page = 2;
     expect(page.visibleRows.map(function (r) { return r.balance?.remainingBalance ?? null; })).toEqual([0, null]);
     expect(service.update).not.toHaveBeenCalled();

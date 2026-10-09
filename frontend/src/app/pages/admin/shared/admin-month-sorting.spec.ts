@@ -12,9 +12,25 @@ describe('Calendar list sorting', function () {
     page.events.push({ key: 'other', title: 'Event 0', start: '2026-11-01', end: '2026-11-01', kind: 'INTERNAL', detail: 'Outside month' });
     page.page = 2; fixture.detectChanges();
     fixture.nativeElement.querySelector('th[sortKey="title"] button').click(); fixture.detectChanges();
-    expect(page.page).toBe(1); expect(page.listRows.map(function (r) { return r.title; })).toEqual(['Event 1', 'Event 2', 'Event 3', 'Event 4', 'Event 5']);
+    expect(page.page).toBe(1); expect(page.listRows.map(function (r) { return r.title; })).toEqual(['Event 1', 'Event 2', 'Event 3', 'Event 4', 'Event 5', 'Event 6', 'Event 7', 'Event 8']);
     page.select('2026-10-08'); page.daySort.select('title'); page.daySort.reverse();
     expect(page.dayRows[0].title).toBe('Event 8'); expect(page.listRows[0].title).toBe('Event 1');
     expect(page.days[0].date).toBe('2026-09-28');
   });
+});
+
+// 培训列表隐藏图例，返回月视图后仍可识别日历颜色。
+// Hide the training list legend while preserving the colour key in month view.
+it('hides the optional list legend and paginates ten calendar events', function () {
+  const fixture = TestBed.createComponent(AdminMonthComponent); const page = fixture.componentInstance;
+  page.month = '2026-10'; page.list = true; page.showListLegend = false;
+  page.events = [];
+  for (let id = 1; id <= 11; id++) page.events.push({ key: String(id), title: 'Event ' + id, start: '2026-10-08', end: '2026-10-08', kind: 'INTERNAL', detail: 'Details' });
+  fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('.legend')).toBeNull();
+  expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(10);
+  fixture.nativeElement.querySelector('button[aria-label="Page 2"]').click(); fixture.detectChanges();
+  expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(1);
+  Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(function (button) { return button.textContent?.trim() === 'Month'; })!.click(); fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('.legend')).not.toBeNull();
 });

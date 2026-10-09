@@ -24,21 +24,39 @@
     <p class="empty" role="status">Loading records…</p>
   }
   @if (pending(); as request) {
-    <section class="notice" role="alertdialog" aria-labelledby="confirm-reference">
-      <h3 id="confirm-reference">Confirm {{ request.action }}?</h3>
-      <p>
-        {{
-          request.action === 'delete'
-            ? 'This permanently deletes the selected holiday. The server will reject changes affecting protected training records.'
-            : 'Update the selected record’s availability. Existing historical records will be retained.'
-        }}
-      </p>
-      <div class="actions">
-        <button [disabled]="busy()" (click)="pending.set(null)">Cancel</button
-        ><button class="primary" [disabled]="busy()" (click)="confirm()">Confirm</button>
-      </div>
-    </section>
+    @if (request.action === 'delete') {
+      <app-admin-dialog class="compact" title="Delete Public Holiday" [busy]="busy()" (dismiss)="pending.set(null); error.set('')">
+        @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+        <p>Are you sure you want to delete <strong>{{ request.item['holidayName'] }}</strong>?</p>
+        <p>{{ request.item['holidayStartDate'] }} · {{ request.item['holidayDuration'] }} calendar days</p>
+        <p>This permanently deletes the holiday. Changes affecting protected training records will be rejected.</p>
+        <div class="actions">
+          <button type="button" [disabled]="busy()" (click)="pending.set(null); error.set('')">Cancel</button>
+          <button type="button" class="primary" [disabled]="busy()" (click)="confirm()">{{ busy() ? 'Deleting…' : 'Delete holiday' }}</button>
+        </div>
+      </app-admin-dialog>
+    } @else if (kind === 'providers') {
+      <app-admin-dialog class="compact" [title]="request.action === 'activate' ? 'Activate Training Provider' : 'Deactivate Training Provider'" [busy]="busy()" (dismiss)="pending.set(null); error.set('')">
+        @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+        <p>Are you sure you want to {{ request.action }} <strong>{{ request.item['providerName'] }}</strong>?</p>
+        <p>The provider will be marked {{ request.action === 'activate' ? 'active' : 'inactive' }}. Existing historical records will be retained.</p>
+        <div class="actions">
+          <button type="button" [disabled]="busy()" (click)="pending.set(null); error.set('')">Cancel</button>
+          <button type="button" class="primary" [disabled]="busy()" (click)="confirm()">{{ request.action === 'activate' ? (busy() ? 'Activating…' : 'Activate provider') : (busy() ? 'Deactivating…' : 'Deactivate provider') }}</button>
+        </div>
+      </app-admin-dialog>
+    } @else {
+      <section class="notice" role="alertdialog" aria-labelledby="confirm-reference">
+        <h3 id="confirm-reference">Confirm {{ request.action }}?</h3>
+        <p>Update the selected record’s availability. Existing historical records will be retained.</p>
+        <div class="actions">
+          <button [disabled]="busy()" (click)="pending.set(null)">Cancel</button>
+          <button class="primary" [disabled]="busy()" (click)="confirm()">Confirm</button>
+        </div>
+      </section>
+    }
   }
+
   @if (editing()) {
     <app-admin-dialog [title]="(editId == null ? 'Add ' : 'Edit ') + config.singular" [busy]="busy()" (dismiss)="editing.set(false); error.set('')">
       @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
@@ -98,6 +116,7 @@
           </div>
         }
       </div>
+      @if (!(calendar && kind === 'holidays')) {
       <div class="filters">
         <label class="search"
           >Search<input
@@ -126,8 +145,9 @@
           >
         }
       </div>
+      }
       @if (calendar && kind === 'holidays') {
-        <app-admin-month [events]="holidayEvents" />
+        <app-admin-month [events]="holidayEvents" [allowListView]="false" />
       } @else {
         <table [attr.aria-label]="config.title">
           <thead>
@@ -171,7 +191,7 @@
                       class="link"
                       [disabled]="busy() || loading()"
                       (click)="
-                        pending.set({
+                        error.set(''); pending.set({
                           item: row,
                           action: row['active'] ? 'deactivate' : 'activate',
                         })
@@ -184,7 +204,7 @@
                     <button
                       class="link danger"
                       [disabled]="busy() || loading()"
-                      (click)="pending.set({ item: row, action: 'delete' })"
+                      (click)="error.set(''); pending.set({ item: row, action: 'delete' })"
                     >
                       Delete
                     </button>

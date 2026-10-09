@@ -216,4 +216,119 @@ describe('Application Approvals', function () {
     expect(service.calls.length).toBe(0);
   });
 
+  // 同名员工不能合并，重复申请不能叠加余额；切换分组不影响历史或原列表页码。
+  // Keep same-name employees separate, avoid double-counting allowance and preserve history and flat paging.
+  it('groups by employee ID and toggles back without losing flat-list state', function () {
+    service.records = [];
+    for (let id = 1; id <= 7; id++) service.records.push({ ...record(id), employeeName: 'Same Name', remainingBudget: 500, remainingDays: 2.5 });
+    service.records.push({ ...record(8), employeeId: 2, employeeNumber: 'EMP-000002', employeeName: 'Same Name', remainingBudget: 0, remainingDays: 0 });
+    service.records.push(record(9, 'APPROVED', 'APPROVED'));
+    const fixture = rendered(); const page = fixture.componentInstance;
+    page.pages.pending.set(2); page.sorts.pending.select('courseName');
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.group-toggle'); button.click(); fixture.detectChanges();
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(page.employeeGroups.length).toBe(2);
+    expect(page.employeeGroups[0].remainingBudget).toBe(500);
+    expect(page.employeeGroups[0].remainingDays).toBe(2.5);
+    expect(page.employeeGroups[1].remainingBudget).toBe(0);
+    expect(fixture.nativeElement.querySelectorAll('.employee-row').length).toBe(2);
+    expect(fixture.nativeElement.querySelector('table[aria-label="Approval History"]')).not.toBeNull();
+    button.click(); fixture.detectChanges();
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(fixture.nativeElement.querySelector('.employee-groups')).toBeNull();
+    expect(page.currentPage('pending')).toBe(2); expect(page.sorts.pending.key()).toBe('courseName');
+    expect(service.calls).toEqual([]);
+  });
+
+  // 内外列表分别分页，展开只包含指定员工的待审批申请，姓名搜索和课程搜索都可找到员工。
+  // Paginate both levels separately and expand only the employee's pending requests, with employee/course search.
+  it('paginates employee groups and all pending applications for one employee', function () {
+    service.records = [];
+    for (let id = 1; id <= 7; id++) service.records.push({ ...record(id), employeeName: 'Employee One' });
+    for (let employeeId = 2; employeeId <= 7; employeeId++) service.records.push({ ...record(10 + employeeId), employeeId, employeeNumber: 'EMP-' + String(employeeId).padStart(6, '0'), employeeName: 'Employee ' + employeeId });
+    service.records.push(record(99, 'COMPLETED', 'APPROVED'), record(100, 'DELETED'));
+    const fixture = rendered(); const page = fixture.componentInstance; page.toggleGrouping(); fixture.detectChanges();
+    expect(page.visibleEmployees.length).toBe(5);
+    fixture.nativeElement.querySelector('nav[aria-label="Pending employees pagination"] [aria-label="Next page"]').click(); fixture.detectChanges();
+    expect(page.visibleEmployees.length).toBe(2);
+    page.changeEmployeePage(1); fixture.detectChanges();
+    fixture.nativeElement.querySelector('button[aria-label="Expand pending applications for Employee One"]').click(); fixture.detectChanges();
+    expect(page.pendingForEmployee(1).map(function (row) { return row.applicationId; })).toEqual([1,2,3,4,5,6,7]);
+    expect(fixture.nativeElement.querySelectorAll('.employee-applications tbody tr').length).toBe(5);
+    fixture.nativeElement.querySelector('nav[aria-label="Applications for EMP-000001 pagination"] [aria-label="Next page"]').click(); fixture.detectChanges();
+    expect(page.currentEmployeePage).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.employee-applications tbody tr').length).toBe(2);
+    fixture.nativeElement.querySelector('.employee-applications th[sortKey="applicationId"] button').click(); fixture.detectChanges();
+    expect(page.currentEmployeeApplicationPage(1)).toBe(1);
+    expect(page.visibleEmployeeApplications(1)[0].applicationId).toBe(7);
+    fixture.nativeElement.querySelector('.employee-applications .course-details-link').click(); fixture.detectChanges();
+    expect(page.selected()!.applicationId).toBe(7); expect(page.selected()!.employeeId).toBe(1);
+    expect(fixture.nativeElement.querySelector('dialog textarea')).not.toBeNull(); page.close();
+    page.search.pending.set('Java 1'); page.resetPage('pending'); fixture.detectChanges();
+    expect(page.pendingForEmployee(1).length).toBe(7);
+    page.toggleEmployee(1); fixture.detectChanges(); expect(fixture.nativeElement.querySelector('.employee-applications')).toBeNull();
+    expect(service.calls).toEqual([]);
+  });
+
+  // 审批成功后重新分组，处理完最后一条申请的员工自动消失，版本冲突继续沿用原校验。
+  // Regroup after review, remove employees with no pending requests and retain existing version-conflict handling.
+  it('refreshes grouped allowance and removes a fully reviewed employee', function () {
+    service.records = [{ ...record(1), employeeName: 'Employee One', remainingBudget: 200, remainingDays: 1 }];
+    const fixture = rendered(); const page = fixture.componentInstance;
+    page.toggleGrouping(); page.toggleEmployee(1); fixture.detectChanges();
+    fixture.nativeElement.querySelector('.employee-applications .course-details-link').click();
+    page.comment = 'Approved for development'; page.review('approve');
+    expect(service.calls).toEqual([[1, 'approve', 'Approved for development', 3]]);
+    service.records = [record(1, 'APPROVED', 'APPROVED')]; service.response.next({}); fixture.detectChanges();
+    expect(page.groupByEmployee()).toBe(true); expect(page.employeeGroups.length).toBe(0);
+    expect(page.expandedEmployeeIds().size).toBe(0); expect(page.currentEmployeePage).toBe(1);
+    expect(fixture.nativeElement.querySelector('.employee-groups').textContent).toContain('No applications are awaiting your review.');
+    expect(page.filtered('history').length).toBe(1);
+  });
+
+  // 分组表按数值排序余额，缺失保持未知；搜索无结果和刷新失败不能显示旧申请。
+  // Sort grouped balances numerically, retain unknown values and hide stale applications after empty search or failure.
+  it('sorts grouped employees and handles missing balances and failed refreshes', function () {
+    service.records = [{ ...record(1), remainingBudget: 900 }, { ...record(2), employeeId: 2, remainingBudget: 100 }, { ...record(3), employeeId: 3, remainingBudget: null }];
+    const fixture = rendered(); const page = fixture.componentInstance; page.toggleGrouping(); fixture.detectChanges();
+    fixture.nativeElement.querySelector('.employee-groups th[sortKey="remainingBudget"] button').click(); fixture.detectChanges();
+    expect(page.visibleEmployees.map(function (row) { return row.employeeId; })).toEqual([2,1,3]);
+    expect(fixture.nativeElement.querySelectorAll('.employee-row')[2].textContent).toContain('—');
+    page.search.pending.set('No matches'); page.resetPage('pending'); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.employee-groups').textContent).toContain('No employees match your search.');
+    page.search.pending.set(''); page.resetPage('pending'); page.toggleEmployee(1);
+    vi.spyOn(service, 'getRecords').mockReturnValue(throwError(function () { return new HttpErrorResponse({status:500}); }));
+    page.load(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.employee-row')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.employee-applications')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.employee-groups').textContent).toContain('Records could not be loaded');
+  });
+
+  // 同时展开多个员工后，各自翻页和排序互不影响，收起一个也不会关闭另一个。
+  // Multiple employee groups keep independent paging and sorting, and collapsing one leaves others open.
+  it('supports multiple expanded groups with independent inner tables', function () {
+    service.records = [];
+    for (let id = 1; id <= 7; id++) service.records.push({ ...record(id), employeeName: 'First Employee' });
+    for (let id = 11; id <= 17; id++) service.records.push({ ...record(id), employeeId: 2, employeeNumber: 'EMP-000002', employeeName: 'Second Employee' });
+    const fixture = rendered(); const page = fixture.componentInstance;
+    page.toggleGrouping(); fixture.detectChanges();
+    fixture.nativeElement.querySelector('button[aria-label="Expand pending applications for First Employee"]').click();
+    fixture.nativeElement.querySelector('button[aria-label="Expand pending applications for Second Employee"]').click(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.employee-applications').length).toBe(2);
+    expect(fixture.nativeElement.querySelector('.employee-details-heading')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.pending-filters').firstElementChild.classList.contains('group-toggle')).toBe(true);
+    fixture.nativeElement.querySelector('nav[aria-label="Applications for EMP-000001 pagination"] [aria-label="Next page"]').click(); fixture.detectChanges();
+    expect(page.currentEmployeeApplicationPage(1)).toBe(2);
+    expect(page.currentEmployeeApplicationPage(2)).toBe(1);
+    fixture.nativeElement.querySelector('table[aria-label="Applications for EMP-000002"] th[sortKey="applicationId"] button').click(); fixture.detectChanges();
+    expect(page.visibleEmployeeApplications(1)[0].applicationId).toBe(6);
+    expect(page.visibleEmployeeApplications(2)[0].applicationId).toBe(17);
+    page.changeEmployeePage(2); page.changeEmployeePage(1); fixture.detectChanges();
+    expect(page.expandedEmployeeIds().size).toBe(2);
+    fixture.nativeElement.querySelector('button[aria-label="Collapse pending applications for First Employee"]').click(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.employee-applications').length).toBe(1);
+    expect(page.expandedEmployeeIds().has(2)).toBe(true);
+    page.load(); fixture.detectChanges(); expect(page.expandedEmployeeIds().has(2)).toBe(true);
+  });
+
 });

@@ -63,3 +63,14 @@ th:nth-child(3) { width: 27%; }
 th:nth-child(4) { width: 13%; }
 th:nth-child(5) { width: 13%; }
 th:nth-child(6) { width: 13%; }
+
+// 搜索框为完整提示及清除按钮预留空间，窄屏换行而不是压缩文字。
+// Reserve room for the full search hint and clear button; wrap controls instead of squeezing text.
+.list-heading, .filters { flex-wrap:wrap; }
+.filters { max-width:100%; min-width:min(100%, var(--search-field-width)); }
+.list-heading label:has(input[type="search"]) { width:var(--search-field-width); max-width:100%; min-width:0; }
+input[type="search"] { box-sizing:border-box; width:100%; min-width:0; }
+@media (max-width:600px) {
+  .filters { width:100%; }
+  .list-heading label:has(input[type="search"]) { width:100%; flex-basis:100%; }
+}

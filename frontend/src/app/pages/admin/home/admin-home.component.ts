@@ -1,7 +1,7 @@
 import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
-import { SortControlComponent } from '../../../components/sorting/sort-control.component';
-import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
+import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
+import { ADMIN_LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
@@ -14,13 +14,13 @@ import type { AdminActivity, AdminHome } from '../../../models/admin-home.model'
 
 @Component({
   selector: 'app-admin-home', standalone: true,
-  imports: [IconComponent, SortControlComponent, RetryButtonComponent, RouterLink, CurrencyPipe, DatePipe, DecimalPipe, PaginationComponent],
+  imports: [IconComponent, SortHeaderComponent, RetryButtonComponent, RouterLink, CurrencyPipe, DatePipe, DecimalPipe, PaginationComponent],
   templateUrl: './admin-home.component.html', styleUrl: './admin-home.component.scss'
 })
 export class AdminHomeComponent {
   readonly activitySort = new ListSort('occurredAt', 'descending');
 
-  readonly pageSize = LIST_PAGE_SIZE;
+  readonly pageSize = ADMIN_LIST_PAGE_SIZE;
   private readonly service = inject(AdminHomeService);
   private readonly destroyRef = inject(DestroyRef);
   private request?: Subscription;
@@ -76,13 +76,19 @@ export class AdminHomeComponent {
     return count;
   }
 
-  // 最近动态每页五条，列表缩短时限制当前页。
-  // Paginate recent activity in groups of five and clamp the page when the list shrinks.
+  // 最近动态每页十条，列表缩短时限制当前页。
+  // Paginate recent activity in groups of ten and clamp the page when the list shrinks.
   get currentPage(): number { return Math.max(1, Math.min(this.activityPage(), Math.ceil((this.data()?.activities.length ?? 0) / this.pageSize) || 1)); }
 
   // 只显示当前页记录，列表不添加内部滚动条。
   // Show only the current page without an internal list scrollbar.
-  get visibleActivity(): AdminActivity[] { const start = (this.currentPage - 1) * this.pageSize; return this.activitySort.apply(this.data()?.activities ?? []).slice(start, start + this.pageSize); }
+  get visibleActivity(): AdminActivity[] { const start = (this.currentPage - 1) * this.pageSize; return this.activitySort.apply(this.data()?.activities ?? [], this.activitySortValue.bind(this)).slice(start, start + this.pageSize); }
+
+  // 按显示的类型名称排序，日期仍使用完整时间戳，排序后再分页。
+  // Sort types by their displayed labels and dates by full timestamps before pagination.
+  private activitySortValue(item: AdminActivity, key: string): string {
+    return key === 'kind' ? this.activityLabel(item.kind) : item.occurredAt;
+  }
 
   // 动态使用英文类别与颜色同时识别，不只依赖颜色。
   // Identify activity with English category labels as well as colour.

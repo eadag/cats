@@ -220,6 +220,7 @@ export class TopNavigationComponent implements OnChanges {
       { label: 'Home', icon: 'home', path: '/staff' },
       { label: 'Apply Course', icon: 'apply', path: '/staff/apply-course' },
       { label: 'My Applications', icon: 'applications', path: '/staff/applications' },
+      { label: 'Course History', icon: 'history', path: '/staff/course-history' },
       { label: 'Submit Claim', icon: 'submit-claim', path: '/staff/submit-claim' },
       { label: 'My Claims', icon: 'claim', path: '/staff/claims' }
     ];

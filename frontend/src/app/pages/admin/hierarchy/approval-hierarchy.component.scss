@@ -4,3 +4,25 @@
 @media(max-width:1100px){.workspace{grid-template-columns:1fr}.inspector{display:block}.inspector form{max-width:500px}.facts{grid-template-columns:1fr 1fr}.hierarchy{padding:22px 14px}}@media(max-width:650px){header{align-items:flex-start;flex-direction:column}.panel{padding:16px}.branch{padding-inline:6px}.leaves{grid-template-columns:1fr}.bulk-fields{flex-direction:column;align-items:stretch}.arrow{display:none}td,.chart-tools{align-items:stretch;flex-direction:column}}
 
 .workspace { grid-template-columns: minmax(0, 1fr); }
+
+// 全公司默认展开所有人员：顶层团队分栏，深层下属沿连线纵向排列。
+// Expand the company by default, arranging top-level teams in columns and deeper reports vertically.
+.company-root + .company-root { margin-top: 32px; padding-top: 28px; border-top: 1px solid #e0e7f0; }
+.company-branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; padding-top: 28px; position: relative; }
+.company-branches::before { content: ''; position: absolute; top: 0; left: 50%; height: 16px; border-left: 1px solid #c8d4e3; }
+.company-branch { min-width: 0; position: relative; padding-top: 14px; border-top: 1px solid #c8d4e3; }
+.company-branch::before { content: ''; position: absolute; top: 0; left: 50%; height: 14px; border-left: 1px solid #c8d4e3; }
+.tree-children { padding-left: 14px; margin-left: 10px; border-left: 1px solid #c8d4e3; }
+.tree-child { position: relative; padding-top: 14px; min-width: 0; }
+.tree-child::before { content: ''; position: absolute; top: 35px; left: -14px; width: 14px; border-top: 1px solid #c8d4e3; }
+.company-forest .person strong, .company-forest .person small { white-space: normal; overflow-wrap: anywhere; }
+.company-forest .tree-children .person { align-items: flex-start; padding: 10px; }
+.company-forest .tree-children .avatar { display: none; }
+@media(max-width:650px) { .company-branches { grid-template-columns: minmax(0, 1fr); } .tree-children { padding-left: 10px; margin-left: 5px; } .tree-child::before { left: -10px; width: 10px; } }
+
+// 独立员工在所有团队之后集中展示，不绘制不存在的汇报连线。
+// Group independent employees after all teams without drawing nonexistent reporting lines.
+.independent-employees { margin-top: 28px; padding-top: 24px; border-top: 1px solid #e0e7f0; }
+.independent-employees > p { margin-top: 6px; }
+.independent-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 280px)); gap: 16px; margin-top: 16px; }
+@media(max-width:650px) { .independent-grid { grid-template-columns: minmax(0, 1fr); } }

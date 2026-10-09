@@ -52,7 +52,7 @@ function row(id: number, status = 'APPLIED'): AdminRecordRow {
   };
 }
 describe('Admin record boundaries', function () {
-  it('filters overlapping training dates and uses five rows per page', function () {
+  it('filters overlapping training dates and uses ten rows per page', function () {
     const { page } = component();
     const rows = [];
     for (let i = 1; i <= 11; i++) rows.push(row(i));
@@ -60,8 +60,8 @@ describe('Admin record boundaries', function () {
     page.from = '2026-10-05';
     page.to = '2026-10-06';
     expect(page.filtered.length).toBe(11);
-    expect(page.visible.length).toBe(5);
-    page.page = 3;
+    expect(page.visible.length).toBe(10);
+    page.page = 2;
     expect(page.visible[0].key).toBe(11);
     page.to = '2026-10-04';
     expect(page.filtered).toEqual([]);
@@ -131,15 +131,51 @@ describe('Admin application details dialog', function () {
     const fixture = TestBed.createComponent(AdminRecordsComponent); const page = fixture.componentInstance;
     vi.spyOn(page, 'ngOnInit').mockImplementation(function () {});
     page.data.set({ employees: [], applications: [], claims: [], catalogue: { courses: [], batches: [], categories: [], domains: [], providers: [] }, holidays: [] } as unknown as NonNullable<ReturnType<typeof page.data>>);
-    const rows = []; for (let i = 1; i <= 6; i++) rows.push(row(i));
+    const rows = []; for (let i = 1; i <= 11; i++) rows.push(row(i));
     page.rows.set(rows); page.page = 2; fixture.detectChanges();
     fixture.nativeElement.querySelector('.course-details-link').click(); fixture.detectChanges(); await fixture.whenStable();
     const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog[open]');
     expect(dialog).not.toBeNull(); expect(dialog.getAttribute('aria-label')).toBe('Application Details');
-    expect(dialog.textContent).toContain('APP-000006'); expect(dialog.textContent).toContain('Justification');
+    expect(dialog.textContent).toContain('APP-000011'); expect(dialog.textContent).toContain('Justification');
     expect(dialog.querySelector('form')).toBeNull();
     dialog.dispatchEvent(new Event('cancel', { cancelable: true })); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('dialog')).toBeNull(); expect(page.selected()).toBeNull();
     expect(page.page).toBe(2); expect(api.action).not.toHaveBeenCalled(); expect(claimApi.getEvidence).not.toHaveBeenCalled();
   });
+});
+
+// 详情与付款入口共用弹窗，关闭不改变列表页码，也不自动登记付款。
+// Details and payment share a modal; closing preserves paging and never records payment.
+describe('Admin claim details dialog', function () {
+  for (const payment of [false, true]) {
+    it('opens a modal from ' + (payment ? 'Mark reimbursed' : 'the course link'), async function () {
+      HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+      HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+      const api = { action: vi.fn() };
+      const claim = { claimId: 1, claimNumber: 'CLM-000001', status: 'APPROVED', claimAmount: 100, submittedAt: '2026-10-01T09:00:00' } as CourseFeeClaim;
+      const claimApi = { getEvidence: vi.fn(function () { return of({ claim, attachments: [] }); }) };
+      TestBed.configureTestingModule({ imports: [AdminRecordsComponent], providers: [
+        { provide: AdminManagementService, useValue: api },
+        { provide: ClaimApprovalService, useValue: claimApi },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { recordsKind: 'claims' } } } }
+      ] });
+      const fixture = TestBed.createComponent(AdminRecordsComponent); const page = fixture.componentInstance;
+      vi.spyOn(page, 'ngOnInit').mockImplementation(function () {});
+      page.data.set({ employees: [], applications: [], claims: [], catalogue: { courses: [], batches: [], categories: [], domains: [], providers: [] }, holidays: [] } as unknown as NonNullable<ReturnType<typeof page.data>>);
+      const rows = []; for (let i = 1; i <= 11; i++) rows.push({ ...row(i, 'APPROVED'), claim });
+      page.rows.set(rows); page.page = 2; fixture.detectChanges();
+      fixture.nativeElement.querySelector(payment ? '.row-actions button' : '.course-details-link').click();
+      fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+      const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('dialog[open]');
+      expect(dialog?.getAttribute('aria-label')).toBe('Claim Details');
+      expect(dialog.textContent).toContain('CLM-000001');
+      expect(dialog.querySelector('form') !== null).toBe(payment);
+      expect(claimApi.getEvidence).toHaveBeenCalledWith(1);
+      page.error.set('Unable to load supporting documents.'); fixture.detectChanges();
+      expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('Unable to load supporting documents.');
+      dialog.dispatchEvent(new Event('cancel', { cancelable: true })); fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('dialog')).toBeNull(); expect(page.page).toBe(2);
+      expect(api.action).not.toHaveBeenCalled();
+    });
+  }
 });

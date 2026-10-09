@@ -12,6 +12,7 @@ import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, O
   </dialog>`,
   styles: [`
     dialog { box-sizing: border-box; width: min(1080px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); margin: auto; padding: 0; border: 1px solid #dce5ef; border-radius: 16px; background: #f8fafc; color: #19314c; box-shadow: 0 24px 80px #14263f40; }
+    :host(.compact) dialog { width: min(520px, calc(100vw - 40px)); }
     dialog::backdrop { background: #10223d80; }
     header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border-bottom: 1px solid #e1e7ef; background: white; }
     h2 { font: 600 20px/1.4 system-ui; margin: 0; }

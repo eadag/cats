@@ -6,6 +6,7 @@ import { RetryButtonComponent } from '../../../components/retry-button/retry-but
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PaginationComponent } from '../../../components/pagination/pagination.component';
@@ -43,19 +44,20 @@ export class MyApplicationsComponent {
   readonly pages = { applications: signal(1), history: signal(1) };
   readonly search = { applications: signal(''), history: signal('') };
   readonly status = signal('');
-  readonly year = signal('');
-  readonly sections: { id: Section; title: string; description: string }[] = [
-    { id: 'applications', title: 'Active Applications', description: 'Track submitted, approved, rejected, cancelled and withdrawn applications.' },
-    { id: 'history', title: 'Course History', description: 'Courses you have completed.' }
-  ];
   readonly statuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'DELETED'];
+  // 独立路由选择一张列表，复用读取、排序和详情，避免复制两套逻辑。
+  // Select one list per route while sharing loading, sorting and details without duplicating logic.
+  readonly section: { id: Section; title: string; icon: string } =
+    inject(ActivatedRoute).snapshot.data['applicationSection'] === 'history'
+      ? { id: 'history', title: 'Course History', icon: 'history' }
+      : { id: 'applications', title: 'My Applications', icon: 'applications' };
 
   // 进入页面时加载本人记录，不创建示例数据。
   // Load personal records on entry without creating sample data.
   constructor() { this.load(); }
 
-  // 失败提供重试；重新加载后两块列表都返回第一页。
-  // Offer retry on failure and reset both lists to page one after loading.
+  // 失败提供重试；重新加载后重置分页。
+  // Offer retry on failure and reset pagination after loading.
   load(resetPages = true): void {
     if (this.loading()) return;
     this.loading.set(true); this.error.set('');
@@ -74,11 +76,13 @@ export class MyApplicationsComponent {
     for (const item of this.records()) {
       if ((item.status === 'COMPLETED') !== (section === 'history')) continue;
       if (!(item.courseCode + " " + item.applicationNumber + " " + item.courseName).toLowerCase().includes(keyword)) continue;
+      // 状态与搜索共同筛选申请，待审批合并首次提交和修改后提交两种状态。
+      // Combine status with search for applications, grouping initial and updated submissions as Pending.
       if (section === 'applications' && this.status()) {
-        if (this.status() === 'PENDING') { if (item.status !== 'APPLIED' && item.status !== 'UPDATED') continue; }
-        else if (item.status !== this.status()) continue;
+        if (this.status() === 'PENDING') {
+          if (item.status !== 'APPLIED' && item.status !== 'UPDATED') continue;
+        } else if (item.status !== this.status()) continue;
       }
-      if (section === 'history' && this.year() && (item.completedAt ?? item.startDate).slice(0, 4) !== this.year()) continue;
       result.push(item);
     }
     result.sort(function (a, b) {
@@ -103,14 +107,6 @@ export class MyApplicationsComponent {
   // 搜索和筛选仅重置所属列表，另一块保持原页码。
   // Reset only the filtered list and leave the other list's page unchanged.
   resetPage(section: Section): void { this.pages[section].set(1); }
-
-  // 完成年份从真实已完成记录推导，按新到旧排序。
-  // Derive completion-year options from actual completed records, newest first.
-  get years(): string[] {
-    const years = new Set<string>();
-    for (const item of this.records()) if (item.status === 'COMPLETED') years.add((item.completedAt ?? item.startDate).slice(0, 4));
-    return Array.from(years).sort().reverse();
-  }
 
   // 将数据库枚举转为员工可读名称。
   // Convert stored enum values into readable labels.
@@ -145,8 +141,8 @@ export class MyApplicationsComponent {
     this.showDetails(item); this.mode.set('complete');
   }
 
-  // 反馈校验成功后提交一次；成功响应更新本地记录并展示只读课程历史。
-  // Submit once after feedback validation; a successful response updates the local record and displays read-only course history.
+  // 反馈校验成功后提交一次；成功响应更新本地记录并从申请列表移除，历史页面读取后显示。
+  // Submit once after feedback validation; a successful response updates the local record and removes it from applications so it appears on the history page.
   complete(): void {
     const item = this.selected();
     if (!item || !this.canComplete(item) || this.mode() !== 'complete' || this.busy() || this.conflict()) return;
@@ -166,7 +162,7 @@ export class MyApplicationsComponent {
               version: result.version, canEdit: false, canWithdraw: false, canComplete: false } : row);
           }
           page.records.set(rows); page.busy.set(false); page.closeDetails();
-          page.search.history.set(''); page.year.set(''); page.pages.history.set(1);
+          page.search.history.set(''); page.pages.history.set(1);
           page.success.set('Feedback saved. This course has moved to Course History.');
         },
         error: function (error: HttpErrorResponse) { page.handleActionError(error); }

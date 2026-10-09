@@ -2,7 +2,7 @@ import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
-import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
+import { ADMIN_LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { EnglishDateInputComponent } from '../../../components/date-input/english-date-input.component';
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -36,7 +36,7 @@ import { AdminMonthComponent } from '../shared/admin-month.component';
 export class ReferenceDataComponent implements OnInit {
   readonly listSort = new ListSort();
 
-  readonly pageSize = LIST_PAGE_SIZE;
+  readonly pageSize = ADMIN_LIST_PAGE_SIZE;
   readonly kind: ReferenceKind;
   readonly config;
   readonly display = displayName;
@@ -215,11 +215,11 @@ export class ReferenceDataComponent implements OnInit {
       this.busy.set(false);
     }
   }
-  // 公共假期日历按真实日期跨度显示，包含周末日期。
-  // Show public holidays across their actual calendar spans, including weekends.
+  // 公共假期日历使用全部假期，按真实日期跨度显示，不受隐藏的表格筛选影响。
+  // Use all holidays across their actual date spans, unaffected by hidden table filters.
   get holidayEvents(): AdminCalendarEvent[] {
     const events: AdminCalendarEvent[] = [];
-    for (const item of this.filtered)
+    for (const item of this.rows())
       events.push({
         key: 'holiday-' + item['holidayId'],
         title: String(item['holidayName']),

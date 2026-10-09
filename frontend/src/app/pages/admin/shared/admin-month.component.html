@@ -10,12 +10,14 @@
     ><button aria-label="Next month" (click)="move(1)"><app-icon name="chevron-right" /></button
     ><button (click)="goToday()">Today</button>
   </div>
+  @if (allowListView) {
   <div class="controls">
     <button [class.active]="!list" (click)="list = false">Month</button
     ><button [class.active]="list" (click)="list = true">List</button>
   </div>
+  }
 </div>
-@if (!list) {
+@if (!list || !allowListView) {
   <div class="month-grid" aria-label="Monthly training calendar">
     @for (day of weekdays; track day) {
       <div class="weekday">{{ day }}</div>
@@ -86,6 +88,7 @@
     (pageChange)="page = $event"
   />
 }
+@if (!list || showListLegend) {
 <div class="legend">
   <span data-kind="INTERNAL">Internal</span><span data-kind="EXTERNAL">External</span
   ><span data-kind="PROFESSIONALCERTIFICATION">Professional Certification</span>
@@ -94,6 +97,7 @@
   }
   <span data-kind="WEEKEND">Weekend</span>
 </div>
+}
 @if (selectedDate) {
   <section class="day-details">
     <div class="calendar-toolbar">

@@ -19,13 +19,15 @@ interface AdminNavigationItem extends AdminNavigationLink {
 @Component({
   selector: 'app-admin-navigation',
   standalone: true,
-  imports: [IconComponent, IconComponent, RouterLink, RouterLinkActive, PendingCountComponent],
+  imports: [IconComponent, RouterLink, RouterLinkActive, PendingCountComponent],
   templateUrl: './admin-navigation.component.html',
   styleUrl: './admin-navigation.component.scss'
 })
 export class AdminNavigationComponent {
   @Input() pendingClaims: number | null | undefined = null;
   readonly openGroup = signal('');
+  readonly dropdownTop = signal(0);
+  readonly dropdownLeft = signal(0);
   readonly currentUrl = signal('');
   readonly items: AdminNavigationItem[] = [
     { label: 'Home', icon: 'home', path: '/admin' },
@@ -62,9 +64,21 @@ export class AdminNavigationComponent {
 
   // 同一时刻只展开一组，再次点击当前分组即可收起。
   // Expand only one group at a time and collapse it when clicked again.
-  toggle(group: string): void {
-    this.openGroup.set(this.openGroup() === group ? '' : group);
+  toggle(group: string, trigger: HTMLButtonElement): void {
+    if (this.openGroup() === group) { this.close(); return; }
+    const bounds = trigger.getBoundingClientRect();
+    const viewportWidth = this.host.nativeElement.ownerDocument.documentElement.clientWidth;
+    const width = Math.min(280, viewportWidth - 24);
+    this.dropdownTop.set(bounds.bottom + 6);
+    this.dropdownLeft.set(Math.max(12, Math.min(bounds.left, viewportWidth - width - 12)));
+    this.openGroup.set(group);
   }
+
+  // 页面滚动或窗口缩放后关闭菜单，避免它与触发按钮错位。
+  // Close on page scroll or resize so a fixed dropdown never drifts from its trigger.
+  @HostListener('window:scroll')
+  @HostListener('window:resize')
+  onViewportChange(): void { this.close(); }
 
   // 统一关闭下拉框，供导航和外部点击复用。
   // Close the dropdown for navigation and outside-click handling.

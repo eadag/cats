@@ -28,7 +28,7 @@
 </section>
 } @else {
   <section class="course-flow-page">
-    <button type="button" class="back-button" (click)="back()" [disabled]="submitting()"><app-icon name="arrow-left" /><app-icon name="arrow-left" /> Back</button>
+    <button type="button" class="back-button" (click)="back()" [disabled]="submitting()"><app-icon name="arrow-left" /> Back</button>
     @if (isLoading()) { <p class="list-message" role="status">Loading course details…</p> }
     @else if (errorMessage()) { <div class="list-message" role="alert"><p>{{ errorMessage() }}</p><app-retry-button (retry)="loadCourses()" /></div> }
     @else if (unavailable()) { <div class="empty-state"><h1>Course unavailable</h1><p>This course is no longer available. Return to Apply Course to choose another course.</p></div> }
@@ -62,7 +62,6 @@
         <div><dt>Start Date</dt><dd>{{ batch.startDate | date: 'dd MMM yyyy' }}</dd></div>
         <div><dt>Start Time</dt><dd>{{ batch.startTime.slice(0, 5) }}</dd></div>
         <div><dt>Training Days</dt><dd>{{ batch.trainingDays }}</dd></div>
-        <div><dt>Course Fee</dt><dd>{{ row.course.courseFee | currency: 'SGD' : 'code' : '1.2-2' }}</dd></div>
       </dl>
       @if (blockedBatches().has(batch.batchId)) {
         <p class="allowance-note">Check My Applications for this batch before applying again.</p>

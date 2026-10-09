@@ -33,7 +33,7 @@
           <label>Status<select [(ngModel)]="statusFilter" (ngModelChange)="filterChanged()"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
         </div>
         <table aria-label="Employees and training balances">
-          <colgroup><col class="employee-col"><col><col><col class="roles-col"><col><col class="budget-col"><col class="status-col"><col class="action-col"></colgroup>
+          <colgroup><col class="employee-id-col"><col class="employee-col"><col class="designation-col"><col class="manager-col"><col class="roles-col"><col class="days-col"><col class="budget-col"><col class="status-col"><col class="action-col"></colgroup>
           <thead><tr><th scope="col" class="employee-id-column" appSortHeader [sorter]="listSort" sortKey="employee.employeeId" (sortChange)="page = 1">Employee ID</th><th appSortHeader [sorter]="listSort" sortKey="employee.fullName" (sortChange)="page = 1">Employee</th><th appSortHeader [sorter]="listSort" sortKey="designation" (sortChange)="page = 1">Designation</th><th appSortHeader [sorter]="listSort" sortKey="manager" (sortChange)="page = 1">Manager</th><th appSortHeader [sorter]="listSort" sortKey="roles" (sortChange)="page = 1">Roles</th><th appSortHeader [sorter]="listSort" sortKey="balance.remainingDays" (sortChange)="page = 1">Days left</th><th appSortHeader [sorter]="listSort" sortKey="balance.remainingBalance" (sortChange)="page = 1">Budget left</th><th appSortHeader [sorter]="listSort" sortKey="status" (sortChange)="page = 1">Status</th><th>Actions</th></tr></thead>
           <tbody>
           @for (row of visibleRows; track row.employee.employeeId) {

@@ -4,7 +4,7 @@ import { courseCover } from '../../../models/course-cover';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
-import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
+import { ADMIN_LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { EnglishDateInputComponent } from '../../../components/date-input/english-date-input.component';
 import { Component, OnInit, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -33,7 +33,7 @@ export class AdminCoursesComponent implements OnInit, OnDestroy {
   readonly listSort = new ListSort('courseId');
   readonly batchSort = new ListSort('startDate');
 
-  readonly pageSize = LIST_PAGE_SIZE;
+  readonly pageSize = ADMIN_LIST_PAGE_SIZE;
   data = signal<CourseCatalogue | null>(null);
   applications = signal<AdminApplication[]>([]);
   loading = signal(false);

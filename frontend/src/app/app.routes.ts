@@ -48,9 +48,10 @@ export const routes: Routes = [
       // Staff 首页显示剩余培训额度，经理切回 Staff 后也使用此页。
       // Show remaining allowance on Staff Home, including for managers switching back to Staff.
       { path: '', pathMatch: 'full', component: StaffHomeComponent },
-      // 本人申请与课程历史共用页面，两块列表各自分页。
-      // Share a page for personal applications and course history, with independent pagination.
+      // 个人申请和课程历史使用独立路由，各自搜索、排序和分页。
+      // Give applications and completed courses separate routes with search, sorting and pagination.
       { path: 'applications', component: MyApplicationsComponent },
+      { path: 'course-history', component: MyApplicationsComponent, data: { applicationSection: 'history' } },
       // 通过真实接口提交报销金额与两份凭证。
       // Submit the claim amount and both supporting documents through the real API.
       { path: 'submit-claim', component: SubmitClaimComponent },

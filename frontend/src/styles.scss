@@ -1,6 +1,6 @@
 // 全站统一文字尺度，表头、字段名和常规控件保持可读，不随窄屏缩成小字。
 // Share readable typography tokens; do not shrink labels, headers or controls on narrow screens.
-:root { --font-ui: Arial, sans-serif; --text-body: 14px; --text-page-title: 28px; --text-section-title: 20px; --text-subtitle: 16px; }
+:root { --font-ui: Arial, sans-serif; --text-body: 14px; --text-page-title: 28px; --text-section-title: 20px; --text-subtitle: 16px; --search-field-width: 320px; }
 body { margin: 0; font-family: var(--font-ui); font-size: var(--text-body); background: #f5f7fb; color: #334155; }
 
 // 弹窗打开时锁定背景滚动，长表单只在弹窗内滚动。
@@ -51,3 +51,34 @@ button, input, select, textarea { font-family: var(--font-ui); }
 // 字数提示等原生 small 元素也使用统一字号，避免浏览器自动缩小。
 // Keep native small elements, including character counters, at the shared readable size.
 small { font-size: var(--text-body); }
+
+// 页面、弹窗及字段错误共用浅红色提示框，覆盖局部旧配色但保留布局和操作按钮。
+// Share light-red error boxes across pages, dialogs and fields while preserving layouts and action buttons.
+$error-messages: '[role="alert"], .notice.error, .message.error, .field-error:not(:empty), .login-error, .submission-error, .navigation-error';
+body :is(#{$error-messages}) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  background: #fff1f2 !important;
+  border: 1px solid #fecdd3 !important;
+  border-radius: 8px !important;
+  color: #b42332 !important;
+  padding: 12px 14px !important;
+  font-size: var(--text-body) !important;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+// 错误框中的文字继承红色，避免页面原有段落样式将其覆盖。
+// Keep message text red even when a page defines its own paragraph or label colors.
+body :is(#{$error-messages}) > :is(p, span, strong, small) {
+  color: inherit !important;
+}
+body :is(#{$error-messages}) > p:first-child { margin-top: 0; }
+body :is(#{$error-messages}) > p:last-child { margin-bottom: 0; }
+
+// 字段错误独占一行；没有错误时不显示空框。
+// Put field errors on their own line and do not render an empty box when the field is valid.
+body .field-error:not(:empty) { display: block; margin-top: 6px; }
+body .field-error:empty { display: none; }

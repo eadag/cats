@@ -3,7 +3,7 @@ import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort, SortValue, valueAt } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
-import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
+import { ADMIN_LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { EnglishDateInputComponent } from '../../../components/date-input/english-date-input.component';
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -70,7 +70,7 @@ export class AdminRecordsComponent implements OnInit {
   from = '';
   to = '';
   page = 1;
-  readonly pageSize = LIST_PAGE_SIZE;
+  readonly pageSize = ADMIN_LIST_PAGE_SIZE;
   claimTab = 'APPROVED';
   // 两类记录页共享只读展示，付款操作只在报销页提供。
   // Share read-only record display; payment registration exists only on the claims page.

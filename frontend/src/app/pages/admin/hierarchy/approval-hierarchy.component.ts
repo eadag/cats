@@ -2,9 +2,9 @@ import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { AdminDialogComponent } from '../shared/admin-dialog.component';
-import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
+import { ADMIN_LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -13,17 +13,68 @@ import { PaginationComponent } from '../../../components/pagination/pagination.c
 import { AdminEmployeeService } from '../../../services/admin-employee.service';
 import type { AdminEmployee } from '../../../models/admin-employee.model';
 
+interface OrganisationNode {
+  employee: AdminEmployee;
+  children: OrganisationNode[];
+}
+
 @Component({ selector: 'app-approval-hierarchy', standalone: true,
   imports: [IconComponent, SortControlComponent, AdminDialogComponent, RetryButtonComponent, CommonModule, FormsModule, PaginationComponent], templateUrl: './approval-hierarchy.component.html', styleUrl: './approval-hierarchy.component.scss' })
 export class ApprovalHierarchyComponent implements OnInit {
   readonly reviewSort = new ListSort('fullName');
 
-  readonly pageSize = LIST_PAGE_SIZE;
+  readonly pageSize = ADMIN_LIST_PAGE_SIZE;
   employees = signal<AdminEmployee[]>([]); loading = signal(false); busy = signal(false);
   loaded = signal(false); error = signal(''); notice = signal('');
   selectedId = signal<number | null>(null); focusId = signal<number | null>(null);
   managerEditor = signal(false);
   managerId: number | null = null;
+  // 全公司视图按实际汇报关系构建，所有层级一次展开且每位员工只显示一次。
+  // Build the complete reporting forest, expanding every level and showing each employee once.
+  readonly companyTree = computed(function (this: ApprovalHierarchyComponent): OrganisationNode[] {
+    const items = this.employees();
+    const byId = new Map<number, AdminEmployee>();
+    const reports = new Map<number, AdminEmployee[]>();
+    for (const item of items) {
+      byId.set(item.employeeId, item);
+      if (item.reportingManagerId != null) {
+        const group = reports.get(item.reportingManagerId) ?? [];
+        group.push(item); reports.set(item.reportingManagerId, group);
+      }
+    }
+    const visited = new Set<number>();
+    function build(item: AdminEmployee): OrganisationNode {
+      visited.add(item.employeeId);
+      const node: OrganisationNode = { employee: item, children: [] };
+      for (const child of reports.get(item.employeeId) ?? []) {
+        if (!visited.has(child.employeeId)) node.children.push(build(child));
+      }
+      return node;
+    }
+    const roots: OrganisationNode[] = [];
+    for (const item of items) {
+      if ((item.reportingManagerId == null || !byId.has(item.reportingManagerId)) && !visited.has(item.employeeId)) roots.push(build(item));
+    }
+    // 异常循环组件仍显示一次；截断重复连线以避免无限递归，原始数据不改变。
+    // Show cyclic components once and stop repeated edges without changing stored relationships.
+    for (const item of items) if (!visited.has(item.employeeId)) roots.push(build(item));
+    return roots;
+  }.bind(this));
+  // 顶层经理与团队保留在主图，既无经理也无下属的员工集中放在底部。
+  // Keep top-level managers and teams in the main chart; group isolated employees at the bottom.
+  get teamRoots(): OrganisationNode[] {
+    return this.companyTree().filter(function (node) {
+      return node.employee.reportingManagerId != null || node.children.length > 0;
+    });
+  }
+
+  // 只移动真实的独立员工，不把缺失经理关联或循环关系误标成无直属经理。
+  // Move only truly independent employees, not broken manager references or circular relationships.
+  get independentRoots(): OrganisationNode[] {
+    return this.companyTree().filter(function (node) {
+      return node.employee.reportingManagerId == null && node.children.length === 0;
+    });
+  }
   branchPage = 1; leafPages: Record<number, number> = {};
   sourceId: number | null = null; targetId: number | null = null;
   bulkReview = signal<AdminEmployee[] | null>(null); bulkPage = 1;
@@ -34,15 +85,15 @@ export class ApprovalHierarchyComponent implements OnInit {
   // 首次进入读取真实汇报关系。
   // Load real reporting relationships on entry.
   ngOnInit(): void { void this.load(); }
-  // 重新加载并保持当前选择；首次进入选择一个真实的根节点。
-  // Reload while preserving selection; initially choose an actual root node.
+  // 首次进入显示全公司，刷新时保留有效的团队筛选和编辑选择。
+  // Default to the entire company and retain valid team and employee selections on refresh.
   async load(): Promise<void> {
     this.loading.set(true); this.error.set('');
     try {
       const items = await firstValueFrom(this.service.employees());
       items.sort(function (a, b) { return a.fullName.localeCompare(b.fullName); });
       this.employees.set(items); this.loaded.set(true);
-      if (!this.employee(this.focusId())) this.focusId.set(this.roots[0]?.employeeId ?? items[0]?.employeeId ?? null);
+      if (this.focusId() != null && !this.employee(this.focusId())) this.focusId.set(null);
       if (!this.employee(this.selectedId())) this.selectedId.set(this.focusId());
       this.managerId = this.selected?.reportingManagerId ?? null;
       this.branchPage = Math.max(1, Math.min(this.branchPage, Math.ceil(this.children(this.focusId()).length / 2)));
@@ -142,10 +193,13 @@ export class ApprovalHierarchyComponent implements OnInit {
     if (this.busy()) return;
     this.selectedId.set(item.employeeId); this.managerId = item.reportingManagerId; this.error.set(''); this.notice.set(''); this.managerEditor.set(true);
   }
-  // 查看团队时将该员工置于顶部，并重置下属分页。
-  // Focus a team under its employee and reset report pagination.
+  // 选择团队时查看该员工的下属；空值恢复完整公司架构。
+  // Focus on one employee’s team, or restore the complete company when no employee is selected.
   focus(id: number | null): void {
     if (this.busy()) return;
+    if (id == null) {
+      this.focusId.set(null); this.branchPage = 1; this.leafPages = {}; return;
+    }
     const item = this.employee(id); if (!item) return;
     this.focusId.set(id); this.branchPage = 1; this.leafPages = {}; this.selectedId.set(item.employeeId); this.managerId = item.reportingManagerId;
   }

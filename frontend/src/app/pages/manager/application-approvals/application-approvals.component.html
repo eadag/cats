@@ -5,8 +5,11 @@
   @for (section of sections; track section.id) {
     <section class="list-card" [attr.aria-labelledby]="section.id + '-title'" [attr.aria-busy]="loading()">
       <header class="list-heading"><div><h2 [id]="section.id + '-title'">{{ section.title }}
-        @if (!loading() && !error()) { <span class="count">{{ filtered(section.id).length }}</span> }</h2><p>{{ section.description }}</p>@if (section.id === 'pending') { <p>Current balances already reflect reserved training allowance.</p> }</div>
-        <div class="filters"><label><span class="sr-only">Search {{ section.title }}</span>
+        @if (!loading() && !error()) { <span class="count">{{ filtered(section.id).length }}</span> }</h2>
+        <p>{{ section.description }}</p>@if (section.id === 'pending') { <p>Current balances already reflect reserved training allowance.</p> }</div>
+        <div class="filters" [class.pending-filters]="section.id === 'pending'">
+        @if (section.id === 'pending') { <button type="button" class="secondary group-toggle" [class.active]="groupByEmployee()" [attr.aria-pressed]="groupByEmployee()" [disabled]="loading() || busy()" (click)="toggleGrouping()"><app-icon name="people" /> Group by Employee</button> }
+          <label><span class="sr-only">Search {{ section.title }}</span>
           <input type="search" placeholder="Search employee or course…" [ngModel]="search[section.id]()"
             (ngModelChange)="search[section.id].set($event); resetPage(section.id)" [disabled]="loading() || !!error()"></label>
           @if (section.id === 'history') { <label><span class="sr-only">Filter by decision</span>
@@ -15,6 +18,55 @@
             </select></label> }
         </div>
       </header>
+      @if (section.id === 'pending' && groupByEmployee()) {
+        <table class="employee-groups" aria-label="Pending applications by employee">
+          <thead><tr>
+            <th class="expand-column"><span class="sr-only">Expand employee</span></th>
+            <th scope="col" appSortHeader [sorter]="employeeSort" sortKey="employeeId" (sortChange)="resetEmployeePage()">Employee ID</th>
+            <th scope="col" appSortHeader [sorter]="employeeSort" sortKey="employeeName" (sortChange)="resetEmployeePage()">Employee</th>
+            <th scope="col" appSortHeader [sorter]="employeeSort" sortKey="remainingBudget" (sortChange)="resetEmployeePage()">Remaining Budget (SGD)</th>
+            <th scope="col" appSortHeader [sorter]="employeeSort" sortKey="remainingDays" (sortChange)="resetEmployeePage()">Remaining Training Days</th>
+          </tr></thead>
+          <tbody>
+            @if (loading()) { <tr><td class="empty" colspan="5">Loading pending employees…</td></tr> }
+            @else if (error()) { <tr><td class="empty" colspan="5">Records could not be loaded. Use Try Again above.</td></tr> }
+            @else {
+              @for (employee of visibleEmployees; track employee.employeeId) {
+                <tr class="employee-row" [class.expanded]="expandedEmployeeIds().has(employee.employeeId)" (click)="toggleEmployee(employee.employeeId)">
+                  <td><button class="expand-button" type="button" [attr.aria-label]="(expandedEmployeeIds().has(employee.employeeId) ? 'Collapse pending applications for ' : 'Expand pending applications for ') + employee.employeeName" [attr.aria-expanded]="expandedEmployeeIds().has(employee.employeeId)" [attr.aria-controls]="expandedEmployeeIds().has(employee.employeeId) ? 'employee-pending-' + employee.employeeId : null" (click)="$event.stopPropagation(); toggleEmployee(employee.employeeId)"><app-icon name="chevron-down" /></button></td>
+                  <td class="business-number">{{ employee.employeeNumber }}</td>
+                  <td><button type="button" class="employee-name" [title]="employee.employeeName" [attr.aria-expanded]="expandedEmployeeIds().has(employee.employeeId)" (click)="$event.stopPropagation(); toggleEmployee(employee.employeeId)">{{ employee.employeeName }}</button></td>
+                  <td class="balance-value">{{ employee.remainingBudget == null ? '—' : (employee.remainingBudget | currency:'SGD':'symbol-narrow') }}</td>
+                  <td class="balance-value">{{ employee.remainingDays ?? '—' }}</td>
+                </tr>
+                @if (expandedEmployeeIds().has(employee.employeeId)) {
+                  <tr class="employee-detail-row"><td colspan="5">
+                    <section class="employee-details" [id]="'employee-pending-' + employee.employeeId" [attr.aria-label]="'Pending applications for ' + employee.employeeName">
+                      <table class="employee-applications" [attr.aria-label]="'Applications for ' + employee.employeeNumber"><thead><tr>
+                        <th scope="col" appSortHeader [sorter]="employeeApplicationState(employee.employeeId).sort" sortKey="applicationId" (sortChange)="employeeApplicationState(employee.employeeId).page.set(1)">Application ID</th>
+                        <th scope="col" appSortHeader [sorter]="employeeApplicationState(employee.employeeId).sort" sortKey="courseName" (sortChange)="employeeApplicationState(employee.employeeId).page.set(1)">Course</th>
+                        <th scope="col" appSortHeader [sorter]="employeeApplicationState(employee.employeeId).sort" sortKey="startDate" (sortChange)="employeeApplicationState(employee.employeeId).page.set(1)">Start Date</th>
+                        <th scope="col" appSortHeader [sorter]="employeeApplicationState(employee.employeeId).sort" sortKey="trainingDays" (sortChange)="employeeApplicationState(employee.employeeId).page.set(1)">Training Days</th>
+                        <th scope="col" appSortHeader [sorter]="employeeApplicationState(employee.employeeId).sort" sortKey="courseFee" (sortChange)="employeeApplicationState(employee.employeeId).page.set(1)">Fee (SGD)</th>
+                        <th scope="col" appSortHeader [sorter]="employeeApplicationState(employee.employeeId).sort" sortKey="submittedAt" (sortChange)="employeeApplicationState(employee.employeeId).page.set(1)">Submitted On</th>
+                      </tr></thead><tbody>
+                        @for (item of visibleEmployeeApplications(employee.employeeId); track item.applicationId) {
+                          <tr><td class="business-number">{{ item.applicationNumber }}</td>
+                            <td class="course-name"><small class="record-number identifier-above">{{ item.courseCode }}</small><button type="button" class="course-details-link" aria-haspopup="dialog" [title]="item.courseName" [attr.aria-label]="'View details for ' + item.employeeName + ', ' + item.courseName" (click)="open(item)">{{ item.courseName }}</button></td>
+                            <td>{{ item.startDate | date:'dd MMM yyyy' }}</td><td>{{ item.trainingDays }}</td><td>{{ item.courseFee | currency:'SGD':'symbol-narrow' }}</td><td>{{ item.submittedAt | date:'dd MMM yyyy' }}</td>
+                          </tr>
+                        }
+                      </tbody></table>
+                      <app-pagination [label]="'Applications for ' + employee.employeeNumber" [totalItems]="pendingForEmployee(employee.employeeId).length" [pageSize]="pageSize" [page]="currentEmployeeApplicationPage(employee.employeeId)" (pageChange)="employeeApplicationState(employee.employeeId).page.set($event)" />
+                    </section>
+                  </td></tr>
+                }
+              } @empty { <tr><td class="empty" colspan="5">{{ search.pending() ? 'No employees match your search.' : 'No applications are awaiting your review.' }}</td></tr> }
+            }
+          </tbody>
+        </table>
+        <app-pagination label="Pending employees" [totalItems]="employeeGroups.length" [pageSize]="pageSize" [page]="currentEmployeePage" [disabled]="loading() || !!error()" (pageChange)="changeEmployeePage($event)" />
+      } @else {
       <table [class.history-table]="section.id === 'history'" [attr.aria-label]="section.title">
         <thead><tr><th scope="col" class="application-id-column" appSortHeader [sorter]="sorts[section.id]" sortKey="applicationId" (sortChange)="pages[section.id].set(1)">Application ID</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="employeeName" (sortChange)="pages[section.id].set(1)">Employee</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseName" (sortChange)="pages[section.id].set(1)">Course</th>
           @if (section.id === 'pending') { <th appSortHeader [sorter]="sorts[section.id]" sortKey="startDate" (sortChange)="pages[section.id].set(1)">Start Date</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="trainingDays" (sortChange)="pages[section.id].set(1)">Training Days</th><th appSortHeader [sorter]="sorts[section.id]" sortKey="courseFee" (sortChange)="pages[section.id].set(1)">Fee (SGD)</th>
@@ -50,6 +102,7 @@
       </table>
       <app-pagination [label]="section.title" [totalItems]="filtered(section.id).length" [pageSize]="pageSize" [page]="currentPage(section.id)"
         [disabled]="loading() || !!error()" (pageChange)="pages[section.id].set($event)" />
+      }
     </section>
   }
 </main>

@@ -71,7 +71,9 @@ a { color: #1d4ed8; }
 
 // 申请页批次选择保持全宽，评价每页四张卡片，桌面以两列两行排列。
 // Keep batch selection full width and show four review cards per page in two desktop columns and rows.
-#application-batch { width:100%; margin-top:8px; padding:12px; border:1px solid #cbd5e1; border-radius:8px; background:white; font:inherit; color:#172b46; }
+// 批次选择器不继承筛选栏的固定高度，确保文字和内边距完整显示。
+// Override the filter control height so batch text and padding fit without clipping.
+#application-batch { width:100%; height:auto; min-height:48px; margin-top:8px; padding:12px; border:1px solid #cbd5e1; border-radius:8px; background:white; font:inherit; line-height:1.5; color:#172b46; }
 .course-reviews { margin-top:28px; padding-top:24px; border-top:1px solid #e2e8f0; }
 .reviews-heading h2 { margin:0 0 20px; font-size:20px; }
 .review-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
@@ -80,3 +82,10 @@ a { color: #1d4ed8; }
 .review-card p { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.7; font-size: var(--text-body); color:#475569; margin:16px 0 0; }
 .review-card app-course-rating { --rating-star-size:20px; --rating-score-size:13px; }
 @media(max-width:600px){.review-grid{grid-template-columns:1fr}.review-card{padding:18px}}
+
+// 搜索优先保留完整提示宽度，其他筛选可换到下一行。
+// Preserve the search hint width first and allow other filters to wrap when needed.
+.course-filters { flex-wrap:wrap; }
+.course-filters .search-field { flex:1.6 1 var(--search-field-width); min-width:min(100%, var(--search-field-width)); }
+.course-filters label { flex-basis:140px; }
+@media(max-width:700px) { .course-filters .search-field { flex-basis:100%; } }

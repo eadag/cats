@@ -1,19 +1,19 @@
 <section class="applications-page" aria-labelledby="page-title">
-  <header class="page-heading"><div><h1 id="page-title"><app-icon class="heading-icon" name="applications" /> My Applications</h1><p>Your training applications and completed courses, in one place.</p></div></header>
+  <header class="page-heading"><div><h1 id="page-title"><app-icon class="heading-icon" [name]="section.icon" /> {{ section.title }}</h1></div></header>
   @if (success()) { <p class="message success" role="status">{{ success() }}</p> }
-  @if (loading()) { <p class="message" role="status">Loading your applications…</p> }
+  @if (loading()) { <p class="message" role="status">Loading your records…</p> }
   @if (error()) { <div class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></div> }
-  @for (section of sections; track section.id) {
-    <section class="list-card" [attr.aria-labelledby]="section.id + '-title'" [attr.aria-busy]="loading()">
-      <header class="list-heading"><div><h2 [id]="section.id + '-title'">{{ section.title }} <span class="count">{{ loading() || error() ? '—' : filtered(section.id).length }}</span></h2><p>{{ section.description }}</p></div>
-        <div class="filters">
-          <label><span class="sr-only">Search {{ section.title }}</span><input type="search" placeholder="Search course ID or name" [ngModel]="search[section.id]()" (ngModelChange)="search[section.id].set($event); resetPage(section.id)" [disabled]="loading() || !!error()" /></label>
-          @if (section.id === 'applications') {
-            <label><span class="sr-only">Application status</span><select [ngModel]="status()" (ngModelChange)="status.set($event); resetPage('applications')" [disabled]="loading() || !!error()"><option value="">All statuses</option>@for (value of statuses; track value) { <option [value]="value">{{ label(value) }}</option> }</select></label>
-          } @else {
-            <label><span class="sr-only">Completion year</span><select [ngModel]="year()" (ngModelChange)="year.set($event); resetPage('history')" [disabled]="loading() || !!error()"><option value="">All years</option>@for (value of years; track value) { <option [value]="value">{{ value }}</option> }</select></label>
-          }
-        </div>
+    <section class="list-card" [attr.aria-label]="section.title" [attr.aria-busy]="loading()">
+      <header class="list-heading">
+        <label class="search-field"><span class="sr-only">Search {{ section.title }}</span><app-icon name="search" /><input type="search" placeholder="Search application ID, course ID or name" [ngModel]="search[section.id]()" (ngModelChange)="search[section.id].set($event); resetPage(section.id)" [disabled]="loading() || !!error()" /></label>
+        @if (section.id === 'applications') {
+          <label class="status-filter" for="application-status">
+            <select id="application-status" aria-label="Filter by application status" [ngModel]="status()" (ngModelChange)="status.set($event); resetPage('applications')" [disabled]="loading() || !!error()">
+              <option value="">All Statuses</option>
+              @for (value of statuses; track value) { <option [value]="value">{{ label(value) }}</option> }
+            </select>
+          </label>
+        }
       </header>
       <table [class.history-table]="section.id === 'history'">
         <caption class="sr-only">{{ section.title }}</caption>
@@ -38,10 +38,9 @@
           }
         </tbody>
       </table>
-      @if (!loading() && !error() && filtered(section.id).length === 0) { <div class="empty"><strong>{{ search[section.id]() || (section.id === 'applications' ? status() : year()) ? 'No matching courses' : section.id === 'history' ? 'No completed courses yet' : 'No applications yet' }}</strong><p>{{ section.id === 'history' ? 'Completed training will appear here.' : 'Your submitted course applications will appear here.' }}</p></div> }
+      @if (!loading() && !error() && filtered(section.id).length === 0) { <div class="empty"><strong>{{ (search[section.id]() || (section.id === 'applications' && status())) ? 'No matching courses' : section.id === 'history' ? 'No completed courses yet' : 'No applications yet' }}</strong><p>{{ section.id === 'history' ? 'Completed training will appear here.' : 'Your submitted course applications will appear here.' }}</p></div> }
       <app-pagination [label]="section.title" [totalItems]="loading() || error() ? 0 : filtered(section.id).length" [pageSize]="pageSize" [page]="currentPage(section.id)" [disabled]="loading() || !!error()" (pageChange)="pages[section.id].set($event)" />
     </section>
-  }
 </section>
 <dialog #details aria-labelledby="details-title" (cancel)="onDialogCancel($event)" (close)="selected.set(null)" [attr.aria-busy]="busy()">
   @if (selected(); as item) {

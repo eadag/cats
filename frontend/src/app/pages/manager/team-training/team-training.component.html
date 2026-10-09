@@ -11,10 +11,10 @@
     <section class="list-card" aria-labelledby="employees-title" [attr.aria-busy]="loading()">
       <header class="list-heading"><div><h2 id="employees-title"><app-icon class="section-icon" name="people" /> Team Members</h2><p>Reimbursements count payments made in {{ overview()?.year ?? 'the current year' }}. Balances show currently available allowance.</p></div>
         <label><span class="sr-only">Search employee</span><input type="search" placeholder="Search employee…" [ngModel]="employeeSearch()" (ngModelChange)="employeeSearch.set($event); back(); employeePage.set(1)" [disabled]="loading() || !!error()"></label></header>
-      <table class="members-table" aria-label="Team members"><thead><tr><th scope="col" class="expand-column"><span class="sr-only">Expand employee</span></th><th scope="col" class="employee-id-column" appSortHeader [sorter]="memberSort" sortKey="employeeId" (sortChange)="back(); employeePage.set(1)">Employee ID</th><th appSortHeader [sorter]="memberSort" sortKey="fullName" (sortChange)="back(); employeePage.set(1)">Employee</th><th appSortHeader [sorter]="memberSort" sortKey="designationName" (sortChange)="back(); employeePage.set(1)">Designation</th><th appSortHeader [sorter]="memberSort" sortKey="remainingBudget" (sortChange)="back(); employeePage.set(1)">Remaining Budget (SGD)</th><th appSortHeader [sorter]="memberSort" sortKey="remainingDays" (sortChange)="back(); employeePage.set(1)">Remaining Days</th><th appSortHeader [sorter]="memberSort" sortKey="reimbursedThisYear" (sortChange)="back(); employeePage.set(1)">Reimbursed This Year (SGD)</th><th>Action</th></tr></thead>
+      <table class="members-table" aria-label="Team members"><thead><tr><th scope="col" class="expand-column"><span class="sr-only">Expand employee</span></th><th scope="col" class="employee-id-column" appSortHeader [sorter]="memberSort" sortKey="employeeId" (sortChange)="back(); employeePage.set(1)">Employee ID</th><th appSortHeader [sorter]="memberSort" sortKey="fullName" (sortChange)="back(); employeePage.set(1)">Employee</th><th appSortHeader [sorter]="memberSort" sortKey="designationName" (sortChange)="back(); employeePage.set(1)">Designation</th><th appSortHeader [sorter]="memberSort" sortKey="remainingBudget" (sortChange)="back(); employeePage.set(1)">Remaining Budget (SGD)</th><th appSortHeader [sorter]="memberSort" sortKey="remainingDays" (sortChange)="back(); employeePage.set(1)">Remaining Days</th><th appSortHeader [sorter]="memberSort" sortKey="reimbursedThisYear" (sortChange)="back(); employeePage.set(1)">Reimbursed This Year (SGD)</th></tr></thead>
         <tbody>
-          @if (loading()) { <tr><td class="empty" colspan="8">Loading team members…</td></tr> }
-          @else if (error()) { <tr><td class="empty" colspan="8">Team members could not be loaded. Use Try Again above.</td></tr> }
+          @if (loading()) { <tr><td class="empty" colspan="7">Loading team members…</td></tr> }
+          @else if (error()) { <tr><td class="empty" colspan="7">Team members could not be loaded. Use Try Again above.</td></tr> }
           @else {
             @for (member of visibleMembers; track member.employeeId) {
               <tr class="member-row" [class.expanded]="selectedMember()?.employeeId === member.employeeId">
@@ -22,9 +22,9 @@
                 <td>{{ member.remainingBudget === null ? 'Not allocated' : (member.remainingBudget | currency:'SGD':'symbol-narrow') }}</td>
                 <td>{{ member.remainingDays === null ? 'Not allocated' : member.remainingDays }}</td>
                 <td>{{ member.reimbursedThisYear | currency:'SGD':'symbol-narrow' }}</td>
-                <td><button type="button" class="view" [attr.aria-label]="'View training for ' + member.fullName" [attr.aria-expanded]="selectedMember()?.employeeId === member.employeeId" [attr.aria-controls]="selectedMember()?.employeeId === member.employeeId ? 'member-details-' + member.employeeId : null" (click)="openMember(member)">{{ selectedMember()?.employeeId === member.employeeId ? 'Hide Details' : 'View Details' }}</button></td></tr>
+              </tr>
               @if (selectedMember()?.employeeId === member.employeeId) {
-                <tr class="member-detail-row"><td colspan="8"><div class="member-details" [id]="'member-details-' + member.employeeId" role="region" [attr.aria-label]="'Training details for ' + member.fullName">
+                <tr class="member-detail-row"><td colspan="7"><div class="member-details" [id]="'member-details-' + member.employeeId" role="region" [attr.aria-label]="'Training details for ' + member.fullName">
     @if (detailError()) { <p class="message error" role="alert">{{ detailError() }} <app-retry-button (retry)="loadDetail()" /></p> }
     <section class="summary" aria-label="Employee training summary">
       <div class="member-identity"><span class="avatar" aria-hidden="true">{{ initials(member.fullName) }}</span><div><h3>{{ detail()?.member?.fullName ?? member.fullName }}</h3><p>{{ detail()?.member?.designationName ?? member.designationName }}</p><p>Employee ID: {{ member.employeeNumber }}</p></div></div>
@@ -53,7 +53,7 @@
     </section>
                 </div></td></tr>
               }
-            } @empty { <tr><td class="empty" colspan="8">{{ employeeSearch() ? 'No employees match your search.' : 'You have no direct reports yet.' }}</td></tr> }
+            } @empty { <tr><td class="empty" colspan="7">{{ employeeSearch() ? 'No employees match your search.' : 'You have no direct reports yet.' }}</td></tr> }
           }
         </tbody>
       </table>

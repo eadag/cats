@@ -3,6 +3,10 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 // 统一全站图标的视框、线宽及语义，避免混用字体符号和不同风格的 SVG。
 // Share icon geometry and semantics site-wide instead of mixing font glyphs and SVG styles.
 const ICON_PATHS: Record<string, readonly string[]> = {
+  "search": [
+    "M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15",
+    "m16 16 5 5"
+  ],
   "home": [
     "M3 10 12 3l9 7",
     "M5 9v12h5v-7h4v7h5V9"
