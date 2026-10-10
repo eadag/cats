@@ -45,6 +45,7 @@ export class MyApplicationsComponent {
   readonly pages = { applications: signal(1), history: signal(1) };
   readonly search = { applications: signal(''), history: signal('') };
   readonly status = signal('');
+  readonly historyYear = signal('');
   readonly statuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'DELETED'];
   // 独立路由选择一张列表，复用读取、排序和详情，避免复制两套逻辑。
   // Select one list per route while sharing loading, sorting and details without duplicating logic.
@@ -69,6 +70,16 @@ export class MyApplicationsComponent {
     });
   }
 
+  // 从已完成课程的开始日期提取年份，按最新年份优先显示，不受搜索词影响。
+  // List distinct start years of completed courses, newest first, independently of the search term.
+  get historyYears(): string[] {
+    const years = new Set<string>();
+    for (const item of this.records()) {
+      if (item.status === 'COMPLETED') years.add(item.startDate.slice(0, 4));
+    }
+    return Array.from(years).sort().reverse();
+  }
+
   // 只有 COMPLETED 进入课程历史，其余状态保留在申请记录。
   // Only COMPLETED belongs in course history; retain all other statuses in the applications list.
   filtered(section: Section): PersonalApplication[] {
@@ -76,6 +87,9 @@ export class MyApplicationsComponent {
     const keyword = this.search[section]().trim().toLowerCase();
     for (const item of this.records()) {
       if ((item.status === 'COMPLETED') !== (section === 'history')) continue;
+      // 历史年份按开课日期筛选，与搜索和排序同时生效。
+      // Filter history by course start year together with search and sorting.
+      if (section === 'history' && this.historyYear() && item.startDate.slice(0, 4) !== this.historyYear()) continue;
       if (!(item.courseCode + " " + item.applicationNumber + " " + item.courseName).toLowerCase().includes(keyword)) continue;
       // 状态与搜索共同筛选申请，待审批合并首次提交和修改后提交两种状态。
       // Combine status with search for applications, grouping initial and updated submissions as Pending.

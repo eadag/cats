@@ -1,7 +1,7 @@
 package sg.edu.nus.iss.cats.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import sg.edu.nus.iss.cats.support.BusinessNumber;
+import sg.edu.nus.iss.cats.helper.BusinessNumber;
 import sg.edu.nus.iss.cats.entity.Employee;
 import sg.edu.nus.iss.cats.entity.Role;
 import sg.edu.nus.iss.cats.enums.LoginMode;

@@ -4,8 +4,16 @@
   @if (loading()) { <p class="message" role="status">Loading your records…</p> }
   @if (error()) { <div class="message error" role="alert">{{ error() }} <app-retry-button (retry)="load()" /></div> }
     <section class="list-card" [attr.aria-label]="section.title" [attr.aria-busy]="loading()">
-      <header class="list-heading">
+      <header class="list-heading" [class.history-filters]="section.id === 'history'">
         <label class="search-field"><span class="sr-only">Search {{ section.title }}</span><app-icon name="search" /><input type="search" placeholder="Search application ID, course ID or name" [ngModel]="search[section.id]()" (ngModelChange)="search[section.id].set($event); resetPage(section.id)" [disabled]="loading() || !!error()" /></label>
+        @if (section.id === 'history') {
+          <label class="status-filter" for="history-year">
+            <select id="history-year" aria-label="Filter by course start year" [ngModel]="historyYear()" (ngModelChange)="historyYear.set($event); resetPage('history')" [disabled]="loading() || !!error()">
+              <option value="">All Years</option>
+              @for (year of historyYears; track year) { <option [value]="year">{{ year }}</option> }
+            </select>
+          </label>
+        }
         @if (section.id === 'applications') {
           <label class="status-filter" for="application-status">
             <select id="application-status" aria-label="Filter by application status" [ngModel]="status()" (ngModelChange)="status.set($event); resetPage('applications')" [disabled]="loading() || !!error()">

@@ -102,3 +102,7 @@ table:not(.history-table) th:nth-child(11) { width: 9%; }
 .status-filter { display:flex; align-items:center; gap:10px; color:#53647a; font-size:var(--text-body); font-weight:600; }
 .status-filter select { min-width:160px; height:42px; padding:8px 12px; border:1px solid #dbe3ee; border-radius:8px; background:#f8fafc; color:#334155; font:inherit; font-weight:400; }
 @media(max-width:600px) { .status-filter { width:100%; } .status-filter select { flex:1; min-width:0; } }
+
+// 年份筛选紧邻历史搜索框，窄屏沿用现有换行布局。
+// Keep the year filter beside history search, using the existing wrapping layout on small screens.
+.list-heading.history-filters { justify-content: flex-start; }

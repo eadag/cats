@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
+import sg.edu.nus.iss.cats.helper.BusinessNumber;
+
 class BusinessNumberTests {
     // 四类编号使用不同前缀，相同 ID 始终生成相同编号。
     // Each record type has its own prefix and a stable number for a given ID.

@@ -1,10 +1,14 @@
 package sg.edu.nus.iss.cats.service.model;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import sg.edu.nus.iss.cats.support.BusinessNumber;
 import java.math.BigDecimal;
-import java.time.*;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import sg.edu.nus.iss.cats.enums.ApplicationStatus;
+import sg.edu.nus.iss.cats.helper.BusinessNumber;
 
 // 个人申请列表的只读数据，保留课程停用后仍需展示的历史资料。
 // Read-only personal application data, retaining historical details when courses become inactive.

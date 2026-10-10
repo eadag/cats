@@ -1,12 +1,14 @@
 package sg.edu.nus.iss.cats.service.model;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import sg.edu.nus.iss.cats.support.BusinessNumber;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import sg.edu.nus.iss.cats.enums.ApplicationStatus;
+import sg.edu.nus.iss.cats.helper.BusinessNumber;
 
 // 经理首页只读数据，不返回员工凭证、余额或实体对象。
 // Read-only manager home data excludes employee credentials, balances and entity objects.

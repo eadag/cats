@@ -1,12 +1,14 @@
 package sg.edu.nus.iss.cats.service.model;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import sg.edu.nus.iss.cats.support.BusinessNumber;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import sg.edu.nus.iss.cats.enums.ApplicationStatus;
+import sg.edu.nus.iss.cats.helper.BusinessNumber;
 
 // 直属团队审批页面的只读详情，不序列化实体、密码或员工个人余额。
 // Read-only direct-team review details without entities, passwords or employees' personal balances.

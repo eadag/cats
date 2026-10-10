@@ -1,4 +1,4 @@
-package sg.edu.nus.iss.cats.support;
+package sg.edu.nus.iss.cats.helper;
 
 import java.util.Locale;
 

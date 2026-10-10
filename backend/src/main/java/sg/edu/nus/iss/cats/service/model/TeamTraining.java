@@ -1,13 +1,15 @@
 package sg.edu.nus.iss.cats.service.model;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import sg.edu.nus.iss.cats.support.BusinessNumber;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import sg.edu.nus.iss.cats.enums.ApplicationStatus;
+import sg.edu.nus.iss.cats.helper.BusinessNumber;
 
 // 团队培训只读响应，不暴露实体、账号凭证或附件存储信息。
 // Read-only team training responses without entities, account credentials or attachment storage information.

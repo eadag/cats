@@ -1,11 +1,16 @@
 package sg.edu.nus.iss.cats.service.model;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import sg.edu.nus.iss.cats.support.BusinessNumber;
 import java.math.BigDecimal;
-import java.time.*;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
-import sg.edu.nus.iss.cats.enums.*;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import sg.edu.nus.iss.cats.enums.ApplicationStatus;
+import sg.edu.nus.iss.cats.enums.ClaimStatus;
+import sg.edu.nus.iss.cats.helper.BusinessNumber;
 
 // 首页只读数据，不携带实体代理、密码或其他员工的记录。
 // Read-only home data without entity proxies, passwords or other employees' records.
