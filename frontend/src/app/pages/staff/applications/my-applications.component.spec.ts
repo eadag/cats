@@ -189,6 +189,7 @@ describe('My Applications pagination', function () {
     expect(page.busy()).toBe(true);
     service.response.next({}); service.response.complete();
     expect(page.selected()).toBeNull();
+    expect(page.success()).toContain('Application cancelled.');
     expect(page.success()).toContain('returned');
   });
 
@@ -214,6 +215,37 @@ describe('My Applications pagination', function () {
     expect(page.conflict()).toBe(true); expect(page.justification).toBe('My edited reason');
     page.save(); page.confirmWithdrawal();
     expect(service.updates.length).toBe(1); expect(service.withdrawals.length).toBe(0);
+  });
+
+  // 校验批准前后的按钮和确认文案，避免取消仍被显示为撤回。
+  // Verify action and confirmation labels before and after approval so cancellation is not shown as withdrawal.
+  it('shows Cancel for approved applications and Withdraw for pending confirmation', async function () {
+    const fixture = TestBed.createComponent(MyApplicationsComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const page = fixture.componentInstance;
+    const element: HTMLElement = fixture.nativeElement;
+    const dialog = element.querySelector('dialog')!;
+    dialog.showModal = function () { dialog.setAttribute('open', ''); };
+    dialog.close = function () { dialog.removeAttribute('open'); };
+    page.records.set([fixtures()[2]]); fixture.detectChanges();
+    const button = element.querySelector<HTMLButtonElement>('.actions button')!;
+    expect(button.textContent?.trim()).toBe('Cancel');
+    expect(button.getAttribute('aria-label')).toBe('Cancel Course 3');
+    button.click(); fixture.detectChanges();
+    expect(dialog.querySelector('.dialog-heading')!.textContent).toContain('Cancel application');
+    expect(dialog.querySelector('.withdraw-note')!.textContent).toContain('Cancel this application?');
+    expect(dialog.querySelector('footer .danger')!.textContent?.trim()).toBe('Confirm cancellation');
+    page.busy.set(true); fixture.detectChanges();
+    expect(dialog.querySelector('footer .danger')!.textContent?.trim()).toBe('Cancelling…');
+    page.busy.set(false); page.selected.set(fixtures()[0]); page.mode.set('withdraw'); fixture.detectChanges();
+    expect(dialog.querySelector('.dialog-heading')!.textContent).toContain('Withdraw application');
+    expect(dialog.querySelector('.withdraw-note')!.textContent).toContain('Withdraw this application?');
+    expect(dialog.querySelector('footer .danger')!.textContent?.trim()).toBe('Confirm withdrawal');
+    page.confirmWithdrawal(); fixture.detectChanges();
+    expect(dialog.querySelector('footer .danger')!.textContent?.trim()).toBe('Withdrawing…');
+    expect(service.withdrawals).toEqual([[1, 0, false]]);
+    service.response.next({});
+    expect(page.success()).toContain('Application withdrawn.');
   });
 
   // 待审批撤回使用撤回路径，编辑窗口只有确认撤回后才发送请求。

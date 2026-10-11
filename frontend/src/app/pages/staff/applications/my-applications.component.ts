@@ -143,6 +143,12 @@ export class MyApplicationsComponent {
     return item.canWithdraw && (item.status === 'APPLIED' || item.status === 'UPDATED' || item.status === 'APPROVED');
   }
 
+  // 待审批显示撤回，已批准显示取消，文案与现有接口路径保持一致。
+  // Label pending requests as Withdraw and approved requests as Cancel to match their endpoints.
+  withdrawalLabel(item: PersonalApplication): string {
+    return item.status === 'APPROVED' ? 'Cancel' : 'Withdraw';
+  }
+
   // 只有服务端确认已结束的已批准申请才能完成，不按开始日期自动归档。
   // Complete only approved applications whose period has ended according to the server; never archive based on the start date.
   canComplete(item: PersonalApplication): boolean {
@@ -231,7 +237,7 @@ export class MyApplicationsComponent {
     this.busy.set(true); this.actionError.set(''); const page = this;
     this.service.withdrawApplication(item.applicationId, item.version, item.status === 'APPROVED')
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: function () { page.finishAction('Application withdrawn. Reserved budget and training days have been returned.'); },
+        next: function () { page.finishAction((item.status === 'APPROVED' ? 'Application cancelled.' : 'Application withdrawn.') + ' Reserved budget and training days have been returned.'); },
         error: function (error: HttpErrorResponse) { page.handleActionError(error); }
       });
   }

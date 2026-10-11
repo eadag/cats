@@ -32,7 +32,7 @@
           <div class="course-summary">
             <div><span>Training provider</span><strong>{{ course.providerName }}</strong></div>
             <div><span>Start date</span><strong>{{ course.startDate | date:'dd MMM yyyy' }}</strong></div>
-            <div><span>Course fee</span><strong>{{ course.courseFee | currency:'SGD':'symbol-code' }}</strong></div>
+            <div><span>Course fee</span><strong>{{ course.courseFee | currency:'SGD':'SGD' }}</strong></div>
           </div>
         }
         <div class="field amount-field">

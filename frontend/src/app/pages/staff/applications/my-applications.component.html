@@ -39,7 +39,7 @@
                 <td>{{ item.enrolledCount ?? '—' }} / {{ item.batchSize ?? '—' }}</td>
                 <td>@if (section.id === 'history') { {{ (item.completedAt | date: 'dd MMM yyyy') ?? '—' }} } @else { <span [class]="'status ' + label(item.status).toLowerCase()">{{ label(item.status) }}</span> }</td>
                 @if (section.id === 'applications') {
-                <td [title]="item.submittedAt">{{ item.submittedAt | date: 'dd MMM yyyy' }}</td><td class="actions">@if (canEdit(item)) { <button type="button" class="view" [attr.aria-label]="'Edit ' + item.courseName" (click)="openAction(item)">Edit</button> } @else if (canWithdraw(item)) { <button type="button" class="view" [attr.aria-label]="'Withdraw ' + item.courseName" (click)="openAction(item)">Withdraw</button> } @else if (canComplete(item)) { <button type="button" class="view" [attr.aria-label]="'Complete ' + item.courseName" (click)="openCompletion(item)">Complete</button> }</td>
+                <td [title]="item.submittedAt">{{ item.submittedAt | date: 'dd MMM yyyy' }}</td><td class="actions">@if (canEdit(item)) { <button type="button" class="view" [attr.aria-label]="'Edit ' + item.courseName" (click)="openAction(item)">Edit</button> } @else if (canWithdraw(item)) { <button type="button" class="view" [attr.aria-label]="withdrawalLabel(item) + ' ' + item.courseName" (click)="openAction(item)">{{ withdrawalLabel(item) }}</button> } @else if (canComplete(item)) { <button type="button" class="view" [attr.aria-label]="'Complete ' + item.courseName" (click)="openCompletion(item)">Complete</button> }</td>
                 }
               </tr>
             }
@@ -52,7 +52,7 @@
 </section>
 <dialog #details aria-labelledby="details-title" (cancel)="onDialogCancel($event)" (close)="selected.set(null)" [attr.aria-busy]="busy()">
   @if (selected(); as item) {
-    <header class="dialog-heading"><div><p>{{ mode() === 'edit' ? 'Edit application' : mode() === 'withdraw' ? 'Withdraw application' : mode() === 'complete' ? 'Complete course' : 'Application details' }} {{ item.applicationNumber }}</p><h2 id="details-title">{{ item.courseName }}</h2></div><button type="button" aria-label="Close application details" [disabled]="busy()" (click)="closeDetails()"><app-icon name="close" /></button></header>
+    <header class="dialog-heading"><div><p>{{ mode() === 'edit' ? 'Edit application' : mode() === 'withdraw' ? withdrawalLabel(item) + ' application' : mode() === 'complete' ? 'Complete course' : 'Application details' }} {{ item.applicationNumber }}</p><h2 id="details-title">{{ item.courseName }}</h2></div><button type="button" aria-label="Close application details" [disabled]="busy()" (click)="closeDetails()"><app-icon name="close" /></button></header>
     @if (mode() !== 'complete') {
     <dl><div><dt>Course ID</dt><dd>{{ item.courseCode }}</dd></div>
       <div><dt>Status</dt><dd>{{ label(item.status) }}</dd></div>
@@ -93,8 +93,8 @@
       </form>
       <footer><button type="button" class="danger" [disabled]="busy() || conflict()" (click)="requestWithdrawal()">Withdraw application</button><button type="button" class="view" [disabled]="busy()" (click)="closeDetails()">Close</button><button type="submit" form="application-edit" class="save" [disabled]="busy() || conflict()">{{ busy() ? 'Saving…' : 'Save changes' }}</button></footer>
     } @else if (mode() === 'withdraw') {
-      <p class="withdraw-note">Withdraw this application? Your reserved budget and training days will be returned. The record will remain in My Applications.</p>
-      <footer><button type="button" class="view" [disabled]="busy()" (click)="closeDetails()">Keep application</button><button type="button" class="danger" [disabled]="busy() || conflict()" (click)="confirmWithdrawal()">{{ busy() ? 'Withdrawing…' : 'Confirm withdrawal' }}</button></footer>
+      <p class="withdraw-note">{{ withdrawalLabel(item) }} this application? Your reserved budget and training days will be returned. The record will remain in My Applications.</p>
+      <footer><button type="button" class="view" [disabled]="busy()" (click)="closeDetails()">Keep application</button><button type="button" class="danger" [disabled]="busy() || conflict()" (click)="confirmWithdrawal()">{{ busy() ? (item.status === 'APPROVED' ? 'Cancelling…' : 'Withdrawing…') : (item.status === 'APPROVED' ? 'Confirm cancellation' : 'Confirm withdrawal') }}</button></footer>
     } @else { <footer><button type="button" class="view" (click)="closeDetails()">Close</button></footer> }
   }
 </dialog>
