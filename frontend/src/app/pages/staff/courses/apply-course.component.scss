@@ -6,9 +6,9 @@
 h1 { font-size:25px; letter-spacing:-.6px; margin:0 0 4px; }
 .page-heading p { margin:0; color:#64748b; font-size: var(--text-body); }
 .catalogue-count { color:#526881; background:#e8eef6; padding:6px 12px; border-radius:20px; font-size: var(--text-body); }
-.course-filters { display:flex; align-items:end; gap:12px; margin-bottom:18px; }
-.course-filters label { flex:1; min-width:0; font-size: var(--text-body); font-weight:600; color:#53667f; }
-.course-filters .search-field { flex:1.6; }
+.course-filters { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:18px; }
+.course-filters label { flex:1 1 140px; min-width:0; font-size: var(--text-body); font-weight:600; color:#53667f; }
+.course-filters .search-field { flex:1.6 1 var(--search-field-width); min-width:min(100%, var(--search-field-width)); }
 input,select { box-sizing:border-box; width:100%; height:36px; padding:7px 10px; margin-top:5px; border:1px solid #d5deea; border-radius:7px; background:#fff; color:#233e60; font:inherit; font-size: var(--text-body); }
 input:focus-visible,select:focus-visible,button:focus-visible { outline:3px solid #70b9ef; outline-offset:3px; }
 .course-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-bottom:12px; }
@@ -16,12 +16,11 @@ input:focus-visible,select:focus-visible,button:focus-visible { outline:3px soli
 .course-card:hover { border-color:#8fb7dc; box-shadow:0 6px 18px #1b426514; transform:translateY(-2px); }
 .course-cover { width:100%; height:clamp(90px,10vw,130px); object-fit:cover; background:#e3eaf3; }
 .card-body { display:flex; flex-direction:column; flex:1; padding:11px 15px 12px; }
-.course-code { font-size: var(--text-body); font-weight:600; color:#69809b; letter-spacing:.7px; }
+.course-code { font-size: var(--text-body); font-weight:600; color:#69809b; letter-spacing:.3px; white-space:nowrap; }
 .course-title { margin-top:4px; font-size:16px; font-weight:700; color:#172f4d; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .course-description { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; height:34px; margin:6px 0 11px; line-height:17px; font-size: var(--text-body); color:#68798f; }
 .card-footer { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:auto; padding-top:10px; border-top:1px solid #eef2f7; }
-.course-price { font-size: var(--text-body); font-weight:700; white-space:nowrap; color:#234b72; }
-.course-price small,.no-batch { font-size: var(--text-body); font-weight:400; color:#68798f; }
+.course-price { margin-left:auto; font-size: var(--text-body); font-weight:700; white-space:nowrap; color:#234b72; }
 .secondary-button { min-height:36px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; color:#24558d; font:inherit; font-size: var(--text-body); cursor:pointer; }
 .submit-button { padding:9px 16px; border:0; border-radius:8px; background:#24558d; color:white; font:inherit; cursor:pointer; }
 .list-message,.empty-state { grid-column:1/-1; padding:35px; text-align:center; color:#68798f; }
@@ -30,9 +29,9 @@ input:focus-visible,select:focus-visible,button:focus-visible { outline:3px soli
 .rating-summary { display:flex; gap:12px; align-items:center; color:#64748b; font-size: var(--text-body); }
 .details-header { display:flex; justify-content:space-between; gap:16px; }
 .details-actions { display:flex; align-items:start; gap:8px; }
-@media(max-width:1000px){.apply-course-page{padding:16px 20px}.course-grid{gap:12px}.card-body{padding:10px}.course-title{font-size: var(--text-body)}.course-filters{gap:8px}.course-price{font-size: var(--text-body)}}
-@media(max-width:700px){.course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.course-filters{flex-wrap:wrap}.course-filters label{flex:1 1 35%}.course-filters .search-field{flex:1 1 100%}.course-cover{height:105px}}
-@media(max-width:420px){.course-grid{grid-template-columns:1fr}.course-cover{height:140px}.details-header{flex-wrap:wrap}.rating-summary{flex-wrap:wrap}}
+@media(max-width:1000px){.apply-course-page{padding:16px 20px}.course-grid{gap:12px}.card-body{padding:10px}.course-title{font-size: var(--text-body)}.course-filters{gap:8px}}
+@media(max-width:700px){.course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.course-filters .search-field{flex-basis:100%}.course-cover{height:105px}}
+@media(max-width:420px){.course-grid{grid-template-columns:1fr}.course-cover{height:140px}}
 @media(prefers-reduced-motion:reduce){.course-card{transition:none}.course-card:hover{transform:none}}
 // 详情和申请表使用普通页面卡片，不限制页面高度或创建内部滚动区域。
 // Render details and forms as normal page panels without height limits or internal scrolling regions.
@@ -56,16 +55,14 @@ a { color: #1d4ed8; }
 .allowance-note { color: #64748b; font-size: var(--text-body); line-height: 1.5; }
 .submission-error { background: #fff1f2; color: #9f1239; padding: 12px; border-radius: 8px; font-size: var(--text-body); }
 .course-panel footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
-.course-panel footer .submit-button { background: #24558d; color: white; padding: 10px 18px; }
-@media (max-width: 480px) { .course-panel { padding: 18px; } .batch-summary { gap: 12px; padding: 12px; } }
+.course-panel footer .submit-button { padding:10px 18px; }
+@media (max-width: 480px) { .batch-summary { gap: 12px; padding: 12px; } }
 
-.card-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}.card-meta .course-code{white-space:nowrap;letter-spacing:.3px;font-size: var(--text-body)}.card-meta app-course-level{margin-left:auto;flex-shrink:0;--lightning-size:14px}
+.card-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;min-height:19px}.card-meta app-course-level{margin-left:auto;flex-shrink:0;--lightning-size:14px}
 
 // 闪电位于编号行，底部满意度稍大，费用始终保留在右侧。
 // Keep lightning on the ID row and make footer ratings slightly larger, with fees on the right.
-.card-meta { min-height: 19px; }
 .card-footer app-course-rating { flex-shrink: 0; --rating-star-size: 17px; --rating-score-size: 11px; }
-.card-footer .course-price { margin-left: auto; }
 
 @media(max-width:700px){.course-flow-page{padding:16px 20px 28px}.course-panel{padding:20px}.rating-summary{flex-wrap:wrap}.details-header{flex-wrap:wrap}}
 
@@ -83,12 +80,6 @@ a { color: #1d4ed8; }
 .review-card app-course-rating { --rating-star-size:20px; --rating-score-size:13px; }
 @media(max-width:600px){.review-grid{grid-template-columns:1fr}.review-card{padding:18px}}
 
-// 搜索优先保留完整提示宽度，其他筛选可换到下一行。
-// Preserve the search hint width first and allow other filters to wrap when needed.
-.course-filters { flex-wrap:wrap; }
-.course-filters .search-field { flex:1.6 1 var(--search-field-width); min-width:min(100%, var(--search-field-width)); }
-.course-filters label { flex-basis:140px; }
-@media(max-width:700px) { .course-filters .search-field { flex-basis:100%; } }
 
 // 机构详情覆盖在当前课程上方，长联系方式换行，窄屏保留可见关闭按钮。
 // Overlay provider details on the course, wrapping long contacts and keeping Close accessible on small screens.

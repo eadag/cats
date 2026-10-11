@@ -25,6 +25,9 @@
     @for (day of days; track day.date) {
       <div
         class="day"
+        [attr.data-date]="day.date"
+        [class.has-events]="eventsOn(day.date).length > 0"
+        (click)="select(day.date)"
         [class.outside]="!day.inMonth"
         [class.weekend]="day.weekend"
         [class.selected]="selectedDate === day.date"
@@ -33,7 +36,7 @@
           class="date"
           [class.today]="day.date === today"
           [attr.aria-label]="'View events on ' + day.date"
-          (click)="select(day.date)"
+          [disabled]="!eventsOn(day.date).length" aria-haspopup="dialog"
         >
           {{ day.number }}
         </button>
@@ -42,13 +45,13 @@
             class="event"
             [attr.data-kind]="event.kind"
             [title]="event.title + ' · ' + event.detail"
-            (click)="select(day.date)"
+            aria-haspopup="dialog"
           >
             {{ event.title }}
           </button>
         }
         @if (eventsOn(day.date).length > 2) {
-          <button class="more" (click)="select(day.date)">
+          <button class="more" aria-haspopup="dialog">
             +{{ eventsOn(day.date).length - 2 }} more
           </button>
         }
@@ -99,15 +102,13 @@
 </div>
 }
 @if (selectedDate) {
+  <app-calendar-day-dialog [date]="selectedDate" (dismiss)="selectedDate = ''">
   <section class="day-details">
-    <div class="calendar-toolbar">
-      <h3>{{ selectedDate | date: 'EEEE, d MMMM yyyy' : 'UTC' }}</h3>
-      <button (click)="selectedDate = ''">Close</button>
-    </div>
     <app-sort-control [sorter]="daySort" label="Day events" [options]="[{key: 'title', label: 'Event'}, {key: 'start', label: 'From'}, {key: 'end', label: 'To'}, {key: 'detail', label: 'Details'}]" (sortChange)="dayPage = 1" />
 @for (event of dayRows; track event.key) {
       <article>
         <strong>@if (event.courseCode) { {{ event.courseCode }} · }{{ event.title }}</strong>
+        <p>{{ (event.start + 'T00:00:00Z') | date:'dd MMM yyyy':'UTC' }} – {{ (event.end + 'T00:00:00Z') | date:'dd MMM yyyy':'UTC' }}</p>
         <p>{{ event.detail }}</p>
       </article>
     } @empty {
@@ -121,4 +122,5 @@
       (pageChange)="dayPage = $event"
     />
   </section>
+  </app-calendar-day-dialog>
 }

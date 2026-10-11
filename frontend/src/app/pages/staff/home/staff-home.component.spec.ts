@@ -62,6 +62,35 @@ describe('Staff home', function () {
     expect(page.monthlyCourses).toBe(2);
   });
 
+  // 当日全部记录分页显示，关闭或 Escape 返回原日历，空白日期不打开。
+  // Paginate all daily events, return to the calendar on Close/Escape and ignore empty dates.
+  it('opens day and holiday details in a modal with pagination and focus restoration', function () {
+    const fixture = TestBed.createComponent(StaffHomeComponent); const page = fixture.componentInstance;
+    page.month.set('2026-10-01'); page.loadHolidays();
+    page.data.set({...dashboard, applications: Array.from({length: 7}, function (_, i) {
+      return {...dashboard.applications[0], applicationId:i + 1, courseName:'Course ' + (i + 1)};
+    })});
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const trigger = root.querySelector<HTMLButtonElement>('[data-date="2026-10-06"] .date-trigger')!;
+    trigger.focus(); trigger.click(); fixture.detectChanges();
+    let dialog = root.querySelector<HTMLDialogElement>('dialog[open]')!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.querySelectorAll('article').length).toBe(5);
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Page 2"]')!.click(); fixture.detectChanges();
+    expect(dialog.querySelectorAll('article').length).toBe(2);
+    dialog.dispatchEvent(new Event('cancel', {cancelable:true})); fixture.detectChanges();
+    expect(root.querySelector('dialog')).toBeNull(); expect(document.activeElement).toBe(trigger);
+    expect(page.month()).toBe('2026-10-01');
+    root.querySelector<HTMLElement>('[data-date="2026-10-05"]')!.click(); fixture.detectChanges();
+    dialog = root.querySelector<HTMLDialogElement>('dialog[open]')!;
+    expect(dialog.textContent).toContain('Test holiday'); expect(page.dayPage()).toBe(1);
+    dialog.querySelector<HTMLButtonElement>('button.close')!.click(); fixture.detectChanges();
+    expect(page.selectedDay()).toBeNull();
+    root.querySelector<HTMLElement>('[data-date="2026-10-03"]')!.click(); fixture.detectChanges();
+    expect(root.querySelector('dialog')).toBeNull();
+  });
+
   // 月份导航支持跨年，Today 返回新加坡当前月。
   // Support year boundaries and return Today to the current Singapore month.
   it('navigates months across years', function () {
@@ -118,4 +147,11 @@ describe('Staff home', function () {
     expect(card.used).toBeNull(); expect(card.ringBackground).toContain('100%');
     card.remaining = 40; expect(card.used).toBe(60);
   });
+});
+
+// 测试 DOM 不实现原生模态交互，只模拟打开和关闭状态。
+// Simulate native open/close state because the test DOM does not implement modal interaction.
+beforeAll(function () {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
 });

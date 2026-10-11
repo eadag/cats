@@ -9,7 +9,7 @@ h2 { font-size: 17px; }
 h3 { font-size: var(--text-body); }
 button { font: inherit; cursor: pointer; }
 a:focus-visible, button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
-.welcome, .panel-heading, .calendar-controls, .day-details header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.welcome, .panel-heading, .calendar-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .welcome { margin-bottom: 24px; flex-wrap: wrap; }
 .welcome p, time, .panel p, .caption { color: #64748b; font-size: var(--text-body); }
 .welcome .eyebrow { color: #315a86; font-size: var(--text-body); font-weight: 700; }
@@ -50,7 +50,7 @@ i { display: inline-block; width: 9px; height: 9px; }
 .notice { padding: 12px; background: #eff6ff; border-radius: 8px; margin-bottom: 16px; font-size: var(--text-body); }
 .notice button { border: 0; background: none; text-decoration: underline; color: inherit; }
 .error { background: #fff1f2; color: #9f1239; }
-.day-details { margin-top: 18px; padding: 14px; background: #f4f7fb; border-radius: 8px; }
+
 .day-details p { display: flex; align-items: baseline; gap: 8px; padding-top: 12px; line-height: 1.7; overflow-wrap: anywhere; }
 // 表格固定宽度，属性值保持单行；长内容可通过悬停查看完整文字。
 // Use a fixed-width table with single-line values and full text available on hover.
@@ -65,3 +65,13 @@ td.empty { white-space: normal; text-align: center; color: #64748b; padding: 32p
 // Move upcoming training below the calendar on smaller screens while retaining seven calendar columns and pagination.
 @media (max-width: 1100px) { .overview { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .home { padding: 20px 12px; } .stats { gap: 8px; } .stat { padding: 14px 10px; } .stat > span { font-size: var(--text-body); } .stat strong { font-size: 28px; }  .panel { padding: 12px; } h1 { font-size: 24px; }  }
+
+// 整个有事件的日期可点击，日期按钮同时支持键盘操作。
+// Make populated date cells clickable and provide a keyboard-accessible date button.
+.has-events { cursor:pointer; }
+.date-trigger { display:block; border:0; padding:0; background:transparent; color:inherit; }
+.date-trigger:disabled { cursor:default; }
+.day-details { margin:0; padding:0; background:transparent; }
+.day-details article { padding:14px 0; border-bottom:1px solid #e2e8f0; }
+.day-details h3 { margin:0 0 8px; font-size:18px; }
+.day-details p { margin:8px 0; line-height:1.6; overflow-wrap:anywhere; }

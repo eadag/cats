@@ -28,26 +28,27 @@
       <div class="weekdays" aria-hidden="true">@for (day of weekdays; track day) { <span>{{ day }}</span> }</div>
       <div class="calendar-grid" [attr.aria-busy]="loading() || holidayLoading()">
         @for (day of calendarDays; track day.key) {
-          <div class="day" [class.weekend]="day.weekend" [class.outside]="!day.inMonth" [class.current]="day.today">
-            <time class="day-number" [attr.datetime]="day.key" [attr.aria-label]="day.key + (day.today ? ', Today' : '')">{{ day.day }}</time>
+          <div class="day" [attr.data-date]="day.key" [class.has-events]="day.events.length > 0" (click)="selectDay(day.key)" [class.weekend]="day.weekend" [class.outside]="!day.inMonth" [class.current]="day.today">
+            <button type="button" class="date-trigger" [disabled]="!day.events.length" [attr.aria-label]="'View events on ' + day.key" aria-haspopup="dialog"><time class="day-number" [attr.datetime]="day.key" [attr.aria-label]="day.key + (day.today ? ', Today' : '')">{{ day.day }}</time></button>
             @for (event of day.events.slice(0, 2); track event.key) {
               <button type="button" class="event" [class]="'event ' + event.kind" [title]="event.detail"
-                [attr.aria-label]="day.key + ': ' + event.detail" (click)="selectDay(day.key)">{{ event.name }}</button>
+                [attr.aria-label]="day.key + ': ' + event.detail" aria-haspopup="dialog">{{ event.name }}</button>
             }
-            @if (day.events.length > 2) { <button type="button" class="more" (click)="selectDay(day.key)" [attr.aria-label]="'View all events for ' + day.key">+{{ day.events.length - 2 }} more</button> }
+            @if (day.events.length > 2) { <button type="button" class="more" aria-haspopup="dialog" [attr.aria-label]="'View all events for ' + day.key">+{{ day.events.length - 2 }} more</button> }
           </div>
         }
       </div>
       <div class="legend"><span><i class="pending"></i>Pending</span><span><i class="approved"></i>Approved</span>
         <span><i class="holiday"></i>Public holiday</span><span><i class="today-dot"></i>Today</span></div>
-      <p class="caption">Training excludes weekends and public holidays. Select an event to view details.</p>
-      @if (selectedDay()) {
+      <p class="caption">Training excludes weekends and public holidays. Select a day with events to view details.</p>
+      @if (selectedDay(); as date) {
+        <app-calendar-day-dialog [date]="date" (dismiss)="selectedDay.set(null)">
         <section class="day-details" aria-label="Selected day details">
-          <header><h3>{{ selectedDay() | date:'EEEE, d MMMM yyyy' }}</h3><button type="button" class="text-button" (click)="selectedDay.set(null)">Close</button></header>
           <app-sort-control [sorter]="daySort" label="Daily events" [options]="[{key: 'name', label: 'Course or holiday'}, {key: 'label', label: 'Status'}, {key: 'detail', label: 'Details'}]" (sortChange)="dayPage.set(1)" />
 @for (event of visibleDayEvents; track event.key) { <p><i [class]="event.kind"></i>{{ event.detail }}</p> }
           <app-pagination label="Daily events" [totalItems]="selectedEvents.length" [pageSize]="pageSize" [page]="dayPage()" (pageChange)="dayPage.set($event)" />
         </section>
+        </app-calendar-day-dialog>
       }
     </section>
 

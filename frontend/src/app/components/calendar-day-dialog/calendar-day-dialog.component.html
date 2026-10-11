@@ -1,0 +1,8 @@
+<dialog #dialog [attr.aria-label]="'Events for ' + ((date + 'T00:00:00Z') | date:'EEEE, d MMMM yyyy':'UTC')" (cancel)="cancel($event)">
+  <header>
+    <div><p>Calendar Details</p><h2>{{ (date + 'T00:00:00Z') | date:'EEEE, d MMMM yyyy':'UTC' }}</h2></div>
+    <button type="button" class="icon-close" aria-label="Close calendar details" (click)="dismiss.emit()"><app-icon name="close" /></button>
+  </header>
+  <div class="content"><ng-content /></div>
+  <footer><button type="button" class="close" (click)="dismiss.emit()">Close</button></footer>
+</dialog>

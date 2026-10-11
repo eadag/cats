@@ -59,12 +59,23 @@ dd { margin: 0; font-weight: 700; }
 // 两个余额图放在日历和汇总下方，不显示健康程度标签。
 // Place both allowance charts below the calendar and summaries without health labels.
 .balances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 22px; }
-.notice, .event-detail { padding: 12px; background: #eff6ff; border-radius: 8px; margin-bottom: 16px; font-size: var(--text-body); }
-.notice button, .event-detail button { background: none; border: 0; color: #234f87; text-decoration: underline; }
+.notice { padding: 12px; background: #eff6ff; border-radius: 8px; margin-bottom: 16px; font-size: var(--text-body); }
+.notice button { background: none; border: 0; color: #234f87; text-decoration: underline; }
 .error { background: #fff1f2; color: #9f1239; }
-.event-detail { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 0; }
+
 footer { padding-top: 28px; font-size: var(--text-body); color: #64748b; }
 // 窄屏将汇总移到日历下面，保留七天日历和全部信息。
 // Move summaries below the calendar on narrow screens while retaining all seven days and information.
 @media (max-width: 760px) { .overview { grid-template-columns: minmax(0, 1fr); } .summaries { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .home { padding: 20px 12px; } h1 { font-size: 24px; } .calendar { padding: 12px; } .day { min-height: 86px; padding: 4px 2px; } .summaries, .balances { grid-template-columns: minmax(0, 1fr); } .calendar-controls { gap: 5px; } .event { font-size: var(--text-body); } }
+
+// 整个有事件的日期可点击，日期按钮同时支持键盘操作。
+// Make populated date cells clickable and provide a keyboard-accessible date button.
+.has-events { cursor:pointer; }
+.date-trigger { display:block; border:0; padding:0; background:transparent; color:inherit; }
+.date-trigger:disabled { cursor:default; }
+.day-details { margin:0; padding:0; background:transparent; }
+.day-details article { padding:14px 0; border-bottom:1px solid #e2e8f0; }
+.day-details h3 { margin:0 0 8px; font-size:18px; }
+.day-details p { margin:8px 0; line-height:1.6; overflow-wrap:anywhere; }
+ .more { border:0; background:none; padding:4px 0; color:#234f87; text-decoration:underline; font-size:var(--text-body); }

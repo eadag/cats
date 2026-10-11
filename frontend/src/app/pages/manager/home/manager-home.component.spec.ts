@@ -79,10 +79,11 @@ describe('Manager Home', function () {
     page.month.set('2026-10-01'); page.loadHolidays();
     for (const record of records) { record.startDate = '2026-10-06'; record.endDate = '2026-10-06'; }
     fixture.detectChanges();
-    const day = element.querySelector('.day time[datetime="2026-10-06"]')!.parentElement!;
+    const day = element.querySelector('.day[data-date="2026-10-06"]')!;
     expect(day.querySelectorAll('.event').length).toBe(2); expect(day.querySelector('.more')!.textContent).toContain('+5 more');
     day.querySelector<HTMLButtonElement>('.more')!.click(); fixture.detectChanges();
     expect(page.selectedEvents.length).toBe(7); expect(page.visibleDayEvents.length).toBe(5);
+    expect(element.querySelector('dialog[open]')).not.toBeNull();
     element.querySelector<HTMLButtonElement>('nav[aria-label="Daily events pagination"] [aria-label="Page 2"]')!.click(); fixture.detectChanges();
     expect(page.visibleDayEvents.length).toBe(2);
   });
@@ -128,4 +129,11 @@ describe('Manager Home', function () {
     expect(page.month()).toBe('2027-01-01'); expect(page.selectedDay()).toBeNull();
     page.goToToday(); expect(page.month()).toBe(page.today.slice(0, 7) + '-01');
   });
+});
+
+// 测试 DOM 不实现原生模态交互，只模拟打开和关闭状态。
+// Simulate native open/close state because the test DOM does not implement modal interaction.
+beforeAll(function () {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
 });

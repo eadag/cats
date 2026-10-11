@@ -1,3 +1,6 @@
+import { PaginationComponent } from '../../../components/pagination/pagination.component';
+import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
+import { CalendarDayDialogComponent } from '../../../components/calendar-day-dialog/calendar-day-dialog.component';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
@@ -13,7 +16,7 @@ import type { StaffDashboard, HomeHoliday, CalendarDay, CalendarEvent } from '..
 // Read-only home: calendar and summaries above the remaining-allowance rings.
 @Component({
   selector: 'app-staff-home', standalone: true,
-  imports: [IconComponent, RetryButtonComponent, CurrencyPipe, DatePipe, RouterLink, AllowanceCardComponent],
+  imports: [PaginationComponent, CalendarDayDialogComponent, IconComponent, RetryButtonComponent, CurrencyPipe, DatePipe, RouterLink, AllowanceCardComponent],
   templateUrl: './staff-home.component.html', styleUrl: './staff-home.component.scss'
 })
 export class StaffHomeComponent {
@@ -30,7 +33,9 @@ export class StaffHomeComponent {
   readonly holidayLoading = signal(false);
   readonly error = signal('');
   readonly holidayError = signal('');
-  readonly selectedEvent = signal<CalendarEvent | null>(null);
+  readonly selectedDay = signal<string | null>(null);
+  readonly dayPage = signal(1);
+  readonly pageSize = LIST_PAGE_SIZE;
   readonly weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
   readonly applicationGroups = [
     { label: 'Pending', kind: 'pending', statuses: ['APPLIED', 'UPDATED'] },
@@ -99,7 +104,7 @@ export class StaffHomeComponent {
   // Cancel the previous request on month changes so stale holidays cannot overwrite the new month.
   loadHolidays(): void {
     this.holidayRequest?.unsubscribe(); this.holidays.set([]);
-    this.holidayError.set(''); this.holidayLoading.set(true); this.selectedEvent.set(null);
+    this.holidayError.set(''); this.holidayLoading.set(true); this.selectedDay.set(null); this.dayPage.set(1);
     const dates = this.visibleDates; const page = this;
     this.holidayRequest = this.service.getHolidays(this.key(dates[0]), this.key(dates[dates.length - 1]))
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -161,6 +166,30 @@ export class StaffHomeComponent {
       result.push({ key, day: date.getDate(), inMonth: key.slice(0, 7) === this.month().slice(0, 7), weekend, today: key === this.today, events });
     }
     return result;
+  }
+
+  // 仅对有记录的日期打开详情，新的日期从第一页开始。
+  // Open details only for populated dates, starting each new selection on page one.
+  selectDay(key: string): void {
+    for (const day of this.calendarDays) {
+      if (day.key === key && day.events.length) {
+        this.selectedDay.set(key); this.dayPage.set(1); return;
+      }
+    }
+  }
+
+  // 读取当前日期的全部课程与假期，不遗漏格子中未展示的记录。
+  // Read every course and holiday on the selected date, including events hidden in the cell.
+  get selectedEvents(): CalendarEvent[] {
+    for (const day of this.calendarDays) if (day.key === this.selectedDay()) return day.events;
+    return [];
+  }
+
+  // 当日记录采用页码分页，避免长列表挤占整个弹窗。
+  // Paginate daily records rather than stretching the modal into a long list.
+  get visibleDayEvents(): CalendarEvent[] {
+    const start = (this.dayPage() - 1) * this.pageSize;
+    return this.selectedEvents.slice(start, start + this.pageSize);
   }
 
   // 统计与当前月份相交的申请数，跨月课程只计一次。

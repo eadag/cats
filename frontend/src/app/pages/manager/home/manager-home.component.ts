@@ -1,3 +1,4 @@
+import { CalendarDayDialogComponent } from '../../../components/calendar-day-dialog/calendar-day-dialog.component';
 import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
@@ -16,7 +17,7 @@ import type { HomeHoliday, CalendarDay, CalendarEvent } from '../../../models/st
 
 @Component({
   selector: 'app-manager-home', standalone: true,
-  imports: [IconComponent, SortHeaderComponent, SortControlComponent, RetryButtonComponent, DatePipe, RouterLink, PaginationComponent],
+  imports: [CalendarDayDialogComponent, IconComponent, SortHeaderComponent, SortControlComponent, RetryButtonComponent, DatePipe, RouterLink, PaginationComponent],
   templateUrl: './manager-home.component.html', styleUrl: './manager-home.component.scss'
 })
 export class ManagerHomeComponent {
@@ -178,9 +179,15 @@ export class ManagerHomeComponent {
     return result;
   }
 
-  // 同一天较多事件时在下方分页展开，不无限增加日历格子的高度。
-  // Expand busy-day events below the calendar with pagination instead of growing calendar cells indefinitely.
-  selectDay(key: string): void { this.selectedDay.set(key); this.dayPage.set(1); }
+  // 有事件的日期使用分页弹窗展示，不改变日历格子的高度。
+  // Show populated dates in a paginated modal without growing calendar cells.
+  selectDay(key: string): void {
+    for (const day of this.calendarDays) {
+      if (day.key === key && day.events.length) {
+        this.selectedDay.set(key); this.dayPage.set(1); return;
+      }
+    }
+  }
 
   // 从当前日历读取选中日期的全部事件。
   // Read every event for the selected date from the current calendar.

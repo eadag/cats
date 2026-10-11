@@ -212,3 +212,8 @@ input:focus-visible {
 :host(.training-calendar) th:nth-child(2) { width: 28%; }
 :host(.training-calendar) th:nth-child(3),
 :host(.training-calendar) th:nth-child(4) { width: 120px; }
+
+// 空日期不触发弹窗，有事件的日期格子整体提供点击入口。
+// Leave empty dates inactive and make the whole populated date cell clickable.
+.has-events { cursor:pointer; }
+.date:disabled { cursor:default; }

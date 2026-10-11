@@ -1,0 +1,13 @@
+// 独立样式避免重复增加各首页的构建体积，窄屏仍可读取详情和关闭。
+// Keep modal styles separate from home-page budgets and readable on narrow screens.
+dialog { box-sizing:border-box; width:min(780px, calc(100vw - 32px)); max-height:calc(100dvh - 40px); padding:0; border:1px solid #dce5ef; border-radius:16px; color:#19314c; background:white; box-shadow:0 24px 80px #14263f40; }
+dialog::backdrop { background:#10223d80; }
+header { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 24px; border-bottom:1px solid #e1e7ef; background:white; z-index:1; }
+p { margin:0 0 6px; color:#64748b; font-size:var(--text-body); }
+h2 { margin:0; font-size:22px; line-height:1.4; }
+.content { padding:20px 24px; overflow-wrap:anywhere; }
+footer { position:sticky; bottom:0; display:flex; justify-content:flex-end; padding:16px 24px; border-top:1px solid #e1e7ef; background:white; }
+button { border:1px solid #dce5ef; border-radius:8px; background:white; color:#24558d; padding:9px 16px; font:inherit; font-size:var(--text-body); cursor:pointer; }
+.icon-close { display:grid; place-items:center; padding:8px; }
+button:focus-visible { outline:3px solid #60a5fa; outline-offset:2px; }
+@media(max-width:600px) { header,.content,footer { padding:16px; } h2 { font-size:20px; } }
