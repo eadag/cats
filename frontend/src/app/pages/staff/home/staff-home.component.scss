@@ -63,9 +63,6 @@ dd { margin: 0; font-weight: 700; }
 .notice button, .event-detail button { background: none; border: 0; color: #234f87; text-decoration: underline; }
 .error { background: #fff1f2; color: #9f1239; }
 .event-detail { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 0; }
-.details { font-size: var(--text-body); }
-.details article { padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
-.details p { margin-top: 6px; color: #64748b; line-height: 1.5; }
 footer { padding-top: 28px; font-size: var(--text-body); color: #64748b; }
 // 窄屏将汇总移到日历下面，保留七天日历和全部信息。
 // Move summaries below the calendar on narrow screens while retaining all seven days and information.

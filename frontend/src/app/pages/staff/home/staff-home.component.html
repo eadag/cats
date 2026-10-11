@@ -44,11 +44,10 @@
 
       </section>
       <section class="panel summary">
-        <header class="panel-heading"><h2><app-icon class="section-icon" name="claim" /> My Claims</h2><button class="text-button" type="button" [attr.aria-expanded]="expanded() === 'claims'" aria-controls="home-claims" (click)="toggleDetails('claims')">{{ expanded() === 'claims' ? 'Hide' : 'View all' }}</button></header>
+        <header class="panel-heading"><h2><app-icon class="section-icon" name="claim" /> My Claims</h2><a class="text-button" routerLink="/staff/claims">View all</a></header>
         <dl>@for (group of claimGroups; track group.status) { <div><dt><i [class]="group.kind"></i>{{ group.label }}</dt><dd>{{ data() ? claimCount(group.status) : '—' }}</dd></div> }</dl>
         <div class="reimbursed-total"><span>Reimbursed in {{ year }}</span><strong>{{ data() ? (reimbursedThisYear | currency: 'SGD' : 'symbol-narrow') : '—' }}</strong></div>
-        @if (expanded() === 'claims') { <div id="home-claims" class="details"><app-sort-control [sorter]="claimSort" label="Home claims" [options]="[{key: 'courseName', label: 'Course'}, {key: 'claimId', label: 'Claim ID'}, {key: 'amount', label: 'Amount'}, {key: 'status', label: 'Status'}]" (sortChange)="claimPage.set(1)" />
-@for (item of visibleClaims; track item.claimId) { <article><strong>{{ item.courseCode }} · {{ item.courseName }}</strong><p>{{ item.claimNumber }} · {{ statusLabel(item.status) }} · {{ item.amount | currency: 'SGD' : 'code' }}</p></article> } @empty { <p>{{ data() ? 'No claims yet.' : 'Claim data is unavailable.' }}</p> }<app-pagination label="Claims" [totalItems]="data()?.claims?.length ?? 0" [pageSize]="pageSize" [page]="claimPage()" (pageChange)="claimPage.set($event)" /></div> }
+
       </section>
     </aside>
   </div>

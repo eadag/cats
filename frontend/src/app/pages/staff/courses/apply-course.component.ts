@@ -6,7 +6,7 @@ import { CourseLevelComponent } from '../../../components/course-level/course-le
 import { courseCover, defaultCourseCover } from '../../../models/course-cover';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { PaginationComponent } from '../../../components/pagination/pagination.component';
-import { Component, DestroyRef, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, ViewChild, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, TitleCasePipe, ViewportScroller } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -17,7 +17,7 @@ import { CourseApplicationService } from '../../../services/course-application.s
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CourseService } from '../../../services/course.service';
-import type { CourseCatalogue, CourseResponse, CourseFilterOption, CourseListRow } from '../../../models/course.model';
+import type { CourseCatalogue, CourseResponse, CourseFilterOption, CourseListRow, TrainingProviderResponse } from '../../../models/course.model';
 
 // 展示员工选课所需的课程及批次信息，并组合筛选。
 // Display course and batch information needed by staff, with combined filters.
@@ -30,6 +30,8 @@ import type { CourseCatalogue, CourseResponse, CourseFilterOption, CourseListRow
 })
 export class ApplyCourseComponent implements OnInit {
   readonly listSort = new ListSort('course.courseId');
+  @ViewChild('providerDialog') private providerDialog?: ElementRef<HTMLDialogElement>;
+  readonly providerDetails = signal<TrainingProviderResponse | null>(null);
 
   readonly catalogue = signal<CourseCatalogue>({ courses: [], batches: [], categories: [], domains: [], providers: [] });
   readonly isLoading = signal(false);
@@ -369,6 +371,29 @@ export class ApplyCourseComponent implements OnInit {
       if (item.providerId === id) return item.providerName;
     }
     return 'Provider #' + id;
+  }
+
+  // 从已加载的目录读取机构，避免额外请求或跳转离开课程详情。
+  // Read the provider from the loaded catalogue without another request or route change.
+  findProvider(id: number): TrainingProviderResponse | undefined {
+    return this.catalogue().providers.find(function (provider) { return provider.providerId === id; });
+  }
+
+  // 使用原生弹窗限制焦点范围，并保留课程及评价的当前状态。
+  // Use a native modal to contain focus while preserving course and review state.
+  openProvider(id: number): void {
+    const provider = this.findProvider(id);
+    const dialog = this.providerDialog?.nativeElement;
+    if (!provider || !dialog) return;
+    this.providerDetails.set(provider);
+    if (!dialog.open) dialog.showModal();
+  }
+
+  // 关闭弹窗后恢复课程详情，浏览器会将焦点还给打开按钮。
+  // Close the modal and let the browser restore focus to its trigger in course details.
+  closeProvider(): void {
+    this.providerDialog?.nativeElement.close();
+    this.providerDetails.set(null);
   }
 
   // 筛选选项以当前课程中的关联值为准，因此每个选项都有对应课程。

@@ -75,7 +75,6 @@
       @if (evidenceLoading()) { <p role="status">Loading supporting documents…</p> }
       @if (evidenceError()) { <p class="message error" role="alert">{{ evidenceError() }} <app-retry-button (retry)="loadEvidence()" /></p> }
       @if (!evidenceLoading() && !evidenceError() && !needsReload()) {
-        <app-sort-control [sorter]="documentSort" label="Supporting documents" [options]="[{key: 'attachmentType', label: 'Document type'}, {key: 'fileName', label: 'File name'}, {key: 'uploadedAt', label: 'Upload date'}]" (sortChange)="attachmentPage.set(1)" />
 @for (file of visibleAttachments; track file.attachmentId) {
           <div class="document"><div><strong>{{ label(file.attachmentType) }}</strong><p [title]="file.fileName">{{ file.fileName }}</p></div>
             <button type="button" class="view" [disabled]="downloading() !== null || busy()" (click)="download(file)">{{ downloading() === file.attachmentId ? 'Downloading…' : 'Download' }}</button></div>

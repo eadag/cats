@@ -792,7 +792,8 @@ class BasicAuthIntegrationTests {
         mvc.perform(get("/api/employees/me").session(another)).andExpect(status().isUnauthorized());
         assertTrue(another.isInvalid());
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-            .content(credentials("staff", TEST_PASSWORD))).andExpect(status().isUnauthorized());
+            .content(credentials("staff", TEST_PASSWORD))).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.message").value("Your account is inactive. Please contact your administrator."));
     }
 
     // 两个入口使用同一停用状态，不能从 Admin 或 Staff 入口绕过。
@@ -809,11 +810,21 @@ class BasicAuthIntegrationTests {
         mvc.perform(get("/api/employees").session(adminEntrance)).andExpect(status().isUnauthorized());
         assertTrue(staff.isInvalid()); assertTrue(adminEntrance.isInvalid());
         for (LoginMode mode : LoginMode.values()) {
-            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content(credentials("dual", TEST_PASSWORD, mode))).andExpect(status().isUnauthorized());
+            MvcResult denied = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(credentials("dual", TEST_PASSWORD, mode))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Your account is inactive. Please contact your administrator."))
+                .andReturn();
+            assertNull(denied.getRequest().getSession(false));
+            // 停用账号输错密码时仍返回凭证错误，不创建新会话。
+            // Wrong passwords for inactive accounts still return a credential error without creating a session.
+            MvcResult incorrect = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(credentials("dual", "IncorrectPassword123!", mode))).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid username or password")).andReturn();
+            assertNull(incorrect.getRequest().getSession(false));
         }
         mvc.perform(post("/api/auth/login").session(oldLogin).contentType(MediaType.APPLICATION_JSON)
-            .content(credentials("dual", TEST_PASSWORD))).andExpect(status().isUnauthorized());
+            .content(credentials("dual", TEST_PASSWORD))).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.message").value("Your account is inactive. Please contact your administrator."));
         assertTrue(oldLogin.isInvalid());
     }
 

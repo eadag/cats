@@ -89,3 +89,16 @@ a { color: #1d4ed8; }
 .course-filters .search-field { flex:1.6 1 var(--search-field-width); min-width:min(100%, var(--search-field-width)); }
 .course-filters label { flex-basis:140px; }
 @media(max-width:700px) { .course-filters .search-field { flex-basis:100%; } }
+
+// 机构详情覆盖在当前课程上方，长联系方式换行，窄屏保留可见关闭按钮。
+// Overlay provider details on the course, wrapping long contacts and keeping Close accessible on small screens.
+.provider-link { padding:0; border:0; background:none; color:#24558d; font:inherit; text-align:left; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.provider-link:hover { color:#173b65; }
+.provider-dialog { box-sizing:border-box; width:min(560px, calc(100% - 32px)); max-height:calc(100dvh - 48px); padding:28px; border:1px solid #dce3ee; border-radius:16px; background:#fff; color:#172b46; box-shadow:0 24px 70px #172b4633; }
+.provider-dialog::backdrop { background:#172b4680; }
+.provider-dialog h2 { margin:0 0 24px; font-size:24px; }
+.provider-fields { display:grid; gap:20px; margin:0; font-size:var(--text-body); }
+.provider-fields dt { color:#64748b; }
+.provider-fields dd { margin:6px 0 0; line-height:1.5; overflow-wrap:anywhere; }
+.provider-dialog footer { display:flex; justify-content:flex-end; margin-top:24px; }
+@media(max-width:480px) { .provider-dialog { padding:20px; } }

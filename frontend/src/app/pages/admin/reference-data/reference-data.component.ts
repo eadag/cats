@@ -146,6 +146,9 @@ export class ReferenceDataComponent implements OnInit {
   // 金额保留新币单位，枚举使用英文可读名称。
   // Format money in SGD and use readable English enum names.
   value(row: ReferenceRecord, key: string): string {
+    // 领域编号保留原始大小写，不使用名称的首字母大写格式。
+    // Preserve domain code casing instead of applying display-name title casing.
+    if (key === 'domainCode') return String(row[key] ?? '—');
     if (key === 'annualEntitledBudget')
       return new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD' }).format(
         Number(row[key]),

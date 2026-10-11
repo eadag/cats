@@ -1,9 +1,5 @@
 import { IconComponent } from '../../../components/icon/icon.component';
-import { ListSort } from '../../../components/sorting/list-sort';
-import { SortControlComponent } from '../../../components/sorting/sort-control.component';
-import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
-import { PaginationComponent } from '../../../components/pagination/pagination.component';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { AllowanceCardComponent } from './allowance-card.component';
@@ -17,13 +13,10 @@ import type { StaffDashboard, HomeHoliday, CalendarDay, CalendarEvent } from '..
 // Read-only home: calendar and summaries above the remaining-allowance rings.
 @Component({
   selector: 'app-staff-home', standalone: true,
-  imports: [IconComponent, SortControlComponent, RetryButtonComponent, CurrencyPipe, DatePipe, RouterLink, AllowanceCardComponent, PaginationComponent],
+  imports: [IconComponent, RetryButtonComponent, CurrencyPipe, DatePipe, RouterLink, AllowanceCardComponent],
   templateUrl: './staff-home.component.html', styleUrl: './staff-home.component.scss'
 })
 export class StaffHomeComponent {
-  readonly claimSort = new ListSort('claimId', 'descending');
-
-  readonly pageSize = LIST_PAGE_SIZE;
   private readonly service = inject(StaffDashboardService);
   private readonly destroyRef = inject(DestroyRef);
   private holidayRequest?: Subscription;
@@ -37,8 +30,6 @@ export class StaffHomeComponent {
   readonly holidayLoading = signal(false);
   readonly error = signal('');
   readonly holidayError = signal('');
-  readonly claimPage = signal(1);
-  readonly expanded = signal<'claims' | null>(null);
   readonly selectedEvent = signal<CalendarEvent | null>(null);
   readonly weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
   readonly applicationGroups = [
@@ -87,7 +78,7 @@ export class StaffHomeComponent {
     this.loading.set(true); this.error.set('');
     const page = this;
     this.dashboardRequest = this.service.getDashboard().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: function (data) { page.data.set(data); page.claimPage.set(1); page.loading.set(false); },
+      next: function (data) { page.data.set(data); page.loading.set(false); },
       error: function () { page.error.set('Unable to load your dashboard. Please try again.'); page.loading.set(false); }
     });
   }
@@ -205,12 +196,4 @@ export class StaffHomeComponent {
     }
     return cents / 100;
   }
-
-  // 首页报销明细每页五条，不设置内部滚动条。
-  // Show five claims per page on Home without an internal scrollbar.
-  get visibleClaims() { const start = (this.claimPage() - 1) * this.pageSize; return this.claimSort.apply(this.data()?.claims ?? []).slice(start, start + this.pageSize); }
-
-  // 展开首页报销明细并重置页码；申请明细使用独立页面。
-  // Expand Home claim details and reset pagination; application details use their own page.
-  toggleDetails(section: 'claims'): void { this.claimPage.set(1); this.expanded.set(this.expanded() === section ? null : section); }
 }

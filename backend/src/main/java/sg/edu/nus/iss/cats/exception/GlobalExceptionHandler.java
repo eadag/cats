@@ -82,6 +82,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(HttpStatus.UNAUTHORIZED, error.getMessage(), request);
     }
 
+    // 登录凭证正确但账号停用时返回 403 和专门提示；普通权限错误仍使用原处理。
+    // Return 403 with the inactive-account message for verified login credentials; preserve normal permission-error handling.
+    @ExceptionHandler(AccountInactiveException.class)
+    public ResponseEntity<Object> handleAccountInactive(AccountInactiveException error, WebRequest request) {
+        return respond(HttpStatus.FORBIDDEN, error.getMessage(), request);
+    }
+
     // 员工已登录但没有操作权限时返回 403，保留现有业务权限检查。
     // Return 403 when a signed-in employee lacks permission, preserving existing business authorization.
     @ExceptionHandler(SecurityException.class)

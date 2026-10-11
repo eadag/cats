@@ -18,7 +18,7 @@
         <button class="course-card" type="button" (click)="openDetails(row)" [attr.aria-label]="row.course.courseCode + ' ' + row.course.courseName + ', open course details'">
           <img class="course-cover" [src]="cover(row.course)" alt="" loading="lazy" (error)="imageFailed($event, row.course)" />
           <span class="card-body"><span class="card-meta"><span class="course-code">{{row.course.courseCode}}</span><app-course-level [count]="row.course.gemCount" /></span><span class="course-title" [title]="row.course.courseName">{{row.course.courseName}}</span><span class="course-description">{{description(row.course)}}</span>
-            <span class="card-footer"><app-course-rating [average]="row.course.averageRating" [count]="row.course.ratingCount ?? 0" /><span class="course-price">{{ row.course.courseFee === 0 ? 'Free' : (row.course.courseFee | currency:'SGD':'code':'1.0-2') }}</span></span>
+            <span class="card-footer"><app-course-rating [average]="row.course.averageRating" [count]="row.course.ratingCount ?? 0" /><span class="course-price">{{ row.course.courseFee === 0 ? 'Free' : (row.course.courseFee | currency:'SGD':'code':'1.2-2') }}</span></span>
           </span>
         </button>
       } @empty {<div class="empty-state"><h2>No courses found</h2><p>Try a different search, domain or category.</p></div>}
@@ -119,7 +119,11 @@
       <div><dt>Domain</dt><dd>{{ domainName(row.course.domainId) }}</dd></div>
       <div><dt>Category</dt><dd>{{ categoryName(row.course.categoryId) }}</dd></div>
       <div><dt>Course Fee</dt><dd>{{ row.course.courseFee | currency: 'SGD' : 'code' : '1.2-2' }}</dd></div>
-      <div><dt>Training Provider</dt><dd>{{ providerName(row.course.providerId) }}</dd></div>
+      <div><dt>Training Provider</dt><dd>
+        @if (findProvider(row.course.providerId); as provider) {
+          <button type="button" class="provider-link" aria-haspopup="dialog" aria-controls="provider-details-dialog" (click)="openProvider(provider.providerId)">{{ provider.providerName }}</button>
+        } @else { {{ providerName(row.course.providerId) }} }
+      </dd></div>
     </dl>
     @if (!batchesFor(row.course).length) { <p class="allowance-note">No open batches are currently available for this course.</p> }
     <section class="course-reviews" aria-labelledby="reviews-title" [attr.aria-busy]="reviewsLoading()">
@@ -141,6 +145,18 @@
     </section>
 
       </article>
+      <dialog #providerDialog id="provider-details-dialog" class="provider-dialog" aria-labelledby="provider-details-title" (close)="providerDetails.set(null)">
+        @if (providerDetails(); as provider) {
+          <h2 id="provider-details-title">Training Provider Details</h2>
+          <dl class="provider-fields">
+            <div><dt>Provider Name</dt><dd>{{ provider.providerName }}</dd></div>
+            <div><dt>Contact Email</dt><dd>{{ provider.contactEmail || 'Not provided' }}</dd></div>
+            <div><dt>Contact Phone</dt><dd>{{ provider.contactPhone || 'Not provided' }}</dd></div>
+            <div><dt>Website</dt><dd>{{ provider.website || 'Not provided' }}</dd></div>
+          </dl>
+        }
+        <footer><button type="button" class="secondary-button provider-close" autofocus (click)="closeProvider()">Close</button></footer>
+      </dialog>
     }
   </section>
 }

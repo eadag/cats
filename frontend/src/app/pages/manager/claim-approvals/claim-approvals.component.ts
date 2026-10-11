@@ -2,7 +2,6 @@ import { ValidateFormDirective, ValidationFieldDirective } from '../../../direct
 import { IconComponent } from '../../../components/icon/icon.component';
 import { ListSort } from '../../../components/sorting/list-sort';
 import { SortHeaderComponent } from '../../../components/sorting/sort-header.component';
-import { SortControlComponent } from '../../../components/sorting/sort-control.component';
 import { LIST_PAGE_SIZE } from '../../../components/pagination/pagination.config';
 import { RetryButtonComponent } from '../../../components/retry-button/retry-button.component';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
@@ -20,12 +19,12 @@ type Section = 'pending' | 'history';
 
 @Component({
   selector: 'app-claim-approvals', standalone: true,
-  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, SortHeaderComponent, SortControlComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
+  imports: [ValidateFormDirective, ValidationFieldDirective, IconComponent, SortHeaderComponent, RetryButtonComponent, CurrencyPipe, DatePipe, FormsModule, PaginationComponent],
   templateUrl: './claim-approvals.component.html', styleUrl: './claim-approvals.component.scss'
 })
 export class ClaimApprovalsComponent {
   readonly sorts = { pending: new ListSort('submittedAt'), history: new ListSort('reviewedAt', 'descending') };
-  readonly documentSort = new ListSort('uploadedAt');
+  private readonly documentSort = new ListSort('uploadedAt');
 
   private readonly service = inject(ClaimApprovalService);
   private readonly destroyRef = inject(DestroyRef);

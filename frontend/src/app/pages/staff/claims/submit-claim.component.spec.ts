@@ -59,6 +59,36 @@ describe('Submit Claim', function () {
     page.amount = '1.001'; page.submit(); expect(page.errors()['amount']).toBeTruthy();
     expect(claims.calls.length).toBe(0);
   });
+  // 未勾选时错误独立显示在整行说明下方；勾选后清除提示并允许提交。
+  // Show unchecked-confirmation feedback below the whole label, then clear it and allow submission after checking.
+  it('places payment confirmation feedback below the label and clears it when checked', async function () {
+    const fixture = TestBed.createComponent(SubmitClaimComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const page = fixture.componentInstance; fill(page); page.personallyPaid = false;
+    fixture.changeDetectorRef.markForCheck(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const form = root.querySelector('form')!;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const label = root.querySelector('label.confirmation')!;
+    const checkbox = root.querySelector<HTMLInputElement>('#claim-paid')!;
+    const message = label.nextElementSibling!;
+    expect(message.classList.contains('validation-message')).toBe(true);
+    expect(message.textContent).toBe('Please confirm that you personally paid the course fee.');
+    expect(label.querySelector('.validation-message')).toBeNull();
+    expect(checkbox.nextElementSibling!.textContent).toContain('I confirm that I personally paid');
+    expect(checkbox.getAttribute('aria-describedby')).toContain(message.id);
+    expect(root.ownerDocument.activeElement).toBe(checkbox);
+    expect(claims.calls.length).toBe(0);
+    checkbox.click(); fixture.detectChanges(); await fixture.whenStable();
+    await new Promise(function (resolve) { setTimeout(resolve, 10); });
+    fixture.detectChanges();
+    expect(root.querySelector('.validation-message')).toBeNull();
+    expect(checkbox.getAttribute('aria-describedby')).toBe('paid-error');
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(claims.calls.length).toBe(1);
+    fixture.destroy();
+  });
+
   it('submits once and resets the form after confirmed success', function () {
     const page = TestBed.createComponent(SubmitClaimComponent).componentInstance;
     fill(page); page.submit(); page.submit(); page.reset();

@@ -63,7 +63,7 @@
           <span id="certificate-error" class="field-error">{{ errors()['certificate'] }}</span>
         </div>
       </div>
-      <label class="confirmation" for="claim-paid"><input id="claim-paid" name="personallyPaid" type="checkbox" [(ngModel)]="personallyPaid" required aria-describedby="paid-error" [attr.aria-invalid]="!!errors()['personallyPaid']"><span>I confirm that I personally paid the course fee being claimed. <span class="required-marker" aria-hidden="true">*</span></span></label>
+      <label class="confirmation" for="claim-paid"><input id="claim-paid" data-required-message="Please confirm that you personally paid the course fee." name="personallyPaid" type="checkbox" [(ngModel)]="personallyPaid" required aria-describedby="paid-error" [attr.aria-invalid]="!!errors()['personallyPaid']"><span>I confirm that I personally paid the course fee being claimed. <span class="required-marker" aria-hidden="true">*</span></span></label>
       <span id="paid-error" class="field-error">{{ errors()['personallyPaid'] }}</span>
     </fieldset>
     <footer>

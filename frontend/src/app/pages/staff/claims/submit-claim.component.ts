@@ -112,7 +112,7 @@ export class SubmitClaimComponent {
     const value = Number(text);
     if (!/^\d{1,8}(\.\d{1,2})?$/.test(text) || !Number.isFinite(value) || value <= 0) errors['amount'] = 'Enter an amount greater than zero, with up to two decimal places.';
     else if (course && Math.round(value * 100) > Math.round(course.courseFee * 100)) errors['amount'] = 'The claim amount cannot exceed the course fee.';
-    if (!this.personallyPaid) errors['personallyPaid'] = 'Confirm that you personally paid this course fee.';
+    if (!this.personallyPaid) errors['personallyPaid'] = 'Please confirm that you personally paid the course fee.';
     for (const kind of ['receipt', 'certificate'] as const) {
       const file = this[kind];
       if (!file) errors[kind] = kind === 'receipt' ? 'Upload your receipt.' : 'Upload your completion certificate.';

@@ -104,8 +104,8 @@ describe('Staff home', function () {
     expect(element.textContent).not.toContain('Healthy');
     expect(element.textContent).not.toContain('Getting low');
     expect(element.querySelector('a[href="/staff/applications"]')).not.toBeNull();
-    fixture.componentInstance.toggleDetails('claims'); fixture.detectChanges();
-    expect(element.querySelector('#home-claims app-pagination')).not.toBeNull();
+    expect(element.querySelector('a[href="/staff/claims"]')).not.toBeNull();
+    expect(element.querySelector('#home-claims')).toBeNull();
   });
 
   // 零总额不产生 NaN，管理员调高余额时不显示负数已用额度。

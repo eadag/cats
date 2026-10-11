@@ -9,6 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sg.edu.nus.iss.cats.entity.Employee;
+import sg.edu.nus.iss.cats.exception.AccountInactiveException;
 import sg.edu.nus.iss.cats.enums.LoginMode;
 import sg.edu.nus.iss.cats.service.support.ServiceAccess;
 import sg.edu.nus.iss.cats.repository.EmployeeRepository;
@@ -50,14 +51,20 @@ public class AuthServiceImpl implements AuthService {
         }
 
         Optional<Employee> employee = employeeRepository.findByUsername(username.strip());
-        // 停用账号与错误凭证使用相同的登录失败结果，不暴露账号状态。
-        // Inactive accounts use the same login failure result as invalid credentials without exposing account status.
-        if (employee.isEmpty() || !employee.get().getIsActive()) {
+        // 不存在账号仍返回统一凭证错误；停用状态在密码验证成功后单独判断。
+        // Unknown accounts retain the generic credential error; check activation only after verifying the password.
+        if (employee.isEmpty()) {
             return Optional.empty();
         }
 
         if (!passwordEncoder.matches(password, employee.get().getPasswordHash())) {
             return Optional.empty();
+        }
+
+        // 密码正确但账号停用时返回专门异常，不授予入口权限或创建 Session。
+        // Reject inactive accounts with a dedicated exception after password verification, before entrance access or session creation.
+        if (!employee.get().getIsActive()) {
+            throw new AccountInactiveException();
         }
 
         // 密码验证成功后才检查入口资格；Manager 可使用 Staff 入口，无需额外拥有 Staff 角色。

@@ -79,6 +79,25 @@ describe('Login autofill', function () {
     expect(page.isSubmitting()).toBe(false);
     expect(destinations.length).toBe(0);
   });
+  // 两个入口显示停用提示，不跳转或触发密码错误摇头。
+  // Both entrances show inactive-account feedback without navigation or the incorrect-password shake.
+  for (const loginEntrance of ['staff', 'admin']) {
+    it('shows inactive-account feedback for the ' + loginEntrance + ' entrance', function () {
+      entrance.next(convertToParamMap({ loginEntrance }));
+      const fixture = TestBed.createComponent(LoginComponent); fixture.detectChanges();
+      const page = fixture.componentInstance;
+      page.onSubmit('inactive-user', 'example-password');
+      const message = 'Your account is inactive. Please contact your administrator.';
+      auth.result.error(new HttpErrorResponse({ status: 403, error: { message } }));
+      fixture.detectChanges();
+      expect(page.errorMessage()).toBe(message);
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(message);
+      expect(page.credentialsRejected()).toBe(false);
+      expect(page.isSubmitting()).toBe(false);
+      expect(destinations.length).toBe(0);
+    });
+  }
+
   // 只有凭据错误触发摇头，切换入口后清除错误动作。
   // Shake only for credential errors and clear the reaction when switching entrances.
   it('shakes after rejected credentials and resets the reaction on entrance changes', function () {

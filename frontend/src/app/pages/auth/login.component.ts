@@ -195,6 +195,10 @@ export class LoginComponent implements OnInit {
     }
 
     if (error.status === 403) {
+      // 仅识别后端明确的停用提示，其他 403 继续显示入口权限错误。
+      // Recognize only the explicit inactive-account message; other 403 responses retain the entrance-permission error.
+      const inactiveMessage = 'Your account is inactive. Please contact your administrator.';
+      if (error.error?.message === inactiveMessage) return inactiveMessage;
       return 'Your account cannot use this login entrance.';
     }
 

@@ -129,7 +129,11 @@ export class ValidateFormDirective implements OnInit, OnDestroy {
     const required = field.hasAttribute('required') || !!control?.hasError('required');
     if (required && (control?.hasError('required') || (!checkable && !String(input.value ?? '').trim()) ||
       (input instanceof HTMLInputElement && input.type === 'checkbox' && !input.checked) ||
-      (input instanceof HTMLInputElement && input.type === 'radio' && !Array.from(this.host.querySelectorAll<HTMLInputElement>('input[type="radio"]')).some(function (radio) { return radio.name === input.name && radio.checked; })))) return label + ' is required.';
+      (input instanceof HTMLInputElement && input.type === 'radio' && !Array.from(this.host.querySelectorAll<HTMLInputElement>('input[type="radio"]')).some(function (radio) { return radio.name === input.name && radio.checked; })))) {
+      // 确认类字段可提供明确的操作提示，避免把整句勾选说明拼接成必填错误。
+      // Confirmation fields may supply an actionable message instead of appending a required suffix to the full label.
+      return field.dataset['requiredMessage'] || label + ' is required.';
+    }
     if (control?.hasError('email') || input.validity?.typeMismatch) return 'Enter a valid ' + label.toLowerCase() + '.';
     if (control?.invalid || (input.validity && !input.validity.valid)) return 'Check ' + label.toLowerCase() + ' and enter a valid value.';
     return '';
@@ -157,7 +161,10 @@ export class ValidateFormDirective implements OnInit, OnDestroy {
     const node = this.host.ownerDocument.createElement('span');
     node.id = 'validation-error-' + ++ValidateFormDirective.sequence;
     node.className = 'field-error validation-message'; node.textContent = text; node.setAttribute('role', 'alert');
+    // 勾选项的错误放在整个标签之后，保留勾选框与说明的同行布局。
+    // Place checkbox feedback after the complete label to preserve the checkbox-and-text row.
     const anchor = field instanceof HTMLInputElement && field.type === 'radio' ? field.closest('fieldset')! :
+      field instanceof HTMLInputElement && field.type === 'checkbox' ? field.closest('label') ?? field :
       field.closest('.input-shell, .input-wrap, .file-picker') ?? field;
     anchor.insertAdjacentElement('afterend', node);
     const previousInvalid = target.getAttribute('aria-invalid');

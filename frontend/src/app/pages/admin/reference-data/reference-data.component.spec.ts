@@ -48,7 +48,7 @@ describe('Admin reference forms', function () {
   it('shows only Course Domains with fixed choices and never loads or initializes categories', async function () {
     const api = {
       records: vi.fn(function () {
-        return of([]);
+        return of([{ domainId: 1, domainCode: 'TECH', domainName: 'TECHNOLOGY', active: true }]);
       }),
       action: vi.fn(function () {
         return of([]);
@@ -69,6 +69,12 @@ describe('Admin reference forms', function () {
     expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('Course Domains');
     expect(fixture.nativeElement.querySelectorAll('table').length).toBe(1);
     expect(fixture.nativeElement.querySelector('table').getAttribute('aria-label')).toBe('Course Domains');
+    // 编号保持全大写，领域名称仍按可读名称显示。
+    // Keep the code uppercase while retaining readable formatting for the domain name.
+    const cells = Array.from(fixture.nativeElement.querySelectorAll('tbody td')) as HTMLElement[];
+    expect(cells.some(function (cell) { return cell.textContent?.trim() === 'TECH'; })).toBe(true);
+    expect(cells.some(function (cell) { return cell.textContent?.trim() === 'Technology'; })).toBe(true);
+    expect(cells.some(function (cell) { return cell.textContent?.trim() === 'Tech'; })).toBe(false);
     expect(fixture.nativeElement.textContent).not.toContain('Course Categories');
     expect(fixture.nativeElement.textContent).not.toContain('Initialise missing categories');
     expect(api.records).not.toHaveBeenCalledWith('/course-categories');

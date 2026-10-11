@@ -57,8 +57,8 @@ describe('Course catalogue and routed application pages', function () {
   let service: CatalogueStub;
   let applications: ApplicationStub;
 
-  // 使用真实路由验证页面跳转、刷新入口和返回状态，不模拟弹窗。
-  // Use real routes to verify navigation, direct entry and return state without mocking dialogs.
+  // 使用真实路由验证页面跳转、刷新入口和返回状态。
+  // Use real routes to verify navigation, direct entry and return state.
   beforeEach(async function () {
     service = new CatalogueStub();
     applications = new ApplicationStub();
@@ -109,7 +109,7 @@ describe('Course catalogue and routed application pages', function () {
     page.listSort.select('price'); page.listSort.reverse();
     await page.openDetails(page.visibleRows[0]); await settle(harness);
     expect(TestBed.inject(Router).url).toContain('/staff/apply-course/1?');
-    expect(harness.routeNativeElement!.querySelector('dialog')).toBeNull();
+    expect(harness.routeNativeElement!.querySelector('dialog[open]')).toBeNull();
     expect(harness.routeNativeElement!.querySelector('h1')!.textContent).toContain('Java Basics');
     expect(harness.routeNativeElement!.textContent).toContain('Test Provider');
     harness.routeNativeElement!.querySelector<HTMLButtonElement>('.back-button')!.click();
@@ -120,6 +120,56 @@ describe('Course catalogue and routed application pages', function () {
     expect(current.categoryId()).toBe('1'); expect(current.listSort.key()).toBe('price');
     expect(current.listSort.direction()).toBe('descending');
     expect(applications.requests.length).toBe(0);
+  });
+
+  // 验证机构弹窗显示真实目录数据，关闭后不改变课程网址和评价页码。
+  // Verify provider data and preserve the course URL and review page after closing the modal.
+  it('opens provider details and closes without losing the course state', async function () {
+    service.getCatalogue = function () { return of({...catalogue, providers: [{...catalogue.providers[0],
+      contactEmail: 'training@example.com', contactPhone: '+65 6123 4567', website: 'https://example.com'}]}); };
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/staff/apply-course/1?search=Java', ApplyCourseComponent);
+    await settle(harness);
+    page.reviewPage.set(2);
+    const url = TestBed.inject(Router).url;
+    const dialog = harness.routeNativeElement!.querySelector<HTMLDialogElement>('dialog')!;
+    dialog.showModal = function () { dialog.setAttribute('open', ''); };
+    dialog.close = function () { dialog.removeAttribute('open'); dialog.dispatchEvent(new Event('close')); };
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('.provider-link')!.click();
+    await settle(harness);
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain('Test Provider');
+    expect(dialog.textContent).toContain('training@example.com');
+    expect(dialog.textContent).toContain('+65 6123 4567');
+    expect(dialog.textContent).toContain('https://example.com');
+    dialog.querySelector<HTMLButtonElement>('.provider-close')!.click();
+    await settle(harness);
+    expect(dialog.open).toBe(false);
+    expect(page.providerDetails()).toBeNull();
+    expect(page.reviewPage()).toBe(2);
+    expect(page.details()!.course.courseId).toBe(1);
+    expect(TestBed.inject(Router).url).toBe(url);
+    expect(applications.requests).toEqual([]);
+  });
+
+  // 缺失联系信息显示占位文字；原生关闭事件也清理弹窗状态。
+  // Show placeholders for missing contacts and clear state on native dialog close.
+  it('handles missing provider contacts and native dismissal', async function () {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/staff/apply-course/1', ApplyCourseComponent);
+    await settle(harness);
+    const dialog = harness.routeNativeElement!.querySelector<HTMLDialogElement>('dialog')!;
+    dialog.showModal = function () { dialog.setAttribute('open', ''); };
+    page.openProvider(20);
+    await settle(harness);
+    expect(dialog.querySelectorAll('dd').length).toBe(4);
+    expect(dialog.textContent!.match(/Not provided/g)?.length).toBe(3);
+    dialog.removeAttribute('open');
+    dialog.dispatchEvent(new Event('close'));
+    await settle(harness);
+    expect(page.providerDetails()).toBeNull();
+    page.openProvider(999);
+    expect(dialog.open).toBe(false);
   });
 
   it('restores the second catalogue page after visiting details', async function () {
