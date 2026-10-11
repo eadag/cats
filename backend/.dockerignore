@@ -1,0 +1,21 @@
+# 默认排除所有文件，只发送构建所需的 Maven 配置和源码。
+# Exclude everything by default; send only the Maven configuration and source needed for the build.
+**
+!Dockerfile
+!.dockerignore
+!pom.xml
+!src/
+!src/**
+
+# 即使误放进源码目录，也不要将本地配置、备份和私钥发送给构建器。
+# Exclude local configuration, backups and private keys even if placed under the source directory.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/application-local.*
+**/application-secrets.*
+**/*.log
+**/.DS_Store

@@ -7,3 +7,13 @@
 .DS_Store
 .idea/
 *.log
+
+# 不提交部署密码、SSH 私钥和运行时附件。
+# Keep deployment credentials, SSH private keys and runtime uploads out of Git.
+**/.env.*
+!**/.env.example
+*.pem
+*.ppk
+*.key
+/cats-storage/
+/deploy-data/

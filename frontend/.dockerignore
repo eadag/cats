@@ -1,0 +1,20 @@
+# 仅发送前端构建需要的文件，避免上传 node_modules、缓存和私人配置。
+# Send only frontend build inputs, excluding node_modules, caches and private configuration.
+**
+!Dockerfile
+!.dockerignore
+!nginx.conf
+!package.json
+!package-lock.json
+!angular.json
+!tsconfig*.json
+!src/
+!src/**
+!public/
+!public/**
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.log
+**/.DS_Store
